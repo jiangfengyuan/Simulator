@@ -1,0 +1,119 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "vs2026",
+      "hidden": true,
+      "generator": "Visual Studio 18 2026",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "win-x64",
+      "displayName": "Windows x64 · VS 2026",
+      "inherits": "vs2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/x64"
+    },
+    {
+      "name": "win-x86",
+      "displayName": "Windows x86 · VS 2026",
+      "inherits": "vs2026",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/win32"
+    },
+    {
+      "name": "win-arm64",
+      "displayName": "Windows ARM64 · VS 2026",
+      "inherits": "vs2026",
+      "architecture": "ARM64",
+      "binaryDir": "${sourceDir}/build/arm64"
+    },
+    {
+      "name": "mac-arm64",
+      "displayName": "macOS · Apple silicon",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/mac-arm64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "win-x64",
+      "configurePreset": "win-x64",
+      "configuration": "Release",
+      "jobs": 1,
+      "nativeToolOptions": [
+        "/nodeReuse:false"
+      ]
+    },
+    {
+      "name": "win-x86",
+      "configurePreset": "win-x86",
+      "configuration": "Release",
+      "jobs": 1,
+      "nativeToolOptions": [
+        "/nodeReuse:false"
+      ]
+    },
+    {
+      "name": "win-arm64",
+      "configurePreset": "win-arm64",
+      "configuration": "Release",
+      "jobs": 1,
+      "nativeToolOptions": [
+        "/nodeReuse:false"
+      ]
+    },
+    {
+      "name": "mac-arm64",
+      "configurePreset": "mac-arm64",
+      "configuration": "Release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "win-x64",
+      "configurePreset": "win-x64",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "win-x86",
+      "configurePreset": "win-x86",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "win-arm64",
+      "configurePreset": "win-arm64",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "mac-arm64",
+      "configurePreset": "mac-arm64",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

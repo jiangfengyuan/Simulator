@@ -31,5 +31,6 @@ Windows 便携包请解压到可写文件夹，运行 `simulator.exe`。从源�
 - `src/sim.*` 负责规则与结算，`src/save.*` 负责带版本和损坏校验的存档。
 - `src/main.cpp` 是测试和试玩使用的文字入口。[Kimi 交接简报](docs/kimi-brief.md)记录正式前端的设计要求。
 - [架构与技术选型](docs/architecture.md)说明经营内核、前端和存档的边界，以及图形客户端的推荐方案。
-- 平台目标为 Windows x86/x64（含 Windows 7）、Windows ARM64（含 Windows 10）和 Apple 芯片 macOS。最低系统与架构需分开验收，进展见[构建说明](docs/build.md)。
+- Windows 桌面端面向 Windows 10/11，构建 x86、x64 和 ARM64 三种程序。Windows 11 的原生目标是 x64 与 ARM64。Apple 芯片 Mac 使用独立的 arm64 构建。Windows 图形端选用 Direct3D 12，当前提供独立的设备检测工具 `dx12_probe`，文字试玩版仍可单独运行。
+- 使用 VS Code 打开仓库后，可在 CMake Tools 中按处理器选择预设。如果习惯完整的 Visual Studio 2026，也可以直接打开 CMake 项目。开发环境、构建命令和已验收范围见[构建说明](docs/build.md)。
 - [GitHub 仓库](https://github.com/jiangfengyuan/Simulator)对应的本地仓库使用 SHA-256 Git 对象格式。`git rev-parse --show-object-format` 可核对。存档使用 CRC32 检查意外损坏，内容未加密。
