@@ -1,0 +1,6 @@
+/build/
+/out/
+/CMakeUserPresets.json
+/.vs/
+.DS_Store
+simulator-*.sav
