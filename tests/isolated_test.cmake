@@ -7,7 +7,7 @@ execute_process(COMMAND "${PROGRAM}" WORKING_DIRECTORY "${sandbox}" RESULT_VARIA
 if(NOT "${rc}" STREQUAL "0")
   message(FATAL_ERROR "${PROGRAM} failed in ${sandbox} (${rc})")
 endif()
-file(GLOB_RECURSE leftovers "${sandbox}/*.creating.*" "${sandbox}/*.tmp.*")
+file(GLOB_RECURSE leftovers "${sandbox}/*.creating.*" "${sandbox}/*.tmp.*" "${sandbox}/*.saving")
 if(leftovers)
   message(FATAL_ERROR "Temporary save leaked: ${leftovers}")
 endif()

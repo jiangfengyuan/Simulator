@@ -245,26 +245,27 @@ bool saveIfCurrent(const sim::State& next, const sim::State& expected,
     error.clear();
     if (!usablePath(path)) return fail(error,"存档路径无效。");
     const char* conflict = "存档已变化或正被占用，请重新加载。";
-    // Hold the old file through the atomic rename. A contender either sees
-    // the new file or fails the lock/identity check on the retired inode.
     sim::State actual;
 #ifdef _WIN32
     const auto name = wide(path);
-    struct Handle {
+    if(name.empty()) return fail(error,"路径不是有效的 UTF-8。");
+    // MoveFileEx can reject a destination with an open handle, even with
+    // FILE_SHARE_DELETE. Serialize cooperating writers on a separate, exclusive
+    // file. CREATE_NEW never modifies a pre-existing sibling, and Windows
+    // removes our lock when the handle closes (including process exit).
+    struct Lock {
         HANDLE value;
-        ~Handle() { if (value != INVALID_HANDLE_VALUE) CloseHandle(value); }
-    } held{CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE,
-                       nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
-    BY_HANDLE_FILE_INFORMATION info{};
-    if (held.value == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(held.value, &info) ||
-        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) return fail(error,conflict);
-    std::string data(fileLimit+1, '\0');
-    DWORD count=0;
-    if (!ReadFile(held.value, &data[0], static_cast<DWORD>(data.size()), &count, nullptr) ||
-        count > fileLimit) return fail(error,conflict);
-    data.resize(count);
-    if (!decode(actual,data,error)) return false;
+        ~Lock() { if(value!=INVALID_HANDLE_VALUE) CloseHandle(value); }
+    } held{CreateFileW((name+L".saving").c_str(),DELETE,0,nullptr,CREATE_NEW,
+                       FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,nullptr)};
+    if(held.value==INVALID_HANDLE_VALUE) return fail(error,conflict);
+    const DWORD attributes=GetFileAttributesW(name.c_str());
+    if(attributes==INVALID_FILE_ATTRIBUTES ||
+       (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        return fail(error,conflict);
 #else
+    // Hold the old file through the atomic rename. A contender either sees
+    // the new file or fails the lock/identity check on the retired inode.
     struct Handle {
         int value;
         ~Handle() { if (value >= 0) close(value); }
@@ -274,8 +275,8 @@ bool saveIfCurrent(const sim::State& next, const sim::State& expected,
         fstat(held.value, &locked) || !S_ISREG(locked.st_mode) || lstat(path.c_str(), &current) ||
         locked.st_ino != current.st_ino || locked.st_dev != current.st_dev)
         return fail(error,conflict);
-    if (!load(actual,path,error)) return false;
 #endif
+    if (!load(actual,path,error)) return false;
     if (encode(actual) != encode(expected)) return fail(error,conflict);
     return writeSave(next,path,true,error);
 }

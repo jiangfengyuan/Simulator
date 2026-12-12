@@ -3,11 +3,14 @@
 #include "save.hpp"
 
 #include <sqlite3.h>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
 #ifndef _WIN32
+#include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -25,6 +28,16 @@ int main() {
     auto signedOrder=initial;
     CHECK(sim::tryAct(signedOrder,"order","standard",error));
     CHECK(storage::create(initial,"old game.sav",error));
+#ifdef _WIN32
+    CHECK(storage::writeNewFile("old game.sav.saving","keep",error));
+    CHECK(!storage::saveIfCurrent(signedOrder,initial,"old game.sav",error));
+    CHECK(bytes("old game.sav.saving")=="keep" && std::remove("old game.sav.saving")==0);
+#else
+    const int fd=open("old game.sav",O_RDONLY);
+    CHECK(fd>=0 && flock(fd,LOCK_EX|LOCK_NB)==0);
+    CHECK(!storage::saveIfCurrent(signedOrder,initial,"old game.sav",error));
+    CHECK(close(fd)==0);
+#endif
     CHECK(storage::saveIfCurrent(signedOrder,initial,"old game.sav",error));
     const auto original=bytes("old game.sav");
     CHECK(!original.empty() && !storage::saveIfCurrent(initial,initial,"old game.sav",error));
