@@ -63,9 +63,11 @@ void Game::loadPreferences() {
         const std::string key = trim(line.substr(0, split));
         const std::string value = trim(line.substr(split + 1));
         if (key == "view") view = value == "terminal" ? View::Terminal : View::Office;
+        else if (key == "motion") motion = value != "0";
+        else if (key == "labels") labels = value != "0";
         else if (key == "textScale") {
             const int scale = std::atoi(value.c_str());
-            if (scale >= 100 && scale <= 200) textScale = scale;
+            if (scale >= 100 && scale <= 200) textScale = std::min(150,scale);
         } else if (key.compare(0, 6, "alias.") == 0) {
             const int id = std::atoi(key.c_str() + 6);
             if (id > 0 && !value.empty()) legacyAliases_[id] = value;
@@ -77,6 +79,8 @@ void Game::savePreferences() {
     std::ostringstream output;
     output<<"view="<<(view==View::Terminal?"terminal":"office")<<"\n";
     output<<"textScale="<<textScale<<"\n";
+    output<<"motion="<<motion<<"\n";
+    output<<"labels="<<labels<<"\n";
     for(const auto& item:legacyAliases_) output<<"alias."<<item.first<<"="<<item.second<<"\n";
     std::string error;
     if(!storage::writePreferences(options_.preferencePath,output.str(),error)) notify(error,true);
@@ -133,6 +137,12 @@ bool Game::openBranch(const std::string& branch, std::string& error) {
     }
     slot_ = branch;
     savePath_ = nextPath;
+    options_.slot=slot_;
+    options_.savePath=nextPath;
+    selectedSector=state().companies.front().sector;
+    resourceUnit=0;
+    terms={};
+    orderKind="standard";
     pending_.reset();
     hasLastCommand_ = false;
     selectedCompany = 1;
@@ -145,7 +155,8 @@ void Game::preview(const group::Command& command) {
     lastCommand_ = command;
     hasLastCommand_ = true;
     pending_.reset(new play::Preview(session_.preview(command)));
-    if (pending_->effects().allowed) notify("预览已更新；查看和切换视图不会扣款");
+    previewRisk_=pending_->effects().endOfWeek.risk;
+    if (pending_->effects().allowed) notify("已更新预览");
     else notify(pending_->effects().reason, true);
 }
 
@@ -155,11 +166,22 @@ group::Command Game::order(const std::string& kind) const {
     command.arg = kind;
     command.company = selectedCompany;
     command.terms = terms;
+    command.resourceUnit = resourceUnit;
     return command;
 }
 
 group::Quote Game::quoteOrder(const std::string& kind) const {
-    return session_.preview(order(kind)).effects().orderQuote;
+    return group::quote(state(),order(kind));
+}
+
+int Game::counterPrice(const std::string& kind) const {
+    // Ask the same quote engine as a real order. A lower price can make the
+    // advance insufficient, so only offer terms which are actually signable.
+    auto cmd=order(kind);
+    const int ceiling=group::quote(state(),cmd).maximumPrice;
+    if(ceiling<60 || terms.price<=ceiling) return 0;
+    cmd.terms.price=ceiling;
+    return group::quote(state(),cmd).accepted?ceiling:0;
 }
 
 void Game::previewOrder(const std::string& kind) {
@@ -174,6 +196,7 @@ bool Game::requote(std::string& error) {
         return false;
     }
     pending_.reset(new play::Preview(session_.preview(lastCommand_)));
+    previewRisk_=pending_->effects().endOfWeek.risk;
     if (!pending_->effects().allowed) {
         error = pending_->effects().reason;
         notify(error, true);
@@ -262,11 +285,22 @@ void Game::setView(View next) {
 }
 
 void Game::setTextScale(int percent) {
-    textScale = std::max(100, std::min(200, percent));
+    textScale = std::max(100, std::min(150, percent));
+    savePreferences();
+}
+
+void Game::setMotion(bool on) {
+    motion=on;
+    savePreferences();
+}
+
+void Game::setLabels(bool on) {
+    labels=on;
     savePreferences();
 }
 
 void Game::notify(const std::string& text, bool error) {
+    ++notification_;
     message_ = text;
     messageError_ = error;
 }

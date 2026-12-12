@@ -10,7 +10,7 @@
 namespace gui {
 
 enum class View { Office, Terminal };
-enum class Page { Industries, Dashboard, Orders, Manager, Group, Reports, Sandbox };
+enum class Page { Industries, Dashboard, Orders, Manager, Group, Reports, Sandbox, Finance };
 
 struct Options {
     std::string slot = "main";
@@ -27,6 +27,7 @@ struct Options {
     group::Money expectedCash = -1;
     bool acceptance = false;
     bool demo = false;
+    bool direct = false;
 };
 
 class Game {
@@ -42,10 +43,13 @@ public:
     void preview(const group::Command& command);
     void previewOrder(const std::string& kind);
     group::Quote quoteOrder(const std::string& kind) const;
+    int counterPrice(const std::string& kind) const;
     bool requote(std::string& error);
     bool commit(std::string& error);
     void cancel();
     bool settle(std::string& error);
+    play::CashRisk cashRisk() const {return desk().thisWeek.risk;}
+    play::CashRisk previewRisk() const {return previewRisk_;}
 
     play::Desk desk() const;
     play::Desk desk(int company) const;
@@ -55,6 +59,12 @@ public:
     std::string legacyAlias(int id) const;
     void setView(View view);
     void setTextScale(int percent);
+    void setMotion(bool on);
+    void setLabels(bool on);
+    bool motion = true;
+    bool labels = true;
+    int resourceUnit = 0;
+    unsigned long long notification() const { return notification_; }
 
     bool loaded() const { return session_.loaded(); }
     const play::Session& session() const { return session_; }
@@ -89,10 +99,12 @@ private:
     std::string slot_;
     std::shared_ptr<play::Preview> pending_;
     group::Command lastCommand_;
+    play::CashRisk previewRisk_;
     bool hasLastCommand_ = false;
     std::map<int, std::string> legacyAliases_; // v0.2.0 preferences did not identify a slot
     std::string message_;
     bool messageError_ = false;
+    unsigned long long notification_ = 0;
 };
 
 std::string slotPath(const std::string& slot);

@@ -3,8 +3,10 @@
 #include "sqlite3.h"
 
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <stdexcept>
 
 namespace gui {
@@ -16,6 +18,7 @@ void App::accept(bool condition, const std::string& description) {
 }
 
 void App::screenshotStep(const std::string& name) {
+    if(!screenshotPath_.empty()) throw std::runtime_error("同一帧不能覆盖上一张验收截图");
     capture(name);
     acceptanceReport_ += "[截图] " + options_.outputDirectory + "/" + name + ".bmp\n";
 }
@@ -23,7 +26,7 @@ void App::screenshotStep(const std::string& name) {
 void App::buildAcceptance() {
     acceptanceSteps_.push_back([this] {
         accept(game_->loaded() && game_->state().week == 1 && game_->desk().cash == 120000, "零售真实开局现金 120,000 元");
-        game_->setView(View::Office);
+        place(Place::Desk);
         game_->previewOrder("standard");
         accept(game_->pending() && game_->pending()->effects().allowed, "办公室普通单预览由内核允许");
         screenshotStep("office-preview");
@@ -62,6 +65,7 @@ void App::buildAcceptance() {
         const auto revision = game_->state().revision;
         game_->cancel();
         accept(game_->view == View::Office && !game_->pending() && game_->desk().cash == cash && game_->state().revision == revision, "跨视图取消不扣款、不改变修订号");
+        place(Place::Desk);
         screenshotStep("office-cancel");
     });
     acceptanceSteps_.push_back([this] {
@@ -79,6 +83,7 @@ void App::buildAcceptance() {
         std::string error;
         accept(game_->commit(error), "只授权零售补货并保存");
         game_->page = Page::Manager;
+        policy_=game_->company(1)->policy;
         screenshotStep("manager-proposals");
     });
     acceptanceSteps_.push_back([this] {
@@ -90,6 +95,7 @@ void App::buildAcceptance() {
         game_->page = Page::Manager;
         std::vector<group::Audit> audit;
         accept(game_->session().auditPage(0, 1000, audit, error) && !audit.empty(), "经理日志可从结构化审计接口读取");
+        managerTab_=1;
         screenshotStep("manager-log");
     });
     acceptanceSteps_.push_back([this] {
@@ -163,6 +169,7 @@ void App::buildAcceptance() {
     });
     acceptanceSteps_.push_back([this] {
         accept(dialog_==Dialog::Settle && game_->state().week==3,"F9 只打开结算确认，时间保持不变");
+        screenshotStep("wallet-risk");
         injectKey(SDL_SCANCODE_TAB);
     });
     acceptanceSteps_.push_back([this] {
@@ -174,7 +181,11 @@ void App::buildAcceptance() {
         injectKey(SDL_SCANCODE_RETURN);
     });
     acceptanceSteps_.push_back([this] {
-        accept(dialog_==Dialog::None && game_->state().week==4,"Enter 确认只结算一周");
+        accept(game_->state().week==4 && game_->state().reports.size()==3,"Enter 确认只结算一周");
+        accept(game_->state().ended && !game_->state().won && dialog_==Dialog::Result &&
+               risk_.company==2 && risk_.shortfall==3500 && game_->company(2)->cash==-3500,
+               "未注资的软件子公司导致提前结束，钱包预警与实际缺口一致");
+        screenshotStep("challenge-insolvent");
     });
     acceptanceSteps_.push_back([this] {
         Options factory = options_;
@@ -225,6 +236,433 @@ void App::buildAcceptance() {
         game_->selectedSector = "manufacturing";
         accept(!game_->loaded() && sim::sectors().size() == 22, "开局页列出全部 22 个真实行业");
         screenshotStep("industry-comparison");
+    });
+    acceptanceSteps_.push_back([this] {
+        showDialog(Dialog::Compare);
+        screenshotStep("industry-compare-three");
+    });
+    acceptanceSteps_.push_back([this] {
+        showDialog(Dialog::None);
+        home_=true;slots_.clear();
+        screenshotStep("main-menu");
+    });
+    acceptanceSteps_.push_back([this] {
+        newGame();
+        newSlot_="park-"+std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+        founder_="鹭湾百货";
+        screenshotStep("founding");
+    });
+    acceptanceSteps_.push_back([this] {
+        createCompany();
+        accept(game_->loaded() && game_->state().week==1 && game_->companyName(1)==founder_,
+            "从创办页建立独立零售存档并保存中文公司名");
+        place(Place::Campus);
+        screenshotStep("campus");
+    });
+    auto click=[this](const std::string& name,bool object=false) {
+        for(const auto& spot:hotspots_) if(spot.label==name && !spot.disabled) {
+            const auto& a=object?spot.linked:spot.rect;
+            if(a.w<=0 || a.h<=0) throw std::runtime_error("缺少可点击的场景对象 "+name);
+            float x=0,y=0;
+            SDL_RenderCoordinatesToWindow(sdlRenderer_,a.x+a.w/2,a.y+a.h/2,&x,&y);
+            for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
+                SDL_Event e{};
+                e.type=type;e.button.windowID=SDL_GetWindowID(window_);
+                e.button.button=SDL_BUTTON_LEFT;e.button.x=x;e.button.y=y;
+                e.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;
+                SDL_PushEvent(&e);
+            }
+            return;
+        }
+        throw std::runtime_error("验收找不到可点击控件 "+name);
+    };
+    acceptanceSteps_.push_back([click]{click("总部大楼");});
+    acceptanceSteps_.push_back([this,click]{
+        accept(map_.where==Place::Building && map_.building==Facility::Headquarters,"鼠标进入总部楼层");
+        screenshotStep("headquarters");
+        injectKey(SDL_SCANCODE_1);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Department && map_.room==Room::Director,"数字键进入总经理室");
+        screenshotStep("director-room");
+    });
+    acceptanceSteps_.push_back([click]{click("坐到办公桌前");});
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Desk,"从部门进入可操作的办公桌");
+        screenshotStep("office");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Department,"Esc 从办公桌逐级返回");
+        injectKey(SDL_SCANCODE_M);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::World,"M 打开世界地图");
+        screenshotStep("world");
+    });
+    acceptanceSteps_.push_back([click]{click("鹭湾市");});
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::City && map_.region==0,"世界地图进入总部城市");
+        screenshotStep("city");
+        injectKey(SDL_SCANCODE_6);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(dialog_==Dialog::Market,"城市科技园提供行业考察入口");
+        screenshotStep("market");
+    });
+    acceptanceSteps_.push_back([click]{click("比较报价");});
+    acceptanceSteps_.push_back([this]{
+        accept(game_->page==Page::Group && groupSector_=="retail","从城市选行业进入真实集团报价");
+        screenshotStep("expansion");
+        injectKey(SDL_SCANCODE_H);
+    });
+    acceptanceSteps_.push_back([this]{
+        injectKey(SDL_SCANCODE_EQUALS);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(onMap() && map_.where==Place::Campus && zoom_>1,"园区镜头已放大");
+        const auto& q=hotspots_.front();
+        const auto& body=q.linked;
+        const Point start{body.x+body.w/2,body.y+body.h/2};
+        accept(q.overObject(start) && !q.overObject({body.x+1,body.y+1}) &&
+               q.overObject({start.x,body.y+3}),"园区楼顶和墙面可选，菱形轮廓外的空白处不可选");
+        float x=0,y=0,tx=0,ty=0;
+        SDL_RenderCoordinatesToWindow(sdlRenderer_,start.x,start.y,&x,&y);
+        SDL_RenderCoordinatesToWindow(sdlRenderer_,start.x+42,start.y-28,&tx,&ty);
+        SDL_Event e{};
+        e.type=SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.windowID=SDL_GetWindowID(window_);
+        e.button.down=true;e.button.button=SDL_BUTTON_LEFT;e.button.x=x;e.button.y=y;
+        SDL_PushEvent(&e);
+        e={};e.type=SDL_EVENT_MOUSE_MOTION;e.motion.windowID=SDL_GetWindowID(window_);
+        e.motion.x=tx;e.motion.y=ty;e.motion.state=SDL_BUTTON_LMASK;
+        SDL_PushEvent(&e);
+        e={};e.type=SDL_EVENT_MOUSE_BUTTON_UP;e.button.windowID=SDL_GetWindowID(window_);
+        e.button.button=SDL_BUTTON_LEFT;e.button.x=tx;e.button.y=ty;
+        SDL_PushEvent(&e);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Campus && std::abs(panX_-42)<.01f && std::abs(panY_+28)<.01f,
+               "从大楼屋顶拖动镜头不会误入建筑");
+        screenshotStep("campus-zoom");
+    });
+    acceptanceSteps_.push_back([click]{click("运营中心");});
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Building && zoom_==1,"进入室内使用独立镜头");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Campus && zoom_>1 && std::abs(panX_-42)<.01f && std::abs(panY_+28)<.01f,
+            "从运营中心返回时恢复园区的缩放与平移");
+        injectKey(SDL_SCANCODE_V);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!game_->labels,"V 收起地图标签");
+        centerMap();mouseX_=-1;mouseY_=-1;
+        screenshotStep("campus-unlabeled");
+    });
+    acceptanceSteps_.push_back([click]{click("运营中心",true);});
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Building && map_.building==Facility::Works,
+            "收起标签后仍能直接点击运营中心");
+        injectKey(SDL_SCANCODE_2);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Department && map_.room==Room::Warehouse,
+            "收起标签后仍能用数字键进入仓储部");
+        SDL_Event e{};e.type=SDL_EVENT_MOUSE_BUTTON_DOWN;
+        e.button.windowID=SDL_GetWindowID(window_);e.button.button=SDL_BUTTON_RIGHT;e.button.down=true;
+        SDL_PushEvent(&e);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.where==Place::Building && !game_->labels,"右键返回上一层且保留地点名称偏好");
+        injectKey(SDL_SCANCODE_V);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.building==Facility::Works && map_.where==Place::Building && zoom_==1,"缩放平移后仍能点进运营中心");
+        screenshotStep("operations");
+        injectKey(SDL_SCANCODE_1);
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("warehouse");
+        injectKey(SDL_SCANCODE_1);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->page==Page::Orders && orderTab_==2 && game_->desk().cash==120000 && game_->state().week==1,
+               "从仓储场景打开采购，浏览地图与楼层没有改动现金或推进时间");
+        screenshotStep("procurement");
+        injectKey(SDL_SCANCODE_F7);
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("orders");
+        injectKey(SDL_SCANCODE_F8);
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("finance");
+        injectKey(SDL_SCANCODE_F2);
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("terminal");
+        injectKey(SDL_SCANCODE_H);
+    });
+    acceptanceSteps_.push_back([this]{
+        game_->terms.price=150;
+        accept(game_->counterPrice("standard")==110,"通过内核取得可接受的最高还价");
+        game_->terms={};
+        game_->previewOrder("standard");
+        screenshotStep("park-preview");
+        injectKey(SDL_SCANCODE_F2);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->pending() && game_->view==View::Terminal && game_->pending()->effects().after==112400,
+               "场景切到终端仍保留同一预览");
+        injectKey(SDL_SCANCODE_F1);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->pending() && game_->view==View::Office && map_.where==Place::Campus,
+               "切回空间场景保留原位置");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!game_->pending() && game_->desk().cash==120000,"取消预览后现金仍为 120,000 元");
+        goHome();screenshotStep("main-resume");
+    });
+    acceptanceSteps_.push_back([this]{
+        showDialog(Dialog::Slots);screenshotStep("slots");
+    });
+    acceptanceSteps_.push_back([this]{
+        const auto file=game_->savePath();pickSlot(file);
+        accept(!home_ && game_->loaded() && game_->companyName(1)=="鹭湾百货","读取刚创办的存档并恢复公司");
+        place(Place::Campus);
+        std::set<std::string> covered;
+        for(int n=0;n<8;++n) {
+            place(Place::World);visit(n);
+            accept(map_.where==Place::City && map_.region==n,"进入城市 "+std::string(markets()[n].city));
+            for(auto id:markets()[n].sectors) {
+                if(sectorIndex(id)<0) throw std::runtime_error("地图引用无效行业 "+std::string(id));
+                covered.insert(id);
+            }
+        }
+        accept(covered.size()==sim::sectors().size(),"八座城市的行业入口覆盖全部开局行业");
+        for(int n=0;n<4;++n) for(int j=0;j<3;++j) {
+            place(Place::Campus);visit(n);visit(j);
+            accept(map_.where==Place::Department && int(map_.room)==n*3+j,
+                "进入部门 "+std::string(roomName(map_.room,map_.workshop)));
+        }
+        screenshotStep("archive-room");
+    });
+    // Visit the visible controls of every department. Re-enter from the campus
+    // each time, then verify both routes against the expected page and tab.
+    struct Route {Page page;int tab;};
+    const Route routes[][2]={
+        {{Page::Dashboard,0},{Page::Dashboard,1}},
+        {{Page::Manager,0},{Page::Manager,1}},
+        {{Page::Group,0},{Page::Group,1}},
+        {{Page::Orders,0},{Page::Orders,1}},
+        {{Page::Orders,1},{Page::Reports,0}},
+        {{Page::Dashboard,2},{Page::Group,0}},
+        {{Page::Orders,2},{Page::Orders,1}},
+        {{Page::Orders,2},{Page::Finance,1}},
+        {{Page::Orders,1},{Page::Reports,0}},
+        {{Page::Finance,0},{Page::Finance,2}},
+        {{Page::Finance,1},{Page::Reports,0}},
+        {{Page::Reports,2},{Page::Finance,2}}
+    };
+    for(int n=0;n<12;++n) for(int k=0;k<2;++k) {
+        const Route dest=routes[n][k];
+        acceptanceSteps_.push_back([this,n,k] {
+            place(Place::Campus);visit(n/3);visit(n%3);
+            if(!k && n!=0 && n!=11 && n!=6)
+                screenshotStep("department-"+std::to_string(n));
+        });
+        acceptanceSteps_.push_back([this,click,k] {
+            if(hotspots_.size()<2) throw std::runtime_error("部门缺少工作台");
+            click(hotspots_[k].label);
+        });
+        acceptanceSteps_.push_back([this,dest,k,n] {
+            int tab=0;
+            if(dest.page==Page::Manager) tab=managerTab_;
+            if(dest.page==Page::Orders) tab=orderTab_;
+            if(dest.page==Page::Group) tab=groupTab_;
+            if(dest.page==Page::Finance) tab=financeTab_;
+            if(dest.page==Page::Reports) tab=reportTab_;
+            if(dest.page==Page::Dashboard)
+                tab=game_->view==View::Terminal?1:map_.where==Place::World?2:map_.where==Place::Desk?0:-1;
+            accept(game_->page==dest.page && tab==dest.tab && game_->state().week==1 && game_->desk().cash==120000,
+                std::string(roomName(Room(n),Workshop::Stock))+"的工作台 "+std::to_string(k+1)+" 正确打开业务且未改账");
+        });
+    }
+    acceptanceSteps_.push_back([this] {
+        place(Place::World);visit(3);screenshotStep("northern-city");
+    });
+    acceptanceSteps_.push_back([this] {
+        leavePlace();screenshotStep("world-region");
+    });
+    acceptanceSteps_.push_back([this] {
+        place(Place::Campus);
+    });
+    // Each click is delivered on the next pump. Let its new scene render
+    // before querying the following control's on-screen coordinates.
+    acceptanceSteps_.push_back([click] { click("交易中心",true); });
+    acceptanceSteps_.push_back([this] {
+        accept(map_.where==Place::Building && map_.building==Facility::Trade,"直接点建筑外墙进入交易中心");
+        screenshotStep("trade-center");
+    });
+    acceptanceSteps_.push_back([click] { click("销售部",true); });
+    acceptanceSteps_.push_back([this] {
+        accept(map_.where==Place::Department && map_.room==Room::Sales,"直接点房间进入销售部");
+    });
+    acceptanceSteps_.push_back([click] { click("洽谈新订单"); });
+    acceptanceSteps_.push_back([this] {
+        accept(game_->page==Page::Orders && orderTab_==0,"销售部打开洽谈条款");
+    });
+    acceptanceSteps_.push_back([click] { click("预览普通单"); });
+    acceptanceSteps_.push_back([this] {
+        accept(game_->pending() && game_->pending()->effects().after==112400,"鼠标从园区进入销售部并取得真实普通单预览");
+    });
+    acceptanceSteps_.push_back([click] { click("确认签约"); });
+    acceptanceSteps_.push_back([this] {
+        accept(game_->desk().cash==112400 && orderTab_==1 && game_->state().contracts.size()==1,"通过销售部签单并转到履约进度");
+    });
+    acceptanceSteps_.push_back([click] { click("结算本周"); });
+    acceptanceSteps_.push_back([this] {
+        accept(dialog_==Dialog::Settle && game_->state().week==1,"点击一次结算只打开确认框");
+    });
+    acceptanceSteps_.push_back([click] { click("结算本周"); });
+    acceptanceSteps_.push_back([this] {
+        accept(game_->state().week==2 && game_->desk().cash==125080,"园区鼠标操作完整结算零售首周");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(onMap() && map_.where==Place::Department && map_.room==Room::Sales,
+               "离开周报仍停留在原销售部");
+        std::string err;
+        for(int n=2;n<=26;++n) {
+            game_->terms={};
+            game_->previewOrder("standard");
+            if(!game_->commit(err) || !game_->settle(err)) throw std::runtime_error("零售挑战未能完成 "+err);
+        }
+        accept(game_->state().won && game_->state().ended && game_->state().week==27,
+               "按真实经营规则完成 26 周挑战");
+        showDialog(Dialog::Result);
+        screenshotStep("challenge-win");
+    });
+    acceptanceSteps_.push_back([this]{
+        std::string err;
+        const auto path=slotDir_+slotPath("regular-"+game_->slot());
+        accept(game_->session().forkTo(path,err),"通关后复制普通沙盒分支");
+        play::Session regular;
+        group::Command cmd;cmd.verb="sandbox";
+        accept(regular.open(path,err)&&regular.commit(regular.preview(cmd),err)&&regular.query().mode==sim::Mode::Sandbox,
+            "普通沙盒分支保留经营历史");
+        showDialog(Dialog::None);
+        previewCommand("developer");confirm();
+        accept(game_->state().mode==sim::Mode::Developer && game_->state().week==27,"开发沙盒沿用原公司与周次");
+        branchSlot_="control-"+game_->slot();
+        branch();
+        previewCommand("grant","",30000);confirm();
+        previewCommand("market","high");confirm();
+        accept(game_->state().market==1 && game_->settle(err),"经营实验调整市场与资金后继续结算");
+        play::Session control;
+        accept(control.open(comparisonPath_,err) && control.query().market==0 &&
+            control.query().week==27 && control.settleWeek(control.query().revision,err) &&
+            game_->state().reports.back().close-control.query().reports.back().close==30000,
+            "对照分支独立结算且差异符合调资金额");
+        navigate(Page::Sandbox);
+        screenshotStep("developer");
+    });
+    acceptanceSteps_.push_back([this]{
+        navigate(Page::Finance,2);screenshotStep("ledger");
+    });
+    acceptanceSteps_.push_back([this]{
+        navigate(Page::Reports);screenshotStep("cash-trend");
+    });
+    acceptanceSteps_.push_back([this]{
+        navigate(Page::Reports,2);screenshotStep("history");
+    });
+    acceptanceSteps_.push_back([this]{
+        previewCommand("expand","manufacturing");confirm();
+        accept(game_->state().companies.size()==2 && game_->selectedCompany==2,"新公司资金不足时定位到该公司的资金安排");
+        previewCommand("fund","",15000);confirm();
+        accept(game_->company(2)->cash==15000 && !game_->cashRisk().company,"拨款后独立公司的预计资金缺口消失");
+        navigate(Page::Group,1);screenshotStep("group");
+    });
+    acceptanceSteps_.push_back([this]{
+        place(Place::Desk);screenshotStep("executive-office");
+    });
+    acceptanceSteps_.push_back([this]{
+        place(Place::Campus);screenshotStep("manufacturing-campus");
+    });
+    acceptanceSteps_.push_back([this]{
+        visit(2);visit(0);
+        screenshotStep("factory");
+    });
+    acceptanceSteps_.push_back([this]{
+        selectCompany(1);
+        previewCommand("expand","software");confirm();
+        accept(game_->state().companies.size()==3 && game_->selectedCompany==3,"在同一存档增设软件业务");
+        previewCommand("fund","",18000);confirm();
+        place(Place::Campus);visit(2);visit(0);
+        screenshotStep("software-team");
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(map_.workshop==Workshop::Hours && map_.room==Room::Production,
+               "软件业务的运营中心展示项目组与工时");
+    });
+    acceptanceSteps_.push_back([this]{
+        resize(900,600);setScale();
+        place(Place::Campus);
+        screenshotStep("campus-small");
+    });
+    acceptanceSteps_.push_back([this]{
+        place(Place::World);screenshotStep("world-small");
+    });
+    acceptanceSteps_.push_back([this]{
+        place(Place::Desk);screenshotStep("office-small");
+    });
+    acceptanceSteps_.push_back([this]{
+        leavePlace();screenshotStep("room-small");
+    });
+    acceptanceSteps_.push_back([this]{
+        resize(1152,520);
+        showDialog(Dialog::Help);screenshotStep("help-small");
+    });
+    acceptanceSteps_.push_back([this]{
+        showDialog(Dialog::None);resize(900,600);
+        navigate(Page::Manager);screenshotStep("manager-small");
+    });
+    for(auto size:std::vector<std::pair<int,int>>{{720,480},{720,880},{1440,540}}) {
+        acceptanceSteps_.push_back([this,size]{
+            resize(size.first,size.second);
+            place(Place::World);
+        });
+        acceptanceSteps_.push_back([this,size]{
+            // Native resize and pixel-density events can clear stale controls
+            // during the next pump. Capture after the new layout is installed.
+            screenshotStep("map-"+std::to_string(size.first)+"x"+std::to_string(size.second));
+        });
+        acceptanceSteps_.push_back([this,size]{
+            bool reachable=onMap() && hotspots_.size()>=8;
+            if(!reachable) std::cerr<<"Map controls after resize: "<<hotspots_.size()<<"\n";
+            for(int j=0;j<8 && reachable;++j) {
+                const auto& pin=hotspots_[j].rect;
+                Point middle{pin.x+pin.w/2,pin.y+pin.h/2};
+                reachable=pin.x>=0 && pin.x+pin.w<=W() && pin.y>=top() && pin.y+pin.h<=bottom();
+                for(size_t k=j+1;k<hotspots_.size();++k) {
+                    if(SDL_PointInRectFloat(&middle,&hotspots_[k].rect)) {
+                        std::cerr<<hotspots_[j].label<<" blocked by "<<hotspots_[k].label<<"\n";
+                        reachable=false;
+                    }
+                }
+            }
+            accept(reachable,"150% 字号下 "+std::to_string(size.first)+"×"+std::to_string(size.second)+" 八座城市入口可见可点");
+        });
+    }
+    acceptanceSteps_.push_back([this]{
+        resize(1280,720);showDialog(Dialog::Settings);screenshotStep("display-options");
+    });
+    acceptanceSteps_.push_back([this]{
+        setScale();resize(1280,720);
+        showDialog(Dialog::Help);screenshotStep("help");
     });
     acceptanceSteps_.push_back([this] {
         acceptanceReport_ += "渲染后端：" + backend_ + "\n零售与制造均使用 play::Session 真实存档。\n";

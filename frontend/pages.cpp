@@ -1,22 +1,10 @@
 #include "app.hpp"
-
-#include "sim.hpp"
-
 #include <algorithm>
-#include <iostream>
 
 namespace gui {
+using namespace theme;
+using std::to_string;
 namespace {
-const SDL_Color Ink = rgb(31, 45, 57);
-const SDL_Color Muted = rgb(92, 108, 116);
-const SDL_Color Teal = rgb(25, 126, 119);
-const SDL_Color TealDark = rgb(20, 91, 88);
-const SDL_Color Gold = rgb(224, 166, 66);
-const SDL_Color Warn = rgb(172, 66, 53);
-const SDL_Color White = rgb(255, 255, 255);
-const SDL_Color Line = rgb(205, 213, 211);
-const SDL_Color Paper = rgb(249, 248, 243);
-
 std::string proposalName(const group::Proposal& proposal) {
     if (proposal.command.verb == "order") return std::string(proposal.command.arg == "rush" ? "加急签单" : "普通签单") + " · 数量 " + std::to_string(proposal.command.terms.units);
     if (proposal.command.verb == "resource") return "采购补货 " + std::to_string(proposal.command.amount) + " 单位";
@@ -25,406 +13,276 @@ std::string proposalName(const group::Proposal& proposal) {
     return proposal.command.verb;
 }
 
-std::string filename(const std::string& path) {
-    return path.substr(path.find_last_of("/\\") + 1);
+std::string actionTitle(const group::Audit& a) {
+    if(a.action=="order") return "签订合同";
+    if(a.action=="resource") return "补充资源";
+    if(a.action=="approve") return "批准提案";
+    if(a.action=="hold") return "暂缓行动";
+    group::Command c;c.verb=a.action;
+    return verbName(c);
 }
-
-std::string guiSlot(const std::string& name) {
-    if (name.size() <= 12 || name.compare(0, 4, "gui-") || name.compare(name.size()-8, 8, ".sqlite3")) return {};
-    const auto slot = name.substr(4, name.size()-12);
-    return validSlot(slot) ? slot : std::string{};
+std::string statusTitle(const group::Audit& a) {
+    if(a.status=="skipped") return "未执行";
+    if(a.status=="dismissed") return "已驳回";
+    if(a.status=="approved") return "已批准";
+    if(a.status=="executed") return "已执行";
+    if(a.status=="collected") return "已到账";
+    return "已记录";
 }
+} // namespace
 
-bool different(const play::Comparison& row) {
-    if (!row.hasLeft || !row.hasRight) return false;
-    const auto& a = row.left;
-    const auto& b = row.right;
-    return a.close != b.close || a.receipts != b.receipts || a.open != b.open ||
-           a.collected != b.collected || a.expenses != b.expenses ||
-           a.interest != b.interest || a.payablesPaid != b.payablesPaid;
+void App::ManagerHistory::append(const std::vector<group::Audit>& entries) {
+    for(auto it=entries.rbegin();it!=entries.rend();++it)
+        if(it->unit==unit) matches.push_back(*it);
 }
-std::string differenceText(const play::Comparison& row) {
-    const auto& a=row.left;
-    const auto& b=row.right;
-    if (a.close!=b.close) return "期末现金差 "+formatMoney(a.close-b.close);
-    if (a.receipts!=b.receipts) return "尾款差 "+formatMoney(a.receipts-b.receipts);
-    if (a.expenses!=b.expenses) return "运营费差 "+formatMoney(a.expenses-b.expenses);
-    if (a.interest!=b.interest) return "利息差 "+formatMoney(a.interest-b.interest);
-    if (a.payablesPaid!=b.payablesPaid) return "供应商付款差 "+formatMoney(a.payablesPaid-b.payablesPaid);
-    if (a.collected!=b.collected) return "到账订单差 "+std::to_string(a.collected-b.collected)+" 单";
-    return "期初现金差 "+formatMoney(a.open-b.open);
-}
-
-// The last 104 reports in memory can cover different periods on two branches.
-// Read the same week interval from both archives before labelling a side missing.
-struct ComparisonHistory {
-    std::string current, comparison, error;
-    long long revision = -1;
-    SDL_Time modified = -1;
-    std::unique_ptr<play::Session> other;
-    std::vector<play::Comparison> recent;
-    play::Comparison divergence;
-    int searchEnd = 0, page = 0;
-
-    std::vector<play::Comparison> read(const play::Session& left, int start, int end) {
-        group::State a, b;
-        const auto count = static_cast<std::size_t>(end - start + 1);
-        if (!left.reports(start, count, a.reports, error) || !other->reports(start, count, b.reports, error)) return {};
-        auto rows = play::compareWeeks(a, b);
-        while (!rows.empty() && rows.back().week > end) rows.pop_back();
-        return rows;
+void App::ManagerHistory::refresh(const Game& game) {
+    if(file!=game.savePath() || revision!=game.state().revision || unit!=game.selectedCompany) {
+        file=game.savePath();revision=game.state().revision;unit=game.selectedCompany;
+        matches.clear();error.clear();page=0;end=game.state().auditBase;
+        append(game.state().audit);
     }
-
-    void refresh(const Game& game, const std::string& path) {
-        SDL_PathInfo info{};
-        const auto stamp = SDL_GetPathInfo(path.c_str(), &info) ? info.modify_time : SDL_Time(-1);
-        if (current != game.savePath() || comparison != path || revision != game.state().revision || modified != stamp) {
-            current = game.savePath(); comparison = path; revision = game.state().revision; modified = stamp;
-            other.reset(new play::Session); recent.clear(); divergence = {}; searchEnd = 0; page = 0; error.clear();
-            if (!other->open(path, error)) return;
-            const auto& theirs = other->query();
-            const int end = std::max(game.state().week, theirs.week) - 1;
-            if (end > 0) recent = read(game.session(), std::max(1, end-11), end);
-            searchEnd = std::min(game.state().week, theirs.week)-1;
-        }
-        if (searchEnd < 1 || !error.empty()) return;
-        const int start = std::max({1, searchEnd-127, game.state().historyStart, other->query().historyStart});
-        if (start > searchEnd) { searchEnd = 0; return; }
-        const auto rows = read(game.session(), start, searchEnd);
-        searchEnd = start-1;
-        for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
-            if (different(*row)) { divergence = *row; searchEnd = 0; break; }
-        }
+    if(!error.empty() || end<=0 || int(matches.size())>(page+1)*pageSize) return;
+    const auto start=std::max(0LL,end-256);
+    std::vector<group::Audit> entries;
+    if(game.session().auditPage(start,std::size_t(end-start),entries,error)) {
+        append(entries);end=start;
     }
-};
-
-struct ManagerHistory {
-    std::string file, error;
-    int unit = 0, page = 0;
-    long long revision = -1, end = 0;
-    std::vector<group::Audit> matches;
-    static constexpr int pageSize = 4;
-
-    void append(const std::vector<group::Audit>& entries) {
-        for (auto it = entries.rbegin(); it != entries.rend(); ++it)
-            if (it->unit == unit) matches.push_back(*it);
-    }
-    void refresh(const Game& game) {
-        if (file != game.savePath() || revision != game.state().revision || unit != game.selectedCompany) {
-            file = game.savePath(); revision = game.state().revision; unit = game.selectedCompany;
-            matches.clear(); error.clear(); page = 0; end = game.state().auditBase;
-            append(game.state().audit);
-        }
-        if (!error.empty() || end <= 0 || matches.size() > static_cast<std::size_t>((page+1)*pageSize)) return;
-        const auto start = std::max(0LL, end-256);
-        std::vector<group::Audit> entries;
-        if (game.session().auditPage(start, static_cast<std::size_t>(end-start), entries, error)) {
-            append(entries); end = start;
-        }
-    }
-};
 }
 
 void App::managerPage() {
-    const auto* current = game_->company(game_->selectedCompany);
-    if (!current) return;
-    renderer_->textClipped("经理工作台 · "+game_->companyName(game_->selectedCompany),22,120,width_-44.f,39,22,Ink);
-    renderer_->text("可以自己谈客户合同，只把零售补货交给经理；接管不会撤销已签合同和收付款。", 23, 158, 14, Muted);
-    companySelector(22, 188, 410);
-    const float leftW = std::min(410.0f, width_ * 0.40f);
-    panel(22, 240, leftW, height_ - 288, "授权范围与现金边界");
-    button(policy_.resources ? "[x] 资源补货" : "[ ] 资源补货", 40, 279, 174, 36, [this] { policy_.resources = !policy_.resources; }, false, policy_.resources);
-    button(policy_.orders ? "[x] 客户签单" : "[ ] 客户签单", 225, 279, 174, 36, [this] { policy_.orders = !policy_.orders; }, false, policy_.orders);
-    button(policy_.finance ? "[x] 融资" : "[ ] 融资", 40, 324, 174, 36, [this] { policy_.finance = !policy_.finance; });
-    button(policy_.approval ? "[x] 常规需审批" : "[ ] 常规免审批", 225, 324, 174, 36, [this] { policy_.approval = !policy_.approval; });
-    inputField("单次支出上限（元）", Input::PolicyLimit, std::to_string(policy_.limit), 40, 374, 169);
-    inputField("最低现金储备（元）", Input::PolicyReserve, std::to_string(policy_.reserve), 225, 374, 169);
-    renderer_->text("产能授权 " + std::to_string(policy_.capacity) + "% · 优先级 " + std::to_string(policy_.priority), 41, 453, 14, Ink);
-    button("产能 -10", 40, 483, 105, 34, [this] { policy_.capacity = std::max(0, policy_.capacity - 10); });
-    button("产能 +10", 153, 483, 105, 34, [this] { policy_.capacity = std::min(100, policy_.capacity + 10); });
-    button("优先 -", 266, 483, 72, 34, [this] { policy_.priority = std::max(0, policy_.priority - 1); });
-    button("优先 +", 345, 483, 72, 34, [this] { policy_.priority = std::min(100, policy_.priority + 1); });
-    button("仅授权零售补货", 40, 530, 331, 40, [this] {
-        const auto* current = game_->company(game_->selectedCompany);
-        if (!current) return;
-        policy_ = current->policy;
-        policy_.orders = false;
-        policy_.resources = true;
-        policy_.finance = false;
-        policy_.approval = false;
-        policy_.capacity = 100;
-        policy_.limit = 10000;
-        policy_.reserve = 20000;
-        game_->notify("已填入零售补货授权草案；仍需预览并确认");
-    });
-    button("读取当前授权", 40, 580, 158, 36, [this] {
-        if (const auto* current = game_->company(game_->selectedCompany)) policy_ = current->policy;
-    });
-    button("预览授权变更", 213, 580, 158, 36, [this] {
-        group::Command command;
-        command.verb = "policy";
-        command.company = game_->selectedCompany;
-        command.policy = policy_;
-        game_->preview(command);
-    }, false, true);
-    renderer_->text("当前生效：" + std::string(current->policy.resources ? "补货 " : "") + (current->policy.orders ? "签单 " : "") + (current->policy.finance ? "融资" : "") + "\n储备 " + formatMoney(current->policy.reserve) + " · 上限 " + formatMoney(current->policy.limit), 41, 632, 13, TealDark, static_cast<int>(leftW - 38));
+    auto& r=*renderer_;
+    auto& s=game_->state();
+    const auto* c=game_->company(game_->selectedCompany);
+    const auto& p=c->policy;
+    const bool active=p.orders||p.resources||p.finance;
+    const bool locked=s.ended||desk_.ownership<=50;
+    const float x=margin(),y=body(),w=W()-2*x;
+    pageTitle("经理办公室",game_->companyName(c->id));
+    pageTabs({"提案与授权","决策日志"},managerTab_,325);
+    if(managerTab_==1) {
+        auto& history=managerHistory_;
+        history.refresh(*game_);
+        const int begin=history.page*history.pageSize;
+        const int end=std::min(int(history.matches.size()),begin+history.pageSize);
+        panel(x,y,w,row(68));
+        title("决策记录",x+21,y+row(34),w*.25f,Icon::Archive);
+        r.label("第 "+to_string(history.page+1)+" 页    /    最近的决定在前",x+w*.21f,y+row(34),w*.4f,14,Muted);
+        button("较新",x+w-250,y+row(14),105,row(40),[this]{--managerHistory_.page;scroll_=0;},Style::Plain,Icon::Left,!history.page);
+        button("较早",x+w-132,y+row(14),111,row(40),[this]{++managerHistory_.page;scroll_=0;},Style::Plain,Icon::Right,end>=int(history.matches.size()));
+        float v=y+row(84);
+        if(end<=begin) {
+            panel(x,v,w,row(270));
+            r.icon(Icon::Mail,x+w/2,v+row(84),48,Teal);
+            r.label(history.error.empty()?history.end?"正在查找往期决定":"这家公司还没有决策记录":history.error,
+                    x+24,v+row(147),w-48,16,history.error.empty()?Muted:Warn,Align::Center);
+            button("查看授权",x+w/2-92,v+row(190),184,row(44),[this]{managerTab_=0;scroll_=0;},Style::Primary,Icon::People);
+            finish(v+row(290));return;
+        }
+        for(int i=begin;i<end;++i) {
+            const auto& a=history.matches[i];
+            const bool manager=a.actor=="manager",warn=a.status=="skipped"||a.status=="dismissed";
+            const bool alt=manager && !a.alternative.empty();
+            const float pad=w*.20f,inner=w-pad-246;
+            const auto why=a.reason.empty()?"已由经营者确认":a.reason;
+            const float whyH=float(r.measure(why,14,int(inner)).height);
+            const float altH=alt?r.measure("备选方案    "+a.alternative,13,int(inner)).height+8.f:0;
+            const float h=std::max(row(123),row(61)+whyH+altH+15);
+            panel(x,v,w,h);
+            r.round(x+21,v+row(21),41,41,11,manager?Foam:Cream);
+            r.icon(manager?Icon::Person:Icon::Hand,x+41,v+row(21)+20,24,manager?Teal:Brass);
+            r.label(manager?"业务经理":"亲自处理",x+74,v+row(33),pad-82,15,Ink,Align::Left,true);
+            r.label(week(a.week),x+74,v+row(57),pad-82,13,Muted);
+            badge(statusTitle(a),x+22,v+h-row(27),111,warn?Warn:Teal,warn?Peach:Foam);
+            r.rectangle(x+pad-21,v+19,1,h-38,Line);
+            r.label(actionTitle(a),x+pad,v+row(32),inner-167,17,Ink,Align::Left,true);
+            if(a.contract) button("合同 #"+to_string(a.contract),x+pad+inner-167,v+row(12),167,row(37),
+                [this,id=a.contract]{selectedContract_=id;showDialog(Dialog::Contract);},Style::Ghost,Icon::Link);
+            r.text(why,x+pad,v+row(56),14,Ink,int(inner));
+            if(alt) r.text("备选方案    "+a.alternative,x+pad,v+row(59)+whyH+5,13,Muted,int(inner));
+            valueLine("预计",change(a.expected),x+w-207,v+row(40),183);
+            valueLine("实际",change(a.actual),x+w-207,v+row(80),183,a.actual<0?Brass:Teal,true);
+            v+=h+13;
+        }
+        if(!history.error.empty()) r.label(history.error,x,v+16,w,14,Warn);
+        finish(v+40);return;
+    }
+    const float lw=(w-18)*.48f,rw=w-18-lw,xr=x+lw+18;
+    const float a=x+21,inner=lw-42;
+    panel(x,y,lw,row(118),Navy);
+    r.dot(a+32,y+row(57),33,rgb(44,83,91));
+    r.icon(Icon::Person,a+32,y+row(57),37,Honey);
+    r.label(active?"经理已受托":"亲自管理",a+82,y+row(35),inner-90,20,White,Align::Left,true);
+    const std::string scope=std::string(p.orders?"签单    ":"")+(p.resources?"采购    ":"")+(p.finance?"融资":"");
+    r.label(locked?s.ended?"本局挑战已结束":"持股未过半，暂无经营权":active?"授权范围    "+scope:"你可以按事项授权，随时收回。",
+            a+82,y+row(66),inner-83,14,Dim);
+    r.label(active?(p.approval?"每项提案都需批准":"限额内可在周末执行"):"未委托事项由你亲自决定",a+82,y+row(91),inner-83,13,Mint);
+    const float py=y+row(118)+14;
+    const bool idle=desk_.proposals.empty() || desk_.proposals.front().command.verb=="hold";
+    const bool needs=!idle && desk_.proposals.front().needsApproval;
+    const std::string state=!active?"未委托":c->dismissed?"已驳回":idle?"暂无行动":c->approved?"已批准":needs?"待审批":"待执行";
+    const bool alert=needs&&!c->approved&&!c->dismissed;
+    float v=py+row(65);
+    float height=row(86);
+    for(const auto& q:desk_.proposals) {
+        height+=row(58)+r.measure(q.reason,14,int(inner)).height;
+        if(!q.alternative.empty()) height+=r.measure("备选    "+q.alternative,13,int(inner)).height+10;
+    }
+    height=std::max(row(222),height)+(!idle?row(67):0);
+    panel(x,py,lw,height);
+    title("本周提案",a,py+row(34),inner*.59f,Icon::Mail);
+    badge(state,a+inner-112,py+row(34),112,alert?Warn:Teal,alert?Peach:Foam);
+    if(desk_.proposals.empty()) {
+        r.icon(Icon::Briefcase,x+lw/2,v+row(34),37,Teal);
+        r.label(active?"当前没有待执行的方案":"先在右侧选择要委托的事项",a,v+row(86),inner,16,Ink,Align::Center,true);
+        r.label("结算前可以检查理由、资金占用和备选方案。",a,v+row(119),inner,13,Muted,Align::Center);
+    }
+    for(const auto& q:desk_.proposals) {
+        r.rectangle(a,v,inner,1,Line);
+        r.label(proposalName(q),a,v+row(24),inner*.68f,15,Ink,Align::Left,true);
+        r.label(change(q.expected),a+inner*.68f,v+row(24),inner*.32f,15,q.expected>=0?Teal:Brass,Align::Right,true);
+        v+=row(43);
+        v+=r.text(q.reason,a,v,14,Ink,int(inner)).height+8;
+        if(!q.alternative.empty()) v+=r.text("备选    "+q.alternative,a,v,13,Muted,int(inner)).height+10;
+        v+=row(10);
+    }
+    if(!idle) {
+        button("驳回本周提案",a,py+height-row(65),inner*.47f,row(44),[this]{previewCommand("dismiss");},Style::Plain,Icon::Close,locked||c->dismissed);
+        button(c->approved?"已批准":"批准本周提案",a+inner*.51f,py+height-row(65),inner*.49f,row(44),[this]{previewCommand("approve");},
+               Style::Primary,Icon::Check,locked||c->approved);
+    }
+    button("收回管理权",x,py+height+14,lw,row(47),[this]{previewCommand("takeover");},Style::Plain,Icon::Hand,!active||locked);
+    r.label("接管仅停止尚未执行的方案。已签合同继续履约。",x+6,py+height+14+row(72),lw-12,13,Muted,Align::Center);
 
-    const float rightX = 42 + leftW, rightW = width_ - rightX - 22;
-    const auto desk = game_->desk();
-    const int wrap=static_cast<int>(rightW-32);
-    auto explanation=[&](const group::Proposal& p) {
-        return "理由："+p.reason+"\n备选："+p.alternative+" · 预计现金影响 "+formatMoney(p.expected)+" · 保留储备 "+formatMoney(current->policy.reserve);
-    };
-    float details=0;
-    for(const auto& p:desk.proposals) details+=47+renderer_->measure(explanation(p),12,wrap).height;
-    const float buttons=std::max(379.f,237.f+details);
-    panel(rightX,188,rightW,buttons-143,"本周提案 · 为什么做、放弃什么");
-    if (desk.proposals.empty()) {
-        renderer_->text("无待执行提案。检查授权范围，或本周已经完成经理动作。", rightX + 16, 230, 14, Muted, static_cast<int>(rightW - 32));
-    }
-    float py = 228;
-    for (const auto& proposal : desk.proposals) {
-        const char* status=current->dismissed?" · 已驳回":proposal.command.verb=="hold"?"":proposal.needsApproval?
-            (current->approved?" · 已批准，结算时复核":" · 需批准"):" · 结算时执行";
-        renderer_->text(proposalName(proposal)+status,rightX+16,py,15,TealDark,wrap);
-        py+=47+renderer_->text(explanation(proposal),rightX+16,py+34,12,Ink,wrap).height;
-    }
-    const bool idle=desk.proposals.empty() || desk.proposals.front().command.verb=="hold";
-    button("批准提案",rightX+16,buttons,128,34,[this]{previewCommand("approve");},idle);
-    button("驳回本周",rightX+153,buttons,128,34,[this]{previewCommand("dismiss");},idle);
-    button("随时接管",rightX+290,buttons,128,34,[this]{previewCommand("takeover");});
-    panel(rightX,buttons+59,rightW,std::max(320.f,height_-buttons-107),"经理日志 · 实际结果与合同编号");
-    static ManagerHistory history;
-    history.refresh(*game_);
-    const auto& audit = history.matches;
-    float ay=buttons+105;
-    int shown = 0;
-    const std::size_t first = static_cast<std::size_t>(history.page)*ManagerHistory::pageSize;
-    for (std::size_t i=first; i<audit.size() && shown<ManagerHistory::pageSize; ++i) {
-        const auto* item=&audit[i];
-        renderer_->text("W" + std::to_string(item->week) + " · " + item->actor + " / " + item->action + " / " + item->status + (item->contract ? " · 合同 #" + std::to_string(item->contract) : ""), rightX + 16, ay, 13, item->status == "executed" || item->status == "collected" ? TealDark : Ink, static_cast<int>(rightW - 32));
-        const std::string alternate=item->alternative.empty() || item->action=="approve"?"":" · 备选 "+item->alternative;
-        ay+=game_->textScale>100?31:23;
-        ay+=8+renderer_->text(item->reason+alternate+" · 预计 "+formatMoney(item->expected)+" · 实际 "+formatMoney(item->actual),rightX+16,ay,11,Muted,wrap).height;
-        ++shown;
-    }
-    if (!shown) renderer_->text(!history.error.empty() ? history.error : history.end>0 ?
-        "正在读取以前的记录…" : "该业务还没有审批或经营记录。", rightX + 16, ay, 14, Muted);
-    ay=std::max(ay+8,buttons+180);
-    button("较新日志", rightX+16, ay, 130, 32, [] { --history.page; }, history.page==0);
-    button("较早日志", rightX+155, ay, 130, 32, [] { ++history.page; }, audit.size()<=first+ManagerHistory::pageSize);
+    panel(xr,y,rw,row(468));
+    const float b=xr+23,bw=rw-46,cw=(bw-24)/2;
+    title("授权设置",b,y+row(35),cw,Icon::Sliders);
+    button("恢复现有授权",b+bw-174,y+row(15),174,row(39),[this]{policy_=game_->company(game_->selectedCompany)->policy;},
+           Style::Ghost,Icon::Refresh,locked,14);
+    r.rectangle(b,y+row(65),bw,1,Line);
+    toggle("谈判与签单",policy_.orders,b,y+row(99),cw,[this]{policy_.orders=!policy_.orders;},locked);
+    toggle("采购与补货",policy_.resources,b+cw+24,y+row(99),cw,[this]{policy_.resources=!policy_.resources;},locked);
+    toggle("允许经理借款",policy_.finance,b,y+row(147),cw,[this]{policy_.finance=!policy_.finance;},locked);
+    toggle("逐笔审批",policy_.approval,b+cw+24,y+row(147),cw,[this]{policy_.approval=!policy_.approval;},locked);
+    field("单笔上限（元）",Input::PolicyLimit,to_string(policy_.limit),b,y+row(185),cw);
+    field("最低现金储备（元）",Input::PolicyReserve,to_string(policy_.reserve),b+cw+24,y+row(185),cw);
+    stepper("可用产能",Input::Capacity,policy_.capacity,0,100,5,b,y+row(270),cw,"%",[this](int n){policy_.capacity=n;});
+    stepper("优先级（小值优先）",Input::Priority,policy_.priority,0,100,1,b+cw+24,y+row(270),cw,"",[this](int n){policy_.priority=n;});
+    r.label("超出单笔上限需批准。并购和组织变更由你亲自决定。",b,y+row(364),bw,13,Muted);
+    button("仅补货",b,y+row(398),bw*.31f,row(47),[this]{
+        policy_.resources=true;policy_.orders=policy_.finance=false;
+    },Style::Plain,Icon::Box,locked);
+    button("预览授权",b+bw*.34f,y+row(398),bw*.66f,row(47),[this]{
+        group::Command cmd;cmd.company=game_->selectedCompany;cmd.verb="policy";cmd.policy=policy_;game_->preview(cmd);
+    },Style::Primary,Icon::People,locked);
+    finish(std::max(y+row(468),py+height+14+row(90))+25);
 }
 
 void App::groupPage() {
-    heading("集团经营 · 比较控制方式与组织影响", 22, 124, 24);
-    renderer_->text("自建、扩容、少数股权投资与收购都从同一会话独立预览；资金池共享钱包只合计一次。", 23, 158, 14, Muted);
-    const float treeW = std::min(350.0f, width_ * 0.34f);
-    panel(22, 194, treeW, std::max(height_ - 242.0f, 52.0f + 84.0f * static_cast<float>(game_->state().companies.size())), "公司树 · 持股 / 组织 / 钱包");
-    float cy = 238;
-    for (const auto& company : game_->state().companies) {
-        const bool selected = company.id == game_->selectedCompany;
-        renderer_->rectangle(36, cy, treeW - 28, 76, selected ? rgb(219, 237, 230) : White);
-        renderer_->rectangle(36, cy, treeW - 28, 76, selected ? Teal : Line, false);
-        renderer_->textClipped(std::string(company.id == 1 ? "▾ " : "  └ ")+game_->companyName(company.id),46,cy+3,treeW-48,28,14,Ink);
-        renderer_->text("持股 " + std::to_string(group::stake(game_->state(), company.id)) + "% · " + orgName(company.org), 46, cy + 32, 12, Muted, static_cast<int>(treeW - 48));
-        renderer_->text("钱包 " + formatMoney(group::usable(game_->state(), company.id)), 46, cy + 53, 12, TealDark);
-        hotspots_.push_back({{36, cy + renderer_->offsetY(), treeW - 28, 76}, [this, id=company.id] {
-            if (const auto* selected = game_->company(id)) { game_->selectedCompany = id; policy_ = selected->policy; }
-        }, game_->companyName(company.id), false});
-        cy += 84;
-    }
-    const float x = 42 + treeW, w = width_ - x - 22;
-    panel(x, 194, w, 119, "进入方式比较 · 行业 " + groupSector_);
-    button("切换行业", x + w - 148, 204, 130, 32, [this] {
-        const auto& sectors = sim::sectors();
-        for (std::size_t i = 0; i < sectors.size(); ++i) if (sectors[i].id == groupSector_) { groupSector_ = sectors[(i + 1) % sectors.size()].id; break; }
-    });
-    const std::string verbs[] = {"expand", "upgrade", "invest", "acquire"};
-    const std::string labels[] = {"自建全资", "已有业务扩容", "少数股权 20%", "收购剩余股权"};
-    const float actionW = (w - 42) / 4;
-    for (int i = 0; i < 4; ++i) {
-        group::Command command;
-        command.verb = verbs[i];
-        command.arg = groupSector_;
-        command.company = game_->selectedCompany;
-        command.amount = i == 1 ? 1 : 0;
-        const auto preview = game_->session().preview(command);
-        const float ax = x + 12 + i * actionW;
-        renderer_->text(labels[i], ax, 248, 13, Ink, static_cast<int>(actionW - 12));
-        renderer_->text(preview.effects().allowed ? formatMoney(preview.effects().after) : "不可用", ax, 271, 12, preview.effects().allowed ? TealDark : Warn, static_cast<int>(actionW - 12));
-        button("预览", ax, 287, actionW - 10, 28, [this, command] { game_->preview(command); }, false, i == 0);
-    }
-    panel(x, 327, w, 183, "组织变更 · 独立 / 资金池 / 并入总部");
-    renderer_->text("集团现金（共享钱包去重） " + formatMoney(game_->desk().groupCash), x + w - 340, 342, 12, TealDark, 324);
-    const auto* selected = game_->company(game_->selectedCompany);
-    renderer_->text(selected ? game_->companyName(selected->id) + " · " + orgName(selected->org) : "", x + 16, 367, 15, TealDark);
-    renderer_->text("独立：单独钱包和债务。资金池：共享余额但法人独立。并入：总部承接现金、债务、合同与产能。", x + 16, 395, 13, Muted, static_cast<int>(w - 32));
-    button("预览加入资金池", x + 16, 443, 165, 38, [this] { previewCommand("pool"); }, !selected || selected->org == group::Org::Pool);
-    button("预览退出资金池", x + 191, 443, 165, 38, [this] { previewCommand("leave"); }, !selected || selected->org != group::Org::Pool);
-    button("预览并入总部", x + 366, 443, 165, 38, [this] { previewCommand("merge"); }, !selected || game_->selectedCompany == 1 || selected->org == group::Org::Division);
-    panel(x, 524, w, std::max(275, height_ - 572), "存档分支与经营筹资");
-    inputField("新分支槽名", Input::Branch, branchSlot_, x + 16, 560, 190);
-    button("创建存档分支", x + 218, 581, 158, 38, [this] {
-        std::string error;
-        if (game_->forkTo(branchSlot_, error)) game_->notify("已创建分支 " + branchSlot_ + "；当前仍留在原档");
-        else game_->notify(error.empty() ? "分支名无效或文件已存在" : error, true);
-    });
-    inputField("金额（元）", Input::Amount, std::to_string(amount_), x + 16, 630, 190);
-    button("借款预览", x + 218, 651, 108, 34, [this] { previewCommand("borrow", "", amount_); });
-    button("还款预览", x + 336, 651, 108, 34, [this] { previewCommand("repay", "", amount_); });
-    button("现款补货 1 单位", x + 16, 699, 137, 34, [this] { previewCommand("resource", "", 1); });
-    button("赊购 1 单位", x + 163, 699, 157, 34, [this] { previewCommand("credit-resource", "", 1); });
-    const bool canTransfer = selected && selected->id != 1 && selected->org != group::Org::Division &&
-                             group::stake(game_->state(), selected->id) > 50;
-    button("总部拨款至选中公司", x + 16, 748, 179, 38, [this] { previewCommand("fund", "", amount_); }, !canTransfer);
-    button("分红预览", x + 204, 748, 121, 38, [this] { previewCommand("dividend", "", amount_); }, !canTransfer);
-    button("设置周预算", x + 334, 748, 126, 38, [this] { previewCommand("budget", "", amount_); }, !selected);
-}
-
-void App::reportsPage() {
-    heading("周报与账簿 · 实际结算记录", 22, 124, 24);
-    renderer_->text("预测不会写入这里。尾款、供应商付款、费用和利息均按公司及发生周追查。", 23, 158, 14, Muted);
-    static std::string reportFile;
-    static long long reportRevision = -1;
-    static int reportPage = 0, fetchedPage = -1;
-    static std::vector<group::Report> reports;
-    static std::string reportError;
-    if (reportFile!=game_->savePath() || reportRevision!=game_->state().revision) {
-        reportFile=game_->savePath(); reportRevision=game_->state().revision;
-        reportPage=0; fetchedPage=-1;
-    }
-    const int endWeek=game_->state().week-1-reportPage*4;
-    const int firstWeek=std::max(game_->state().historyStart,endWeek-3);
-    if (reportPage!=fetchedPage) {
-        reports.clear(); reportError.clear(); fetchedPage=reportPage;
-        if (endWeek>=firstWeek)
-            game_->session().reports(firstWeek,static_cast<std::size_t>(endWeek-firstWeek+1),reports,reportError);
-    }
-    panel(22, 193, width_ - 44, 228, "实际周报");
-    button("较新周报", width_-285, 199, 110, 28, [] { --reportPage; }, reportPage==0);
-    button("较早周报", width_-165, 199, 110, 28, [] { ++reportPage; }, firstWeek<=game_->state().historyStart);
-    const float widths[] = {0.08f, 0.18f, 0.16f, 0.15f, 0.15f, 0.12f, 0.16f};
-    const std::string headers[] = {"周", "期初现金", "实际尾款", "运营费用", "供应商付款", "利息", "实际期末"};
-    float cx = 36;
-    for (int i = 0; i < 7; ++i) { renderer_->text(headers[i], cx, 233, 13, Muted); cx += (width_ - 72) * widths[i]; }
-    if (reports.empty()) renderer_->text(reportError.empty() ? "所选周次无已结算的周报" : reportError, 37, 275, 16, Muted);
-    float ry = 266;
-    int shown = 0;
-    for (auto report = reports.rbegin(); report != reports.rend() && shown < 4; ++report, ++shown) {
-        const std::string values[] = {"W" + std::to_string(report->week), formatMoney(report->open), formatMoney(report->receipts), formatMoney(report->expenses), formatMoney(report->payablesPaid), formatMoney(report->interest), formatMoney(report->close)};
-        cx = 36;
-        for (int i = 0; i < 7; ++i) {
-            const float cw = (width_ - 72) * widths[i];
-            renderer_->text(values[i], cx, ry, 14, i == 6 ? TealDark : Ink, static_cast<int>(cw - 8));
-            cx += cw;
+    auto& r=*renderer_;
+    const auto& s=game_->state();
+    const auto* c=game_->company(game_->selectedCompany);
+    const float x=margin(),w=W()-2*x,y=body(),left=std::min(385.f,w*.31f);
+    const float right=x+left+18,rw=w-left-18,a=right+21,iw=rw-42;
+    pageTitle("集团管理",to_string(s.companies.size())+" 项业务");
+    pageTabs({"扩张与投资","组织与资金池"},groupTab_,347);
+    const float itemH=row(96),treeH=std::max(row(473),row(153)+itemH*s.companies.size());
+    panel(x,y,left,treeH);
+    r.round(x+9,y+9,left-18,row(94),10,Navy);
+    r.label("集团现金  /  消除内部往来",x+26,y+row(35),left-51,13,Dim);
+    r.label(cash(desk_.groupCash),x+26,y+row(70),left-52,23,Honey,Align::Left,true);
+    float v=y+row(120);
+    const float lineX=x+24;
+    for(const auto& item:s.companies) {
+        const bool root=item.id==1,selected=item.id==c->id;
+        const float nx=x+(root?13.f:39.f),nw=x+left-nx-14;
+        const bool over=hot("管理"+game_->companyName(item.id),{nx,v,nw,itemH-8},[this,id=item.id]{selectCompany(id);});
+        if(!root) {
+            r.rectangle(lineX,v-9,1,item.id==s.companies.back().id?itemH/2+9:itemH+9,Dim);
+            r.rectangle(lineX,v+itemH/2,15,1,Dim);
+            r.dot(lineX,v+itemH/2,3,selected?Teal:Dim);
         }
-        ry += 37;
+        r.round(nx,v,nw,itemH-8,10,selected?Foam:over?Cream:Linen);
+        if(selected) r.round(nx,v,nw,itemH-8,10,Teal,1.6f);
+        r.sectorArt(sectorIndex(item.sector),{nx+11,v+row(15),34,34},7);
+        std::string name=game_->companyName(item.id);
+        if(root) name="总部  /  "+name;
+        r.label(name,nx+54,v+row(21),nw-65,15,Ink,Align::Left,true,true);
+        r.label(orgName(item.org)+"   ·   "+to_string(group::stake(s,item.id))+"%",nx+54,v+row(47),nw-65,13,Muted);
+        r.label("钱包 "+cash(group::usable(s,item.id)),nx+13,v+row(70),nw-24,13,Teal);
+        v+=itemH;
     }
-    const auto challenge = game_->desk().challenge;
-    panel(22, 435, (width_ - 54) / 2, height_ - 483, "挑战进度与具体原因");
-    renderer_->text("目标：W" + std::to_string(challenge.deadline) + " 期末集团现金至少 " + formatMoney(challenge.requiredCash) + "、贷款为零、完成 " + std::to_string(challenge.requiredOrders) + " 单。", 38, 475, 13, Ink, static_cast<int>((width_ - 90) / 2));
-    renderer_->text("当前：" + formatMoney(challenge.cash) + " · 贷款 " + formatMoney(challenge.debt) + " · 已完成 " + std::to_string(challenge.completed) + " 单", 38, 520, 14, challenge.targetsMet() ? TealDark : Ink, static_cast<int>((width_ - 90) / 2));
-    renderer_->text("未到期供应商款 " + formatMoney(challenge.unpaidSuppliers) + "（单列，不冒充贷款）", 38, 553, 13, Muted, static_cast<int>((width_ - 90) / 2));
-    if (game_->state().ended) {
-        std::string reasons = game_->state().won ? "[达成] 现金、贷款和订单目标均已满足。" : "[失败] ";
-        if (!game_->state().won) {
-            if (challenge.cash < challenge.requiredCash) reasons += "现金低于目标；";
-            if (challenge.debt != 0) reasons += "尚有贷款 " + formatMoney(challenge.debt) + "；";
-            if (challenge.completed < challenge.requiredOrders) reasons += "完成订单不足，当前 " + std::to_string(challenge.completed) + " / " + std::to_string(challenge.requiredOrders) + " 单；";
-            if (challenge.distressedUnit) reasons += "业务钱包失去清偿能力；";
+    finish(y+treeH+22);
+    if(groupTab_==0) {
+        if(offers_.empty() || offers_[0].baseRevision()!=s.revision || offerSector_!=groupSector_ || offerCompany_!=c->id) {
+            offers_.clear();offerSector_=groupSector_;offerCompany_=c->id;
+            for(const auto* verb:{"expand","invest","acquire","upgrade"}) {
+                group::Command cmd;cmd.verb=verb;cmd.arg=groupSector_;
+                if(cmd.verb=="upgrade") {cmd.company=c->id;cmd.amount=1;cmd.arg.clear();}
+                else if(cmd.verb!="expand" && c->sector==groupSector_ && desk_.ownership<100) cmd.company=c->id;
+                offers_.push_back(game_->session().preview(cmd));
+            }
         }
-        renderer_->text(reasons, 38, 588, 15, game_->state().won ? TealDark : Warn, static_cast<int>((width_ - 90) / 2));
-    }
-    if (challenge.distressedUnit) renderer_->text("[!] 业务 #" + std::to_string(challenge.distressedUnit) + " 所用钱包无法付清账款。", 38, 634, 14, Warn, static_cast<int>((width_ - 90) / 2));
-    const float rightX = 32 + (width_ - 54) / 2;
-    panel(rightX, 435, (width_ - 54) / 2, height_ - 483, "应收应付与已结单据");
-    float by = 477;
-    int bills = 0;
-    for (const auto& payable : game_->state().payables) {
-        renderer_->text("供应商账单 #" + std::to_string(payable.id) + " · 业务 #" + std::to_string(payable.unit) + " · W" + std::to_string(payable.due) + " 到期 · " + formatMoney(payable.amount), rightX + 16, by, 13, Warn, static_cast<int>((width_ - 90) / 2));
-        by += 29;
-        if (++bills >= 4) break;
-    }
-    for (const auto& contract : game_->state().lastClosed) {
-        renderer_->text("已收尾款 · 合同 #" + std::to_string(contract.id) + " · 签约法人 #" + std::to_string(contract.signer) + " · " + formatMoney(contract.total - contract.advance), rightX + 16, by, 13, TealDark, static_cast<int>((width_ - 90) / 2));
-        by += 29;
-        if (by > height_ - 80) break;
-    }
-    if (!bills && game_->state().lastClosed.empty()) renderer_->text("无未付账单；本周已结合同也会显示在这里。", rightX + 16, by, 13, Muted, static_cast<int>((width_ - 90) / 2));
-}
-
-void App::sandboxPage() {
-    heading("挑战续玩与开发沙盒", 22, 124, 24);
-    renderer_->text("分支从同一周复制；调整实验资金或市场只影响当前分支。相同周缺失的历史显示无记录。", 23, 158, 14, Muted);
-    panel(22, 193, width_ - 44, 140, "当前存档 " + filename(game_->savePath()));
-    play::Origin origin;
-    std::string error;
-    if (game_->session().origin(origin, error)) {
-        renderer_->text(origin.known ? "来源存档 " + origin.sourceName + " · 第 " + std::to_string(origin.week) + " 周 / 修订 " + std::to_string(origin.revision) : "无记录 · 当前存档没有已知父分支", 39, 235, 14, Muted);
-    }
-    inputField("分支槽名", Input::Branch, branchSlot_, 39, 263, 190);
-    inputField("对照槽名", Input::Compare, comparisonSlot_, 245, 263, 190);
-    button("创建分支", 452, 284, 130, 38, [this] { std::string error; if (game_->forkTo(branchSlot_, error)) game_->notify("已创建 " + branchSlot_ + "，仍在原档"); else game_->notify(error, true); });
-    button("打开对照分支", 594, 284, 150, 38, [this] { std::string error; game_->openBranch(comparisonSlot_, error); });
-    button("打开直接父存档", 756, 284, 168, 38, [this, name=origin.sourceName] {
-        if (name.empty() || name != filename(name) || name == "." || name == "..") return;
-        auto options = game_->options();
-        if (filename(options.savePath) != name) {
-            const auto slash = game_->savePath().find_last_of("/\\");
-            options.savePath = game_->savePath().substr(0, slash+1) + name;
+        panel(right,y,rw,row(106));
+        r.sectorArt(sectorIndex(groupSector_),{a,y+row(19),78,row(68)},9);
+        r.label("目标行业",a+94,y+row(34),iw-279,14,Muted);
+        r.label(sim::industryProfile(groupSector_).name,a+94,y+row(68),iw-279,20,Ink,Align::Left,true);
+        button("更换行业",a+iw-170,y+row(31),170,row(45),[this]{showDialog(Dialog::Sectors);},Style::Plain,Icon::Globe);
+        const float topY=y+row(106)+14,h=row(359);
+        panel(right,topY,rw,h);
+        const char* names[]={"自建全资","少数股权投资","收购剩余股权","当前业务扩容"};
+        const Icon icons[]={Icon::Buildings,Icon::Coin,Icon::Briefcase,Icon::Box};
+        const char* labels[]={"进入方式","现金支出","交易后集团现金","获得权益"};
+        const float cells[]={0.f,.219f,.381f,.624f,.806f,1.f};
+        for(int i=0;i<4;++i)
+            r.label(labels[i],a+iw*cells[i],topY+row(30),iw*(cells[i+1]-cells[i])-8,13,Muted,
+                    i==1||i==2?Align::Right:i==3?Align::Center:Align::Left);
+        for(int j=0;j<4;++j) {
+            const auto& offer=offers_[j];
+            const auto& e=offer.effects();
+            const float yy=topY+row(54+66.f*j),cy=yy+row(33);
+            r.rectangle(a,yy,iw,1,Line);
+            r.icon(icons[j],a+12,cy,21,j==3?Brass:Teal);
+            r.label(names[j],a+31,cy,iw*cells[1]-34,14,Ink,Align::Left,true);
+            if(e.allowed) {
+                int stake=0;
+                for(auto& dc:e.companies) if(dc.created || dc.stakeBefore!=dc.stakeAfter) stake=dc.stakeAfter;
+                r.label(cash(e.before-e.after),a+iw*cells[1],cy,iw*(cells[2]-cells[1])-8,15,Brass,Align::Right,true);
+                r.label(cash(e.after),a+iw*cells[2],cy,iw*(cells[3]-cells[2])-8,15,Ink,Align::Right,true);
+                r.label(j==3?"产能 +1":to_string(stake)+"%",a+iw*cells[3],cy,iw*(cells[4]-cells[3]),14,Teal,Align::Center,true);
+            } else r.label(e.reason,a+iw*cells[1],cy,iw*(cells[4]-cells[1])-10,13,Warn,Align::Center,false,true);
+            button(e.allowed?"预览":"查看原因",a+iw*cells[4],yy+row(13),iw*(1-cells[4]),row(40),
+                   [this,cmd=offer.command()]{game_->preview(cmd);},j==0&&e.allowed?Style::Primary:Style::Plain,Icon::Right,false,14);
         }
-        options.slot = guiSlot(name);
-        if (options.slot.empty()) options.slot = name;
-        auto parent = std::unique_ptr<Game>(new Game(options));
-        std::string error;
-        if (!parent->open(error)) { game_->notify("无法打开父存档 " + name + " · " + error, true); return; }
-        game_ = std::move(parent);
-        policy_ = game_->state().companies.front().policy; scroll_ = 0; focus_ = -1;
-    }, !origin.known);
-    panel(22, 335, (width_ - 54) / 2, height_ - 383, "模式与实验");
-    renderer_->text("当前 " + modeName(game_->state().mode) + (game_->state().mode != sim::Mode::Challenge ? "" :
-        game_->state().ended ? (game_->state().won ? " · 挑战已通关" : " · 挑战失败") : " · 挑战进行中"), 39, 376, 15, TealDark);
-    button("进入普通沙盒", 39, 414, 175, 40, [this] { previewCommand("sandbox"); }, !(game_->state().ended && game_->state().won && game_->state().mode == sim::Mode::Challenge));
-    button("进入开发沙盒", 226, 414, 175, 40, [this] { previewCommand("developer"); }, !(game_->state().ended && game_->state().won && game_->state().mode == sim::Mode::Challenge));
-    inputField("实验资金（正负元）", Input::Amount, std::to_string(amount_), 39, 475, 190);
-    button("预览资金调整", 245, 496, 155, 38, [this] { previewCommand("grant", "", amount_); }, game_->state().mode != sim::Mode::Developer);
-    button("低迷市场", 39, 551, 112, 36, [this] { previewCommand("market", "low"); }, game_->state().mode != sim::Mode::Developer);
-    button("正常市场", 161, 551, 112, 36, [this] { previewCommand("market", "normal"); }, game_->state().mode != sim::Mode::Developer);
-    button("旺盛市场", 283, 551, 112, 36, [this] { previewCommand("market", "high"); }, game_->state().mode != sim::Mode::Developer);
-    const float rightX = 32 + (width_ - 54) / 2, rightW = (width_ - 54) / 2;
-    const auto path = comparisonPath_.empty() ? slotPath(comparisonSlot_) : comparisonPath_;
-    panel(rightX, 335, rightW, std::max(260, height_ - 383), "周报对照 · 当前 / " + filename(path));
-    if (comparisonPath_.empty() && !validSlot(comparisonSlot_)) {
-        renderer_->text("请输入有效的对照槽名。", rightX + 16, 379, 14, Warn);
+        r.label("投资每次增持至多 20%。持股过半可经营，全资后可入池或并入总部。",a,topY+row(335),iw,13,Muted);
+        finish(topY+h+23);
         return;
     }
-    static ComparisonHistory history;
-    history.refresh(*game_, path);
-    if (!history.error.empty()) {
-        renderer_->text("无法读取对照存档 · " + history.error, rightX + 16, 379, 14, Warn, static_cast<int>(rightW - 32));
-        return;
+    const bool pool=c->org==group::Org::Pool,merged=c->org==group::Org::Division;
+    const bool restricted=desk_.ownership!=100||merged||s.ended;
+    panel(right,y,rw,row(126));
+    r.label(game_->companyName(c->id),a,y+row(33),iw-153,18,Ink,Align::Left,true,true);
+    badge(orgName(c->org),a+iw-145,y+row(32),145);
+    r.label("账面余额    "+cash(c->cash)+"        钱包    "+cash(desk_.wallet)+"        债务    "+cash(c->debt),a,y+row(73),iw,15,Ink);
+    r.label(merged?"原公司的业务已由总部承接。":pool?"钱包汇总池内成员资金，账面余额仍表示这家公司的份额。":
+        "独立经营时，合同、债务和可用资金均独立核算。",a,y+row(103),iw,13,Muted);
+    const float ty=y+row(126)+14,ch=row(203),cw=(rw-14)/2;
+    panel(right,ty,cw,ch);panel(right+cw+14,ty,cw,ch);
+    for(int j=0;j<2;++j) {
+        const float b=a+j*(cw+14),aw=cw-42;
+        title(j?"并入总部":pool?"退出资金池":"集中管理",b,ty+row(34),aw,j?Icon::Link:Icon::Bank);
+        r.text(j?"将现金、债务和合同交给总部。保留原业务编号，不能直接撤销。":pool?
+            "先结清内部往来，退出后按自己的现金份额独立经营。":"保留公司身份和合同，共用可调度的资金及同类资源。",
+            b,ty+row(60),14,j?Brass:Muted,int(aw));
+        const bool disabled=restricted||(j&&c->id==1);
+        button(j?"查看并入清单":pool?"预览退出":"预览加入",b,ty+row(142),aw,row(44),
+               [this,j,pool]{previewCommand(j?"merge":pool?"leave":"pool");},
+               j?Style::Plain:Style::Primary,j?Icon::List:Icon::Wallet,disabled);
     }
-    if (history.divergence.week) {
-        const auto& row = history.divergence;
-        renderer_->text("最近可比差异 W" + std::to_string(row.week) + " · " + differenceText(row),
-                        rightX + 16, 379, 13, TealDark, static_cast<int>(rightW - 32));
-    } else {
-        renderer_->text(history.searchEnd ? "正在查找最近的周报差异…" : "两边都有记录的周次中未见差异。",
-                        rightX + 16, 379, 13, Muted, static_cast<int>(rightW - 32));
-    }
-    float y = 421;
-    const std::size_t first=static_cast<std::size_t>(history.page)*4;
-    for (std::size_t i=first; i<history.recent.size() && i<first+4; ++i) {
-        const auto& row=history.recent[history.recent.size()-1-i];
-        renderer_->text("W" + std::to_string(row.week) + " 期末", rightX + 16, y, 13, Ink);
-        renderer_->text(row.hasLeft ? formatMoney(row.left.close) : "无记录", rightX + 118, y, 13, row.hasLeft ? TealDark : Muted);
-        renderer_->text(row.hasRight ? formatMoney(row.right.close) : "无记录", rightX + rightW / 2 + 20, y, 13, row.hasRight ? TealDark : Muted);
-        renderer_->text("尾款 " + std::string(row.hasLeft ? formatMoney(row.left.receipts) : "无记录") + " | " + (row.hasRight ? formatMoney(row.right.receipts) : "无记录"), rightX + 16, y + 23, 11, Muted, static_cast<int>(rightW - 32));
-        y += 52;
-    }
-    if (history.recent.empty()) renderer_->text("无近期结算记录", rightX + 16, y, 14, Muted);
-    button("较新对照", rightX+16, 645, 114, 32, [] { --history.page; }, history.page==0);
-    button("较早对照", rightX+139, 645, 114, 32, [] { ++history.page; }, history.recent.size()<=first+4);
+    const float z=ty+ch+14;
+    panel(right,z,rw,row(125));
+    branchControls(a,z+row(13),iw*.69f);
+    button("资金与预算",a+iw*.72f,z+row(40),iw*.28f,row(42),[this]{navigate(Page::Finance);},Style::Dark,Icon::Wallet);
+    r.label("并入前可以先创建存档分支。原进度会保留在当前槽位。",a,z+row(103),iw,13,Muted);
+    finish(z+row(125)+22);
 }
-
 } // namespace gui

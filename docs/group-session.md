@@ -1,6 +1,8 @@
-# 为两种原生视图接入同一个经营会话
+# 让园区、办公室与经营终端共用同一个经营会话
 
-CMake 前端目标链接 `group_session`，包含 [group_session.hpp](../src/group_session.hpp)。程序在一个进程内保存一份 `play::Session`；两个视图共享选中的业务编号、输入条款及待确认的 `play::Preview`。首页、合同详情和审批箱读取同一版本。业务编号、合同编号和供应商账单编号属于不同类型，并不是数组下标。
+CMake 前端目标链接 `group_session`，包含 [group_session.hpp](../src/group_session.hpp)。程序在一个进程内保存一份 `play::Session`。所有地点和经营终端共享选中的业务编号、输入条款及待确认的 `play::Preview`。首页、合同详情和审批箱读取同一版本。业务编号、合同编号和供应商账单编号属于不同类型，并不是数组下标。
+
+客户端从 `group::Quote::maximumPrice` 读取客户在当前条款下允许的报价比例上限。从 `Desk::thisWeek.risk` 和 `Preview::effects().endOfWeek.risk` 分别读取当前方案和拟提交方案预计的资金缺口。以 `risk.company` 定位需要补足资金的业务，零表示没有预计缺口。多个独立钱包的资金不可简单相加来判断履约能力。
 
 ## 可直接接入的流程
 

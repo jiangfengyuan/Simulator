@@ -4,13 +4,6 @@ set(SIMULATOR_SDL3_TTF_ROOT "${CMAKE_SOURCE_DIR}/third_party/SDL3_ttf-3.2.2/cmak
 find_package(SDL3 3.2.16 EXACT REQUIRED CONFIG PATHS "${SIMULATOR_SDL3_ROOT}" NO_DEFAULT_PATH)
 find_package(SDL3_ttf 3.2.2 EXACT REQUIRED CONFIG PATHS "${SIMULATOR_SDL3_TTF_ROOT}" NO_DEFAULT_PATH)
 
-file(GLOB art_sources "${CMAKE_CURRENT_SOURCE_DIR}/assets/source/*.svg")
-foreach(source IN LISTS art_sources)
-    get_filename_component(stem "${source}" NAME_WE)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/${stem}.bmp")
-        message(FATAL_ERROR "Missing ${stem}.bmp. Run python frontend/tools/make_art.py --runtime-only from the project root.")
-    endif()
-endforeach()
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/NotoSansCJKsc-Regular.otf")
     message(FATAL_ERROR "Missing NotoSansCJKsc-Regular.otf. See docs/packaging.md for the font and SHA-256.")
 endif()
@@ -22,11 +15,28 @@ add_executable(simulator_gui
     game.cpp
     pages.cpp
     renderer.cpp
+    icons.cpp
+    scenery.cpp
+    workplace.cpp
+    locations.cpp
+    places.cpp
+    isometric.cpp
+    campus.cpp
+    city.cpp
+    interiors.cpp
+    world.cpp
+    industries.cpp
+    ui.cpp
+    harbor.cpp
+    office.cpp
+    orders.cpp
+    records.cpp
+    dialogs.cpp
 )
 target_link_libraries(simulator_gui PRIVATE group_session sim_sqlite SDL3::SDL3 SDL3_ttf::SDL3_ttf)
 target_include_directories(simulator_gui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 if(MSVC)
-    target_link_options(simulator_gui PRIVATE /SUBSYSTEM:CONSOLE,10.00)
+    target_link_options(simulator_gui PRIVATE /SUBSYSTEM:WINDOWS,10.00 /ENTRY:mainCRTStartup)
 endif()
 target_compile_definitions(simulator_gui PRIVATE SIMULATOR_VERSION="${PROJECT_VERSION}")
 
@@ -37,8 +47,12 @@ if(BUILD_TESTING)
     add_test(NAME gui_session_test COMMAND gui_session_test)
 endif()
 
+set(game_assets assets/NotoSansCJKsc-Regular.otf assets/NotoSansSC-OFL.txt
+                assets/SDL3-LICENSE.txt assets/SDL3_ttf-LICENSE.txt)
+list(TRANSFORM game_assets PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 add_custom_command(TARGET simulator_gui POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:simulator_gui>/assets"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:simulator_gui>/assets"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${game_assets} "$<TARGET_FILE_DIR:simulator_gui>/assets"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:simulator_gui>/$<TARGET_FILE_NAME:SDL3::SDL3>"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:SDL3_ttf::SDL3_ttf>" "$<TARGET_FILE_DIR:simulator_gui>/$<TARGET_FILE_NAME:SDL3_ttf::SDL3_ttf>"
 )
@@ -47,4 +61,4 @@ install(TARGETS simulator_gui RUNTIME DESTINATION bin)
 if(WIN32)
     install(FILES "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE:SDL3_ttf::SDL3_ttf>" DESTINATION bin)
 endif()
-install(DIRECTORY assets/ DESTINATION bin/assets)
+install(FILES ${game_assets} DESTINATION bin/assets)

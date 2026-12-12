@@ -24,6 +24,8 @@ Outlook forecast(const group::State& from) {
     std::string reason;
     if (group::settle(closing,reason) && closing.week==from.week+1 && !closing.reports.empty()) {
         out.available=true; out.report=closing.reports.back();
+        out.risk.company=group::challengeProgress(closing).distressedUnit;
+        if(out.risk.company) out.risk.shortfall=-group::usable(closing,out.risk.company);
     }
     return out;
 }

@@ -9,109 +9,231 @@
 #include <vector>
 
 namespace gui {
+using Money = group::Money;
+using Action = std::function<void()>;
+enum class Style { Plain, Primary, Dark, Gold, Ghost, Danger, Glass, Selected, Quiet };
+
+std::string digits(Money value);
+std::string cash(Money value);
+std::string formatMoney(Money value);
+std::string change(Money value);
+std::string orgName(group::Org org);
+std::string modeName(sim::Mode mode);
+std::string verbName(const group::Command& command);
+std::string resourceName(group::Resource resource);
+std::string week(int number);
+std::string fileName(const std::string& path);
+std::string directoryOf(const std::string& path);
+int sectorIndex(const std::string& id);
+bool exists(const std::string& path);
 
 class App {
 public:
     App();
     ~App();
-    bool initialize(const Options& options, std::string& error);
+    bool initialize(const Options& options,std::string& error);
     int run();
-
-    Game& game() { return *game_; }
-    void replaceGame(const Options& options);
-    void capture(const std::string& name);
-    void resize(int width, int height);
-    void injectKey(SDL_Scancode key, SDL_Keymod modifiers = SDL_KMOD_NONE);
-    void buildAcceptance();
-    const std::string& acceptanceReport() const { return acceptanceReport_; }
 
 private:
     struct Hotspot {
-        SDL_FRect rect;
-        std::function<void()> action;
+        Rect rect;
+        Action action;
         std::string label;
-        bool disabled = false;
+        bool disabled=false, scrollable=false;
+        Rect linked{}; // a map pin and its building are one keyboard stop
+        bool tooltip=false;
+        float cap=0;
+        bool overObject(Point p) const;
     };
-    enum class Input { None, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount, PolicyLimit, PolicyReserve };
-    enum class Dialog { None, Settle, Help };
+    enum class Input { None, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount,
+                       PolicyLimit, PolicyReserve, Capacity, Priority, Lots, NewSlot, Founder };
+    enum class Dialog { None, Settle, Help, Settings, Companies, Sectors, Sources, Compare,
+                        Contract, Slots, Pause, Result, Market, Exit };
+    struct Slot { std::string name; SDL_Time modified; };
+    struct Region { float x,y,w,h; };
 
     void frame();
-    void updateLayout(int width, int height);
-    void nameDialog();
+    void updateLayout(int width,int height);
+    void resize(int width,int height);
     void events(bool& quit);
     void key(const SDL_KeyboardEvent& event);
-    void activateInput(Input input, const std::string& value);
+    void press(int index);
+    void activateInput(Input input,const std::string& value);
     void commitInput();
     void cancelInput();
-    void adjustTerm(Input input, int delta);
-    void button(const std::string& label, float x, float y, float w, float h, std::function<void()> action, bool disabled = false, bool primary = false);
-    void inputField(const std::string& label, Input input, const std::string& value, float x, float y, float w);
-    void panel(float x, float y, float w, float h, const std::string& title = "");
-    void heading(const std::string& text, float x, float y, int size = 24);
-    void money(const std::string& label, group::Money value, float x, float y, float w, bool strong = false);
+    void editKey(const SDL_KeyboardEvent& event);
+    void type(const std::string& value);
+    void setScale();
+    void scroll(int delta);
+    void navigate(Page page,int tab=0);
+    void setView(View view);
+    void selectCompany(int id);
+    void replaceGame(const Options& options);
+    void afterLoad();
+    void goHome();
+    void previewCommand(const std::string& verb,const std::string& arg="",Money amount=0);
+    void confirm();
+    void settle();
+    void pickSlot(const std::string& path);
+    void newGame();
+    void scanSlots();
+    void createCompany();
+    void branch();
+    void capture(const std::string& name);
+    void injectKey(SDL_Scancode key,SDL_Keymod modifiers=SDL_KMOD_NONE);
+    void buildAcceptance();
+    void runAcceptanceStep();
+    void accept(bool condition,const std::string& description);
+    void screenshotStep(const std::string& name);
+
+    float W() const { return float(width_); }
+    float H() const { return float(height_); }
+    bool big() const { return game_->textScale>100; }
+    float row(float size) const { return big()?size*1.28f:size; }
+    float margin() const;
+    float top() const { return big()?84.f:72.f; }
+    float bottom() const { return H()-(big()?84.f:74.f); }
+    float body() const { return top()+(big()?83.f:70.f); }
+    float clock() const;
+    void finish(float bottomY);
+    void scrollArea(float start,float end,int& value);
+    void endArea(int& value,int& maximum);
+    void scrollbar(float x,float y,float h,int value,int maximum);
+    void panel(float x,float y,float w,float h,Color color=theme::Paper,float radius=13);
+    void title(const std::string& label,float x,float y,float w,Icon icon=Icon::None);
+    void pageTitle(const std::string& name,const std::string& sub="");
+    void badge(const std::string& value,float x,float y,float w,Color fg=theme::Teal,
+               Color bg=theme::Foam,Icon icon=Icon::None);
+    void meter(float x,float y,float w,float value,Color color,Color bg=theme::Line,float h=6);
+    void valueLine(const std::string& name,const std::string& value,float x,float cy,float w,
+                   Color color=theme::Ink,bool strong=false);
+    bool hot(const std::string& name,Rect rect,Action action,bool disabled=false,Rect linked={},float cap=0);
+    void button(const std::string& label,float x,float y,float w,float h,Action action,
+                Style style=Style::Plain,Icon icon=Icon::None,bool disabled=false,int size=15);
+    void iconButton(Icon icon,const std::string& label,float x,float y,float d,Action action,
+                    Style style=Style::Plain,bool disabled=false);
+    void field(const std::string& label,Input input,const std::string& value,float x,float y,float w);
+    void stepper(const std::string& label,Input input,int value,int lo,int hi,int step,float x,float y,
+                 float w,const std::string& unit, std::function<void(int)> set);
+    void tabs(const std::vector<std::string>& items,int& selected,float x,float y,float w,float h);
+    void pageTabs(const std::vector<std::string>& items,int& selected,float width);
+    void toggle(const std::string& label,bool on,float x,float y,float w,Action action,bool disabled=false);
+    void navBar();
     void topBar();
-    void navigation();
-    void statusBar();
+    void toast();
+    void sparkles(float x,float y,float w,float h);
+    void harbor();
     void industryPage();
-    void dashboard();
-    void office(bool orders);
+    bool onMap() const;
+    void spatialView();
+    void place(Place where,bool keepParent=false);
+    void visit(int index);
+    void leavePlace();
+    void zoom(float step,float x,float y);
+    void shiftMap(float dx,float dy);
+    void centerMap();
+    void marketDialog();
+    void office();
     void terminalDashboard();
+    void timeline(float x,float y,float w,float h);
+    void contractTable(float x,float y,float w);
     void ordersPage();
+    void quoteCard(bool rush,float x,float y,float w,float h);
+    void financePage();
     void managerPage();
     void groupPage();
     void reportsPage();
+    void challenge(float x,float y,float w,float h,bool dark=false);
     void sandboxPage();
+    void branchControls(float x,float y,float w);
+    void cashChart(float x,float y,float w,float h,const std::vector<group::Report>& data);
+    void ledgerPage(float x,float y,float w);
+    void showDialog(Dialog which);
+    Region modal(float width,float height,const std::string& name,Icon icon,bool close=true);
+    void dialog();
+    void inputDialog();
     void pendingDialog();
     void settleDialog();
+    void resultDialog();
+    void compareDialog();
+    void slotDialog();
+    void selectionDialog();
+    void contractDialog();
+    void settingsDialog();
     void helpDialog();
-    void companySelector(float x, float y, float w);
-    void quoteCard(const std::string& title, const group::Quote& quote, float x, float y, float w, bool rush);
-    void timeline(float x, float y, float w, float h);
-    void contractTable(float x, float y, float w, float h);
-    void previewCommand(const std::string& verb, const std::string& arg = "", group::Money amount = 0);
-    void runAcceptanceStep();
-    void accept(bool condition, const std::string& description);
-    void screenshotStep(const std::string& name);
 
-    SDL_Window* window_ = nullptr;
-    SDL_Renderer* sdlRenderer_ = nullptr;
+    SDL_Window* window_=nullptr;
+    SDL_Renderer* sdlRenderer_=nullptr;
+    SDL_Cursor* pointer_=nullptr;
     std::unique_ptr<Renderer> renderer_;
     std::unique_ptr<Game> game_;
     Options options_;
-    std::string backend_;
+    std::string backend_,screenshotPath_;
     std::vector<Hotspot> hotspots_;
-    int focus_ = -1;
-    float mouseX_ = -1000, mouseY_ = -1000;
-    int width_ = 1280, height_ = 720;
-    int scroll_ = 0;
-    int maxScroll_ = 0;
-    int lastLayer_ = -1;
-    int firstContent_ = 0;
-    Page lastPage_ = Page::Industries;
-    View lastView_ = View::Office;
-    Input input_ = Input::None;
-    std::string inputValue_;
-    Dialog dialog_ = Dialog::None;
-    std::string screenshotPath_;
-    std::string comparisonSlot_ = "main";
-    std::string comparisonPath_;
-    std::string branchSlot_ = "branch";
-    std::string groupSector_ = "software";
-    group::Money amount_ = 10000;
+    int focus_=-1, hover_=-1;
+    float mouseX_=-1000,mouseY_=-1000;
+    int width_=1280,height_=720;
+    MapView map_;
+    struct Camera {
+        Place where;
+        float zoom,panX,panY;
+    };
+    std::vector<Camera> parents_;
+    float panX_=0,panY_=0,zoom_=1;
+    float downX_=0,downY_=0;
+    bool panning_=false,dragged_=false;
+    std::string pressedName_;
+    Uint64 arrived_=0;
+    int scroll_=0,maxScroll_=0,modalScroll_=0,maxModalScroll_=0;
+    float clipTop_=0,clipBottom_=0,contentEnd_=0;
+    int lastLayer_=-1;
+    Page lastPage_=Page::Industries;
+    View lastView_=View::Office;
+    bool quitting_=false, home_=true, drawingModal_=false, inScroll_=false;
+    Input input_=Input::None;
+    std::string inputValue_,editing_,inputError_;
+    size_t cursor_=0;
+    bool selectAll_=false;
+    Dialog dialog_=Dialog::None;
+    Uint64 noticeTime_=0,noticeId_=0;
+    bool hand_=false;
+    std::vector<Slot> slots_;
+    std::string slotDir_,newSlot_="main",founder_,slotError_;
+    std::string comparisonSlot_,comparisonPath_,branchSlot_="branch";
+    std::string groupSector_="software";
+    Money amount_=10000;
+    int lots_=1;
     group::Policy policy_;
-    int sortColumn_ = 0;
-    bool sortAscending_ = true;
+    int sortColumn_=0,selectedContract_=0;
+    bool sortAscending_=true;
     std::vector<int> compared_;
-    bool acceptance_ = false;
-    bool acceptanceDone_ = false;
-    int acceptanceStep_ = 0;
-    std::vector<std::function<void()>> acceptanceSteps_;
-    std::string acceptanceReport_;
-    std::string manufacturingPath_;
+    int industryFilter_=0,managerTab_=0,reportTab_=0,financeTab_=0,groupTab_=0,orderTab_=0;
+    int reportPage_=0,ledgerPage_=0;
+    // Cache read-only projections until the current file, company or revision changes.
+    play::Desk desk_;
+    play::CashRisk risk_;
+    std::string deskFile_;
+    play::Origin origin_;
+    std::string originError_;
+    struct ManagerHistory {
+        std::string file, error;
+        int unit = 0, page = 0;
+        long long revision = -1, end = 0;
+        std::vector<group::Audit> matches;
+        static constexpr int pageSize=4;
+        void append(const std::vector<group::Audit>& entries);
+        void refresh(const Game& game);
+    } managerHistory_;
+    std::vector<play::Preview> offers_;
+    std::string offerSector_;
+    int offerCompany_=0;
+    std::vector<group::Report> reports_;
+    std::vector<group::Ledger> entries_;
+    int fetchedReport_=-1,fetchedLedger_=-1;
+    std::string reportError_,ledgerError_;
+    bool acceptance_=false,acceptanceDone_=false;
+    int acceptanceStep_=0;
+    std::vector<Action> acceptanceSteps_;
+    std::string acceptanceReport_,manufacturingPath_;
 };
-
-std::string formatMoney(group::Money value);
-std::string orgName(group::Org org);
-std::string modeName(sim::Mode mode);
-
 } // namespace gui

@@ -37,7 +37,7 @@ ctest --test-dir build/x64 -C Release --output-on-failure
 
 使用 VS Code 的 CMake Tools 扩展时，可直接选择仓库的 `win-x64`、`win-x86` 或 `win-arm64` 预设，然后依次配置和构建。命令行也可用 `cmake --preset win-x64`、`cmake --build --preset win-x64`、`ctest --preset win-x64` 完成同一套操作。
 
-0.2.1 的图形构建包含 10 项 CTest，其中一项独立验证前端会话、中文更名、旧别名、分支与锁库保护。关闭 GUI 开关后仍可运行全部 9 项内核及文字客户端测试。另有真实窗口验收入口。Windows 10、Windows ARM64 和 Apple 芯片 Mac 仍待实机验证。
+0.3.0 的图形构建包含 10 项 CTest，其中一项独立验证前端会话、中文更名、旧别名、分支与锁库保护。关闭 GUI 开关后仍可运行全部 9 项内核及文字客户端测试。另有真实窗口验收入口。Windows 10、Windows ARM64 和 Apple 芯片 Mac 仍待实机验证。
 
 在 VS 开发者终端用 `dumpbin /headers` 和 `dumpbin /imports` 检查各 Release 程序的架构、子系统版本及依赖。把对应架构的 `simulator.exe`、`sim_test.exe`、`save_test.exe`、`dx12_probe.exe` 复制到目标机的可写目录，断网运行。记录系统构建号、CPU 架构、显卡驱动以及探测与测试结果后，再声明该组合已验证。
 
@@ -64,7 +64,7 @@ lipo -archs build/mac-arm64/simulator_group
 
 ## 图形前端
 
-默认构建完全独立于 SDL。使用 `-DSIMULATOR_BUILD_GUI=ON` 会由 `frontend/CMakeLists.txt` 一起构建 `simulator_gui`，链接真实 `group_session`。Windows 指定 Direct3D 12，Apple 芯片 Mac 指定 Metal。SDL3 固定为 3.2.16，SDL_ttf 固定为 3.2.2，中文字体、纹理与许可均从目标目录的 `assets/` 本地加载。
+默认构建完全独立于 SDL。使用 `-DSIMULATOR_BUILD_GUI=ON` 会由 `frontend/CMakeLists.txt` 一起构建 `simulator_gui`，链接真实 `group_session`。Windows 指定 Direct3D 12，Apple 芯片 Mac 指定 Metal。SDL3 固定为 3.2.16，SDL_ttf 固定为 3.2.2，中文字体与许可位于目标目录的 `assets/`。场景、控件、图标和行业插画均由 C++ 和 SDL3 绘制。
 
 ```powershell
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON
@@ -74,7 +74,7 @@ ctest --test-dir build/gui-x64 -C Release --output-on-failure
 .\build\gui-x64\frontend\Release\simulator_gui.exe --acceptance --output-dir out/gui-acceptance
 ```
 
-Windows x64 主机上的图形验收覆盖零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS arm64 / Metal 未验证。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
+Windows x64 主机上的图形验收覆盖园区四栋楼、12 个部门、8 座城市、缩放与返回路径、零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS arm64 / Metal 未验证。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
 
 ## 本地打包和跨架构对照
 

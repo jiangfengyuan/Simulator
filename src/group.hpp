@@ -101,6 +101,7 @@ struct Quote {
     int needed = 0, available = 0, deliverWeek = 0, due = 0;
     Money cost = 0, gross = 0, advance = 0;
     int resourceUnit = 0;
+    int maximumPrice = 0; // percent, derived by the quote engine for the current terms
 };
 struct Proposal {
     Command command;

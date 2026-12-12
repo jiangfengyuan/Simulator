@@ -1,12 +1,48 @@
-# Simulator 0.2.1 原生图形前端
+# 商海 · Simulator 0.3.0 园区版
 
 使用 Windows 图形便携包时请完整解压到可写目录，再双击同一目录中的 `simulator_gui.exe`。保留旁边的 DLL 和整个 `assets` 文件夹。已有进度时，在原工作目录运行或用 `--save` 指向原 SQLite 文件。
 
-`simulator_gui` 是 C++14 / SDL3 / SDL_ttf 的本地二维客户端。办公室与经营终端共用一份 `play::Session`、当前公司、订单条款和 `play::Preview`。前端不解析 CLI 文本，也不实现报价或结算规则。
+`simulator_gui` 是 C++14 / SDL3 / SDL_ttf 的本地 2.5D 客户端。世界地图、城市、园区、部门、办公桌与经营终端共用一份 `play::Session`、当前公司、订单条款和 `play::Preview`。前端不解析 CLI 文本，也不实现报价或结算规则。
+
+## 从园区开始
+
+双击启动后可创办企业、继续最近一局，或按最近保存时间选择存档。创办时可自定名称、选择存档槽，从 22 个行业中挑选起点，也可将两三个候选加入对比。首次游玩推荐零售与电商。
+
+点击建筑本身或名称，在楼层中选择房间，再选择工作台。首单走**交易中心 → 销售部 → 洽谈新订单 → 预览普通单**。核对预付、垫付和回款周，再点「确认签约」。右上角「结算本周」会先展示收支和潜在缺口，第二次确认才进入下一周。
+
+| 园区地点 | 房间与经营入口 |
+| --- | --- |
+| 总部大楼 | 总经理室进入办公桌和终端。经理办公室处理授权、审批和日志。董事会议室比较投资、收购和组织方案 |
+| 交易中心 | 销售部谈条款和查合同。履约部追踪交付与回款。展厅可到世界地图考察行业 |
+| 运营中心 | 备货车间、制造车间或项目组随业务资源类型变化。仓储或资源调度室管理采购和供应商账单。质检或项目验收室核对合同和周报 |
+| 财务楼 | 资金部查借款、周预算及流水。结算部查看应收应付。档案室查询历史周报和账本 |
+
+在世界地图将鼠标移到城市上，或用 Tab 选中城市，查看所在区域和代表行业。选择城市可到货运港采购、到金融区查资金、到交易区谈合同、到市政厅查进度。科技园的「比较报价」进入集团扩张页。鹭湾市是总部所在城市。八座城市均为虚构地点，沿用同一套经营规则与市场条件，地图用于选择地点和行业。旅行不产生额外费用与收入。
+
+## 键鼠操作
+
+| 按键 | 功能 |
+| --- | --- |
+| M、C、H、O | 世界地图、城市、企业园区、总经理办公桌 |
+| 1 至 8 | 按地点标号进入城市、建筑、房间或工作台 |
+| 滚轮、加减键 | 缩放场景。放大后可拖动或用方向键平移，0 复位 |
+| V | 收起或常显地点名称。收起后仍可直接点物件或使用数字键 |
+| Esc、鼠标右键 | 在地图中逐级返回并恢复上一层镜头。Esc 也可关闭面板和取消预览 |
+| F1、F2 | 返回空间场景、进入经营终端。已在场景内时再按 F1 回园区 |
+| F3 至 F8 | 经理、集团、周报、沙盒、订单、资金 |
+| Alt+S、Alt+R | 预览普通单、加急单 |
+| Alt+C、Alt+X、Alt+Q | 确认预览、取消预览、重新报价 |
+| F9 | 打开本周结算确认。先确认或取消待处理的预览 |
+| F10、F11、F12 | 切换 100% 或 150% 文字、保存截图、查看经营指南 |
+| Alt+Enter | 切换全屏。显示设置还可停止环境动效 |
+| Tab、Shift+Tab、Enter | 前移或后移键盘焦点、激活选中项 |
+| PageUp、PageDown、滚轮 | 在表格和面板中滚动 |
+
+视图、字号、地点名称与环境动效偏好保存在本地 `simulator_gui.cfg`。镜头、环境动画、地点切换都不会改写经营状态。使用 F1 和 F2 切换视图时保留待确认的预览。
 
 ## 构建与启动
 
-从 GitHub 克隆后，先按[依赖说明](../docs/packaging.md#在另一台开发机补齐依赖)准备 SDL、中文字体和运行纹理。首次生成纹理使用 `--runtime-only`，以保留可编辑源稿。
+从 GitHub 克隆后，先按[依赖说明](../docs/packaging.md#在另一台开发机补齐依赖)准备 SDL 和中文字体。
 
 在仓库根目录使用 Visual Studio 2026 C++ 工具、Windows SDK 和 CMake 4.2+：
 
@@ -14,10 +50,10 @@
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON
 cmake --build build/gui-x64 --config Release --parallel
 ctest --test-dir build/gui-x64 -C Release --output-on-failure
-.\build\gui-x64\frontend\Release\simulator_gui.exe --slot main --start retail
+.\build\gui-x64\frontend\Release\simulator_gui.exe
 ```
 
-已有 `gui-main.sqlite3` 时会直接恢复，`--start` 不覆盖已有存档。制造业使用独立槽：
+不传参数进入主菜单。指定 `--slot`、`--start` 或 `--save` 时跳过菜单。如果目标文件已存在，会直接恢复，`--start` 不覆盖已有存档。以下命令指定独立的制造业存档。
 
 ```powershell
 .\build\gui-x64\frontend\Release\simulator_gui.exe --slot factory --start manufacturing
@@ -52,7 +88,7 @@ cmake --build build/gui-mac-arm64 --parallel
 .\simulator_gui.exe --slot main --start retail
 ```
 
-`out/Simulator-0.2.1-SHA256SUMS.txt` 记录本次各 ZIP 的 SHA-256。未带版本号的便携样例及清单保留为最初交接时的版本。
+`out/Simulator-0.3.0-SHA256SUMS.txt` 记录本次各 ZIP 的 SHA-256。请使用版本号一致的程序、DLL 和清单。
 
 ## 固定依赖
 
@@ -65,18 +101,6 @@ cmake --build build/gui-mac-arm64 --parallel
 
 SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随 `assets/` 分发。CMake 对 SDL 与 SDL_ttf 都使用精确版本检查。
 
-## 操作
-
-- 鼠标点击物件或按钮；`Tab` / `Shift+Tab` 移动可见焦点，`Enter` 激活。
-- `F1` 办公室，`F2` 终端，`F3` 经理，`F4` 集团，`F5` 周报，`F6` 沙盒。
-- `Alt+S` 普通单预览，`Alt+R` 加急单预览。
-- `Alt+C` 确认预览，`Alt+X` 取消，`Alt+Q` 重新报价。
-- `F9` 打开“结算本周”确认框；只有确认该框才调用 `settleWeek`。
-- `F10` 在 100% / 150% 文字间切换，`F11` 保存当前画面。
-- `PageUp` / `PageDown` 或滚轮滚动内容；窄窗口与放大文字可滚动到全部操作。
-
-订单条款可直接输入。公司名称可在终端重命名，长名称使用单行裁剪，合同、日志和账单仍显示稳定业务编号。
-
 ## 真实验收
 
 ```powershell
@@ -87,39 +111,39 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 
 另用两个独立进程验证了退出恢复：第一个进程以 `--acceptance-limit 5 --save out/restart-check.sqlite3` 完成首周后退出，第二个进程以 `--expect-week 2 --expect-cash 125080 --quit-after-frames 5` 打开同一文件，实际输出 `Resume check: week=2 cash=125080`。
 
-已验证：
+验收覆盖以下流程。
 
-- 零售：120,000 → 签后 112,400 → 第一周末 125,080；第一周实际尾款 15,080。
-- 制造：120,000 → 签后 105,000 → 第一周末 100,700；第一、二周无尾款，第三周实际尾款 25,608。
+- 地图覆盖 22 个行业。逐一进入 4 栋楼的 12 个房间，点击 24 个工作台，核对目标页和账面状态。测试镜头恢复和隐藏地名后的物件点击。
+- 点击交易中心外墙、进入销售部、洽谈、预览、签约、手动结算、查看周报和返回销售部。
+- 零售从 120,000 元开局，签后 112,400 元，第一周末 125,080 元，第一周实际尾款 15,080 元。
+- 制造从 120,000 元开局，签后 105,000 元，第一周末 100,700 元。前两周无尾款，第三周实际尾款 25,608 元。
 - 办公室预览、终端确认、手动结算；跨视图取消、重复确认、资金不足、锁库保存失败、重开恢复。
-- 纯键盘合同流程、900×600、150% 文字、长中文公司名。
+- 纯键盘合同流程、720×480、900×600、720×880、1440×540、150% 文字和长中文公司名。
 - 仅授权零售补货、经理审批和实际日志；自建公司、并入预览、同周分支对照。
 - Windows 11 x64 主机上，x64 与 x86 图形构建均通过全部 10 项 CTest。独立窗口验收使用 Direct3D 12。
-- `build/no-gui-check` 在 `SIMULATOR_BUILD_GUI=OFF` 下通过全部 9 项 CTest。
+- 独立构建在 `SIMULATOR_BUILD_GUI=OFF` 下通过全部 9 项 CTest。
 - ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。macOS arm64 / Metal 未验证。
 
-## 实现与资源
+## 实现与运行资源
 
 | 文件 | 职责 |
 | --- | --- |
-| `frontend/CMakeLists.txt` | `simulator_gui`、精确依赖、资源及 DLL 复制 |
-| `frontend/game.*` | 会话、共享预览、提交/结算边界、本地视图偏好 |
-| `frontend/app.*` | 原生窗口、双视图、订单、输入、焦点和对话框 |
-| `frontend/pages.cpp` | 经理、集团、周报、挑战与沙盒 |
-| `frontend/renderer.*` | 中文文字、纹理、焦点绘制、滚动和截图 |
-| `frontend/acceptance.cpp` | 真实经营及异常验收 |
-| `frontend/tools/make_art.py` | 原创 SVG 与 BMP 的可重复生成器，无第三方 Python 依赖 |
-| `frontend/tools/validate_assets.py` | BMP、SVG、字体和许可完整性检查 |
-| `frontend/assets/source/` | 22 个图标、两张办公室、三张插画的可编辑 SVG |
-| `frontend/assets/*.bmp` | 程序实际加载的图集与场景纹理 |
-| `frontend/assets/MANIFEST.txt` | 尺寸、透明、缩放和导出清单 |
+| `frontend/CMakeLists.txt` | 构建原生 GUI、固定版本依赖和部署文件 |
+| `game.*`、`app.*`、`ui.cpp` | 共享经营会话、输入、窗口、分层控件和键盘焦点 |
+| `places.*`、`locations.cpp` | 空间导航、相机、行业入口、物件和标牌的点击区域 |
+| `drawing.hpp`、`isometric.*`、`renderer.*` | 批量几何绘制、轴测投影、超采样和中文文字 |
+| `campus.cpp`、`interiors.cpp`、`city.cpp`、`world.cpp` | 企业园区、剖面楼层、部门近景、城市、世界航线 |
+| `scenery.cpp`、`harbor.cpp`、`workplace.cpp`、`office.cpp` | 开场海港、创业、办公桌、终端 |
+| `icons.cpp`、`industries.cpp` | 图标与行业绘制 |
+| `orders.cpp`、`pages.cpp`、`records.cpp`、`dialogs.cpp` | 订单、资金、经理、集团、报表与确认 |
+| `acceptance.cpp` | 原生窗口、场景交互和真实经营验收 |
+
+画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。运行目录 `assets/` 仅需 Noto 字体和三份许可。旧版绘图脚本和原画未接入构建与分发。
 
 ```powershell
-python frontend/tools/make_art.py
 python frontend/tools/validate_assets.py
+python frontend/tools/validate_assets.py --runtime build/gui-x64/frontend/Release/assets
 ```
-
-所有告警均有 `[!]`、文字或形状，不依赖颜色。草案只出现在预览中，生效合同进入订单表；预计期末与实际期末分列。
 
 ## 公司名称与旧存档
 

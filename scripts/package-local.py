@@ -18,7 +18,7 @@ GUI = "simulator_gui.exe"
 ASSETS = ROOT / "frontend/assets"
 FONT = "NotoSansCJKsc-Regular.otf"
 FONT_SHA = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
-ASSET_TEXT = ("MANIFEST.txt", "NotoSansSC-OFL.txt", "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
+ASSET_TEXT = ("NotoSansSC-OFL.txt", "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
 # Release DLLs from the two pinned VC archives in docs/packaging.md.
 DLL_SHA = {
     "SDL3.dll": {
@@ -49,13 +49,8 @@ def check_file(base, path):
 
 
 def asset_names():
-    icons = sorted(p.name for p in ASSETS.glob("icon-*.bmp") if re.fullmatch(r"icon-\d\d-[a-z]+\.bmp", p.name))
-    scenes = {"industry-atlas.bmp", "office-startup.bmp", "office-group.bmp", "retail-stockroom.bmp",
-              "manufacturing-workshop.bmp", "software-project.bmp"}
-    if [int(name[5:7]) for name in icons] != list(range(1, 23)):
-        raise ValueError("Expected 22 numbered industry icons in frontend/assets")
-    images = scenes.union(icons)
-    names = {FONT, *ASSET_TEXT, *images, *("source/" + Path(n).with_suffix(".svg").name for n in images)}
+    # Every scene is drawn by the native client. Never ship image files from earlier builds.
+    names = {FONT, *ASSET_TEXT}
     for name in names:
         check_file(ASSETS, ASSETS / name)
     if digest(check_file(ASSETS, ASSETS / FONT)) != FONT_SHA:
@@ -74,7 +69,7 @@ def sources(names):
     patterns = (
         "cmake/*.cmake", "src/*.cpp", "src/*.hpp", "tests/*.cpp", "tests/*.cmake", "tests/*.py",
         "tests/fixtures/*.json", "scripts/*.ps1", "scripts/*.py", "docs/*.md", "docs/kimi/*.md",
-        "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/*.py",
+        "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/validate_assets.py",
     )
     files = set(required)
     for pattern in patterns:

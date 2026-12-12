@@ -5,9 +5,14 @@
 
 // UI, CLI and headless automation use the same transaction boundary.
 namespace play {
+struct CashRisk {
+    int company = 0;
+    group::Money shortfall = 0;
+};
 struct Outlook {
     bool available = false;
     group::Report report;
+    CashRisk risk; // first insolvent wallet, even if consolidated cash is positive
 };
 struct Desk {
     int week = 0, company = 0, ownership = 0;

@@ -264,6 +264,7 @@ Quote quote(const State& s,const Command& cmd) {
     q.advance=q.gross*t.advance/100;
     q.deliverWeek=s.week+t.delivery; q.due=q.deliverWeek+p.lag+(rush?1:0);
     const int acceptable=110+(rush?3:0)+(t.units>1?2:0)-t.advance/5-t.delivery*3+4*s.market;
+    q.maximumPrice=acceptable;
     if(stake(s,c->id)<=50) q.reason="该业务未获多数经营权";
     else if(s.ended) q.reason="挑战已结束";
     else if(q.due>=maxWeek) q.reason="收款周超出可结算范围";

@@ -21,6 +21,7 @@ int integer(const char* value, int fallback) {
 bool parse(int argc, char** argv, gui::Options& options, std::string& error) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
+        if (arg=="--slot" || arg=="--start" || arg=="--save" || arg=="--acceptance") options.direct=true;
         auto next = [&](std::string& target) {
             if (i + 1 >= argc) return false;
             target = argv[++i];
