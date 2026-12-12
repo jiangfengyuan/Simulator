@@ -22,6 +22,13 @@
 /third_party/SDL3*.zip
 /third_party/NotoSans*
 *.bmp
+*.wpix
+*.pix3
+*.etl
+*.rdc
+*.dmp
+*.nv-gpudmp
+*.gputrace
 /frontend/assets/*.otf
 /frontend/assets/*.ttf
 __pycache__/

@@ -29,7 +29,8 @@ def check_paths(paths):
                 or path.startswith(("third_party/sdl3", "third_party/notosans"))
                 or path.endswith((".sav", ".db", ".sqlite", ".sqlite3", ".zip", ".7z", ".exe",
                                   ".dll", ".pdb", ".lib", ".obj", ".dylib", ".bmp", ".otf",
-                                  ".ttf", ".pem", ".key", ".pfx", ".cfg", ".pyc"))
+                                  ".ttf", ".pem", ".key", ".pfx", ".cfg", ".pyc", ".wpix", ".pix3",
+                                  ".etl", ".rdc", ".dmp", ".nv-gpudmp", ".gputrace"))
                 or any(ext in parts[-1] for ext in (".sqlite-", ".sqlite3-", ".db-", ".sav.", ".cfg.tmp",
                                                      ".sqlite.creating.", ".sqlite3.creating.", ".db.creating."))):
             raise SystemExit(f"Refusing to publish a local file: {name}")

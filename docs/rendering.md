@@ -40,7 +40,15 @@ ctest --test-dir build/enhanced -C Release --output-on-failure
 .\build\enhanced\frontend\Release\MimiEnterprise.exe
 ```
 
-[准备脚本](../scripts/prepare-graphics.py)只校验本地文件。每个压缩包的 SHA-256 必须匹配，已有目录会逐文件复核。仅需某一组件时可改用 `--only nv`、`--only intel`、`--only amd` 或 `--only nvarm`。Windows ARM64 需另选构建目录和 `-A ARM64`。CMake 读取该 SDK 根目录下已准备的对应架构组件，复制限定的 DLL 到可执行程序旁边的 `vendor/`。本机增强构建与标准发布构建应使用不同目录。SDK 和这些运行库不进 Git，也不放入标准源码包和玩家 ZIP。
+[准备脚本](../scripts/prepare-graphics.py)只校验本地文件。每个压缩包的 SHA-256 必须匹配，已有目录会逐文件复核。仅需某一组件时可改用 `--only nv`、`--only intel`、`--only amd` 或 `--only nvarm`。Windows ARM64 需另选构建目录和 `-A ARM64`。CMake 按目标架构选择 SDK，逐个检查 DLL 的 PE 机器类型，再复制限定的 DLL 到可执行程序旁边的 `vendor/`。本机增强构建与标准发布构建应使用不同目录。SDK 和这些运行库不进 Git，也不放入标准源码包和玩家 ZIP。
+
+若需在同一台开发机创建单独的试玩目录，先执行普通安装，再显式安装私有运行库组件。使用新的空目录，避免混入其他版本的 DLL 和玩家存档。保留这一目录供本机使用。
+
+```powershell
+cmake --install build/enhanced --config Release --prefix out/enhanced
+cmake --install build/enhanced --config Release --prefix out/enhanced --component MimiLocalSDK
+.\out\enhanced\bin\MimiEnterprise.exe
+```
 
 ## 绘制流程
 
