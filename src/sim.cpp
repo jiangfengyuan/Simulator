@@ -12,32 +12,32 @@ struct Industry {
     const char* id;
     const char* name;
     const char* contract;
-    int outlay, margin, lag, overhead;
+    int outlay, margin, lag, overhead, phase;
 };
 // Prototype terms for a small operator. Amounts in whole yuan, lag in weeks.
 const Industry catalog[] = {
-    {"agriculture","农林牧渔","农产品供货",9000,7900,2,2800},
-    {"mining","采矿与原料","矿料交运",18500,11700,3,5100},
-    {"manufacturing","制造加工","零部件加工",15000,10200,2,4300},
-    {"energy","能源与公用事业","设备供能",17000,11100,2,4700},
-    {"environment","水务与环保","再生资源处理",11500,8900,2,3600},
-    {"construction","建筑与工程","工程分包",21000,13200,3,5700},
-    {"wholesale","批发与贸易","大宗到货",15400,9000,1,3500},
-    {"retail","零售与电商","门店团购",7600,6800,0,2400},
-    {"logistics","交通运输与仓储","城际配送",12500,9400,1,3900},
-    {"food","餐饮与食品服务","团餐预订",6700,6900,0,2900},
-    {"hospitality","住宿与旅游","团体接待",7100,7800,1,3200},
-    {"software","软件与信息服务","软件交付",8500,9300,2,3500},
-    {"telecom","通信与网络","网络运维",10500,9000,2,3400},
-    {"finance","金融与保险服务","客户服务委托",8200,9200,2,3700},
-    {"property","房地产经营","物业服务",12600,9700,2,4100},
-    {"rental","租赁与商务服务","设备租赁",10300,8500,1,3300},
-    {"research","科研与技术服务","样品检测",8900,10800,3,4200},
-    {"personal","居民服务与维修","设备维保",5800,6600,0,2050},
-    {"education","教育与培训","企业培训",6300,7700,1,2700},
-    {"health","医疗健康与照护","企业体检",9400,9000,2,3400},
-    {"media","文化传媒与创意","内容制作",7300,8600,2,3200},
-    {"sport","体育与娱乐","团体活动",6400,7500,1,2850}
+    {"agriculture","农林牧渔","农产品供货",9000,7900,2,2800,0},
+    {"mining","采矿与原料","矿料交运",18500,11700,3,5100,1},
+    {"manufacturing","制造加工","零部件加工",15000,10200,2,4300,2},
+    {"energy","能源与公用事业","设备供能",17000,11100,2,4700,3},
+    {"environment","水务与环保","再生资源处理",11500,8900,2,3600,4},
+    {"construction","建筑与工程","工程分包",21000,13200,3,5700,5},
+    {"wholesale","批发与贸易","大宗到货",15400,9000,1,3500,0},
+    {"retail","零售与电商","门店团购",7600,6800,0,2400,1},
+    {"logistics","交通运输与仓储","城际配送",12500,9400,1,3900,2},
+    {"food","餐饮与食品服务","团餐预订",6700,6900,0,2900,3},
+    {"hospitality","住宿与旅游","团体接待",7100,7800,1,3200,4},
+    {"software","软件与信息服务","软件交付",8500,9300,2,3500,5},
+    {"telecom","通信与网络","网络运维",10500,9000,2,3400,0},
+    {"finance","金融与保险服务","客户服务委托",8200,9200,2,3700,1},
+    {"property","房地产经营","物业服务",12600,9700,2,4100,2},
+    {"rental","租赁与商务服务","设备租赁",10300,8500,1,3300,3},
+    {"research","科研与技术服务","样品检测",8900,10800,3,4200,4},
+    {"personal","居民服务与维修","设备维保",5800,6600,0,2050,5},
+    {"education","教育与培训","企业培训",6300,7700,1,2700,0},
+    {"health","医疗健康与照护","企业体检",9400,9000,2,3400,1},
+    {"media","文化传媒与创意","内容制作",7300,8600,2,3200,2},
+    {"sport","体育与娱乐","团体活动",6400,7500,1,2850,3}
 };
 const Industry* findIndustry(const std::string& id) {
     for (const auto& i : catalog) if (id == i.id) return &i;
@@ -63,7 +63,7 @@ bool positiveAmount(const std::string& text, Money& value) {
 std::string yuan(Money n) { return std::to_string(n) + " 元"; }
 int demand(const Industry& i, int week, int market) {
     static const int cycle[] = {100, 110, 104, 94, 90, 98};
-    return cycle[(week - 1 + (&i - catalog)) % 6] + market * 25;
+    return cycle[(week - 1 + i.phase) % 6] + market * 25;
 }
 struct Offer { Money cost, price; int due; };
 Offer offer(const State& s, const Industry& i, bool rush) {
@@ -114,6 +114,22 @@ const char* modeName(Mode m) {
     return m == Mode::Challenge ? "期限挑战" : m == Mode::Sandbox ? "沙盒" : "开发沙盒";
 }
 } // namespace
+
+IndustryProfile industryProfile(const std::string& id) {
+    const Industry* i = findIndustry(id);
+    if (!i) throw std::invalid_argument("未知行业");
+    return {i->id, i->name, i->contract, i->outlay, i->margin, i->lag, i->overhead, i->phase};
+}
+
+FirstWeekQuote firstWeekQuote(const std::string& id, bool rush) {
+    const State opening = start(id); // validates id
+    const Industry& i = *findIndustry(id);
+    const Offer o = offer(opening, i, rush);
+    const Money overhead = bills(opening, i);
+    const Money signedCash = opening.cash - o.cost;
+    return {opening.cash, o.cost, o.price, o.due, overhead, signedCash,
+            signedCash + (o.due == opening.week ? o.price : 0) - overhead};
+}
 
 const std::vector<Sector>& sectors() {
     static const std::vector<Sector> list = [] {

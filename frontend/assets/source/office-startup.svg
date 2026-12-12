@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<!-- Original editable vector source. No business values or text are baked into this artwork. -->
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="#e8ebe7" fill-opacity="1.000"/>
+<rect x="0" y="0" width="1280" height="410" rx="0" fill="#eff1ec" fill-opacity="1.000"/>
+<rect x="0" y="410" width="1280" height="310" rx="0" fill="#bfb5a1" fill-opacity="1.000"/>
+<polygon points="0,410 1280,335 1280,480 0,560" fill="#ffffff" fill-opacity="0.098"/>
+<rect x="50" y="55" width="260" height="285" rx="4" fill="#b3d3dc" fill-opacity="1.000"/>
+<rect x="65" y="70" width="230" height="255" rx="0" fill="#cae3e7" fill-opacity="1.000"/>
+<rect x="175" y="65" width="10" height="265" rx="0" fill="#f7f4ec" fill-opacity="1.000"/>
+<rect x="60" y="190" width="240" height="10" rx="0" fill="#f7f4ec" fill-opacity="1.000"/>
+<polygon points="65,325 295,325 690,650 310,650" fill="#fff4c4" fill-opacity="0.165"/>
+<rect x="350" y="85" width="260" height="16" rx="0" fill="#a8b0a6" fill-opacity="1.000"/>
+<rect x="370" y="101" width="12" height="115" rx="0" fill="#213347" fill-opacity="1.000"/>
+<rect x="560" y="101" width="12" height="115" rx="0" fill="#213347" fill-opacity="1.000"/>
+<rect x="389" y="120" width="55" height="65" rx="0" fill="#e2a643" fill-opacity="1.000"/>
+<rect x="458" y="104" width="75" height="81" rx="0" fill="#1b9189" fill-opacity="1.000"/>
+<circle cx="1135" cy="160" r="45" fill="#5b9769" fill-opacity="1.000"/>
+<polygon points="1110,180 1160,180 1150,260 1120,260" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="240,345 1020,315 1190,625 110,655" fill="#2a3642" fill-opacity="0.157"/>
+<polygon points="220,320 1020,295 1160,585 105,610" fill="#a77f56" fill-opacity="1.000"/>
+<polygon points="105,610 1160,585 1160,620 110,648" fill="#6f533b" fill-opacity="1.000"/>
+<polygon points="380,365 850,352 915,555 345,572" fill="#f7f4ec" fill-opacity="1.000"/>
+<polygon points="392,382 835,370 883,533 365,548" fill="#fffdf7" fill-opacity="1.000"/>
+<polygon points="150,350 310,344 342,473 155,480" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="166,337 291,332 306,354 169,359" fill="#f1c15c" fill-opacity="1.000"/>
+<polygon points="936,360 1065,356 1100,470 956,478" fill="#809096" fill-opacity="1.000"/>
+<polygon points="947,371 1052,368 1075,449 962,454" fill="#dbe0db" fill-opacity="1.000"/>
+<polyline points="965,385 1045,383" fill="none" stroke="#929e9e" stroke-opacity="1.000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="965,399 1045,397" fill="none" stroke="#929e9e" stroke-opacity="1.000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="965,413 1045,411" fill="none" stroke="#929e9e" stroke-opacity="1.000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="965,427 1045,425" fill="none" stroke="#929e9e" stroke-opacity="1.000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="900,180 1110,176 1110,310 900,315" fill="#213347" fill-opacity="1.000"/>
+<rect x="915" y="193" width="180" height="99" rx="0" fill="#3f6977" fill-opacity="1.000"/>
+<rect x="988" y="313" width="25" height="54" rx="0" fill="#213347" fill-opacity="1.000"/>
+<polygon points="945,367 1065,365 1080,378 930,381" fill="#213347" fill-opacity="1.000"/>
+<rect x="923" y="257" width="25" height="22" rx="0" fill="#69b8ad" fill-opacity="1.000"/>
+<rect x="962" y="245" width="25" height="34" rx="0" fill="#69b8ad" fill-opacity="1.000"/>
+<rect x="1001" y="233" width="25" height="46" rx="0" fill="#69b8ad" fill-opacity="1.000"/>
+<rect x="1040" y="221" width="25" height="58" rx="0" fill="#69b8ad" fill-opacity="1.000"/>
+<rect x="40" y="675" width="1200" height="2" rx="0" fill="#ffffff" fill-opacity="0.196"/>
+</svg>

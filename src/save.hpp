@@ -9,6 +9,8 @@ namespace storage {
 // destination file / in-memory state intact and describe the problem in error.
 bool save(const sim::State& state, const std::string& path, std::string& error);
 bool load(sim::State& state, const std::string& path, std::string& error);
+// Only replace a .cfg file containing known display settings, never a database.
+bool writePreferences(const std::string& path, const std::string& settings, std::string& error);
 }
 
 #endif

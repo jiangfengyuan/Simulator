@@ -7,6 +7,20 @@
 namespace sim {
 enum class Mode { Challenge = 0, Sandbox = 1, Developer = 2 };
 struct Sector { std::string id, name; };
+// Whole yuan and whole weeks. phase indexes the six-week market cycle at week 1;
+// it is a permanent property of the sector, independent of menu ordering.
+struct IndustryProfile {
+    std::string id, name, contract;
+    int outlay, margin, lag, overhead, phase;
+};
+IndustryProfile industryProfile(const std::string& id); // unknown id throws std::invalid_argument
+// One order at opening, no borrowing, no other action before the first settlement.
+struct FirstWeekQuote {
+    long long openingCash, outlay, receivable;
+    int dueWeek;
+    long long overhead, cashAfterSigning, cashAfterSettlement;
+};
+FirstWeekQuote firstWeekQuote(const std::string& id, bool rush = false);
 struct Business { std::string sector; int level; int stake; };
 struct Receipt { int due; long long amount; };
 struct State {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<!-- Original editable vector source. No business values or text are baked into this artwork. -->
+<polygon points="16,10 48,10 45,32 32,43 19,32" fill="#e2a643" fill-opacity="1.000"/>
+<rect x="28" y="41" width="8" height="10" rx="0" fill="#213347" fill-opacity="1.000"/>
+<rect x="18" y="50" width="28" height="6" rx="0" fill="#213347" fill-opacity="1.000"/>
+<polyline points="16,15 7,15 10,29 21,33" fill="none" stroke="#e2a643" stroke-opacity="1.000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="48,15 57,15 54,29 43,33" fill="none" stroke="#e2a643" stroke-opacity="1.000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

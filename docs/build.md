@@ -1,6 +1,6 @@
 # 编译与平台验收
 
-经营内核和命令行原型使用 C++14。Windows 另有独立的 DirectX 12 设备探测工具。以下命令从仓库根目录执行，游戏与测试均可离线运行。
+集团内核和两个文字客户端使用 C++14，内置 SQLite 3.55.0 从随附的 C 源码编译。Windows 另有独立的 DirectX 12 设备探测工具。以下命令从仓库根目录执行，游戏与测试均可离线运行。
 
 ## Windows 10 与 Windows 11
 
@@ -28,7 +28,7 @@ Windows 10 on Arm 也可以模拟运行 x86 应用。Windows 11 on Arm 另支持
 cmake -S . -B build/x64 -G "Visual Studio 18 2026" -A x64
 cmake --build build/x64 --config Release --parallel
 ctest --test-dir build/x64 -C Release --output-on-failure
-.\build\x64\Release\simulator.exe
+.\build\x64\Release\simulator_group.exe
 .\build\x64\Release\dx12_probe.exe
 .\build\x64\Release\dx12_probe.exe --warp
 ```
@@ -37,7 +37,7 @@ ctest --test-dir build/x64 -C Release --output-on-failure
 
 使用 VS Code 的 CMake Tools 扩展时，可直接选择仓库的 `win-x64`、`win-x86` 或 `win-arm64` 预设，然后依次配置和构建。命令行也可用 `cmake --preset win-x64`、`cmake --build --preset win-x64`、`ctest --preset win-x64` 完成同一套操作。
 
-已在一台 x64 Windows 开发机上分别编译并运行 x86 和 x64 的 Release 版本。两者均通过三项 CTest，并在 NVIDIA RTX 5070 Ti Laptop GPU 与 WARP 上通过像素读回验证。当前开发机未安装 ARM64 编译工具，Windows 10、Windows ARM64 和 Apple 芯片 Mac 尚无本轮实测记录。
+0.2.1 的图形构建包含 10 项 CTest，其中一项独立验证前端会话、中文更名、旧别名、分支与锁库保护。关闭 GUI 开关后仍可运行全部 9 项内核及文字客户端测试。另有真实窗口验收入口。Windows 10、Windows ARM64 和 Apple 芯片 Mac 仍待实机验证。
 
 在 VS 开发者终端用 `dumpbin /headers` 和 `dumpbin /imports` 检查各 Release 程序的架构、子系统版本及依赖。把对应架构的 `simulator.exe`、`sim_test.exe`、`save_test.exe`、`dx12_probe.exe` 复制到目标机的可写目录，断网运行。记录系统构建号、CPU 架构、显卡驱动以及探测与测试结果后，再声明该组合已验证。
 
@@ -49,8 +49,8 @@ ctest --test-dir build/x64 -C Release --output-on-failure
 cmake -S . -B build/mac-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 cmake --build build/mac-arm64 --parallel
 ctest --test-dir build/mac-arm64 --output-on-failure
-lipo -archs build/mac-arm64/simulator
-./build/mac-arm64/simulator
+lipo -archs build/mac-arm64/simulator_group
+./build/mac-arm64/simulator_group --slot first --start retail
 ```
 
 `lipo` 应仅输出 `arm64`。最低系统版本仍需用相应 macOS 的 Apple 芯片机器实测。Mac 开发与运行验证可参阅 [Apple 的二进制架构说明](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)。
@@ -60,4 +60,29 @@ lipo -archs build/mac-arm64/simulator
 1. 记录系统版本、架构、工具集、配置和测试结果。
 2. 在目标机断网，启动 Release 游戏，完成一次经营决策及结算，检查中文输入输出。
 3. 保存、退出并重新打开游戏，核对回合和财务数据，再继续经营一次。
-4. 运行同架构的两组测试，核对退出码均为零。将通过的系统与架构列入发布说明。
+4. 运行该架构的 CTest，再运行 `simulator_group --fixtures` 对照 [首周 JSON](../tests/fixtures/first-week.json)。同一槽在不同 CPU 架构上应得到同一份周报。将通过的系统与架构列入发布说明。
+
+## 图形前端
+
+默认构建完全独立于 SDL。使用 `-DSIMULATOR_BUILD_GUI=ON` 会由 `frontend/CMakeLists.txt` 一起构建 `simulator_gui`，链接真实 `group_session`。Windows 指定 Direct3D 12，Apple 芯片 Mac 指定 Metal。SDL3 固定为 3.2.16，SDL_ttf 固定为 3.2.2，中文字体、纹理与许可均从目标目录的 `assets/` 本地加载。
+
+```powershell
+cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON
+cmake --build build/gui-x64 --config Release --parallel
+ctest --test-dir build/gui-x64 -C Release --output-on-failure
+.\build\gui-x64\frontend\Release\simulator_gui.exe --slot main --start retail
+.\build\gui-x64\frontend\Release\simulator_gui.exe --acceptance --output-dir out/gui-acceptance
+```
+
+Windows x64 主机上的图形验收覆盖零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS arm64 / Metal 未验证。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
+
+## 本地打包和跨架构对照
+
+安装 Python 的开发机可运行以下辅助脚本。两个输入的对照程序都须能在当前系统上执行。将同一个制造业存档分别交给两种架构继续至第 26 周，逐表对照所有记录，另用 SQLite 写锁验证保存失败不会损坏原档。
+
+```powershell
+python tests/compare_builds.py build/x64/Release/simulator_group.exe build/win32/Release/simulator_group.exe
+python scripts/package-local.py --x64 build/x64/Release --x86 build/win32/Release --arm64 build/arm64/Release
+```
+
+打包脚本只写本地 `out/`，分架构生成玩家包，同时生成独立源码包和 SHA-256 清单。它按输入目录检查 PE 架构，不会上传文件。

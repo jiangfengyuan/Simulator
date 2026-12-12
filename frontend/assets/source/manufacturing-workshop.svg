@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<!-- Original editable vector source. No business values or text are baked into this artwork. -->
+<rect x="0" y="0" width="640" height="360" rx="0" fill="#e8eeeb" fill-opacity="1.000"/>
+<rect x="0" y="0" width="640" height="220" rx="0" fill="#eff2eb" fill-opacity="1.000"/>
+<rect x="0" y="220" width="640" height="140" rx="0" fill="#b9c0b2" fill-opacity="1.000"/>
+<rect x="24" y="28" width="145" height="120" rx="0" fill="#bedce1" fill-opacity="1.000"/>
+<rect x="92" y="28" width="7" height="120" rx="0" fill="#f7f4ec" fill-opacity="1.000"/>
+<polygon points="24,148 169,148 390,342 195,342" fill="#fff4c3" fill-opacity="0.176"/>
+<rect x="205" y="75" width="280" height="105" rx="8" fill="#6b8489" fill-opacity="1.000"/>
+<rect x="225" y="94" width="100" height="62" rx="0" fill="#213347" fill-opacity="1.000"/>
+<circle cx="276" cy="125" r="23" fill="#e2a643" fill-opacity="1.000"/>
+<rect x="355" y="98" width="100" height="15" rx="0" fill="#1b9189" fill-opacity="1.000"/>
+<rect x="355" y="127" width="75" height="12" rx="0" fill="#f7f4ec" fill-opacity="1.000"/>
+<rect x="232" y="180" width="22" height="90" rx="0" fill="#213347" fill-opacity="1.000"/>
+<rect x="438" y="180" width="22" height="90" rx="0" fill="#213347" fill-opacity="1.000"/>
+<polygon points="58,252 510,224 572,278 90,314" fill="#213347" fill-opacity="1.000"/>
+<polygon points="105,246 154,242 170,264 119,270" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="183,246 232,242 248,264 197,270" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="261,246 310,242 326,264 275,270" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="339,246 388,242 404,264 353,270" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="417,246 466,242 482,264 431,270" fill="#e2a643" fill-opacity="1.000"/>
+<polygon points="495,246 544,242 560,264 509,270" fill="#e2a643" fill-opacity="1.000"/>
+<rect x="515" y="67" width="80" height="128" rx="0" fill="#f7f4ec" fill-opacity="1.000"/>
+<polyline points="530,94 578,94" fill="none" stroke="#1b9189" stroke-opacity="1.000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="530,120 578,120" fill="none" stroke="#e2a643" stroke-opacity="1.000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="530,146 578,146" fill="none" stroke="#5381ad" stroke-opacity="1.000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

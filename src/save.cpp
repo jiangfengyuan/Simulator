@@ -171,6 +171,32 @@ bool replaceFile(const std::string& path, const std::string& data, std::string& 
 }
 
 namespace storage {
+bool writePreferences(const std::string& path,const std::string& settings,std::string& error) {
+    error.clear();
+    if(!usablePath(path) || path.size()<5 || path.compare(path.size()-4,4,".cfg") ||
+       settings.size()>fileLimit || settings.compare(0,5,"view="))
+        return fail(error,"界面偏好需要单独的 .cfg 文件。");
+    std::FILE* input=nullptr;
+#ifdef _WIN32
+    const auto src=wide(path);
+    if(src.empty()) return fail(error,"偏好路径无效。");
+    const auto code=_wfopen_s(&input,src.c_str(),L"rb");
+#else
+    input=std::fopen(path.c_str(),"rb");
+    const auto code=errno;
+#endif
+    if(input) {
+        char signature[11]={};
+        const auto n=std::fread(signature,1,sizeof(signature),input);
+        const bool readable=!std::ferror(input);
+        std::fclose(input);
+        const std::string prefix(signature,n);
+        if(!readable || (n && prefix.compare(0,5,"view=") && prefix.compare(0,10,"textScale=") && prefix.compare(0,6,"alias.")))
+            return fail(error,"已有文件不是界面偏好，已保留原文件。");
+    } else if(code!=ENOENT) return fail(error,"无法读取原偏好文件。");
+    return replaceFile(path,settings,error);
+}
+
 bool save(const sim::State& state, const std::string& path, std::string& error) {
     error.clear();
     if (!usablePath(path)) return fail(error, "存档路径无效。");

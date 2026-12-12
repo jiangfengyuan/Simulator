@@ -15,7 +15,53 @@ static bool run(State& s, const std::string& verb, const std::string& arg = "") 
 
 int main() {
     State won;
-    CHECK(sectors().size() >= 20);
+    // Captured from the original campaign. Match by stable id, not menu index.
+    struct Original { const char* id; int phase, cost, margin, lag, overhead; };
+    static const Original original[] = {
+        {"agriculture",0,9000,7900,2,2800}, {"mining",1,18500,11700,3,5100},
+        {"manufacturing",2,15000,10200,2,4300}, {"energy",3,17000,11100,2,4700},
+        {"environment",4,11500,8900,2,3600}, {"construction",5,21000,13200,3,5700},
+        {"wholesale",0,15400,9000,1,3500}, {"retail",1,7600,6800,0,2400},
+        {"logistics",2,12500,9400,1,3900}, {"food",3,6700,6900,0,2900},
+        {"hospitality",4,7100,7800,1,3200}, {"software",5,8500,9300,2,3500},
+        {"telecom",0,10500,9000,2,3400}, {"finance",1,8200,9200,2,3700},
+        {"property",2,12600,9700,2,4100}, {"rental",3,10300,8500,1,3300},
+        {"research",4,8900,10800,3,4200}, {"personal",5,5800,6600,0,2050},
+        {"education",0,6300,7700,1,2700}, {"health",1,9400,9000,2,3400},
+        {"media",2,7300,8600,2,3200}, {"sport",3,6400,7500,1,2850}
+    };
+    CHECK(sectors().size() == sizeof(original)/sizeof(original[0]));
+    for (const Original& baseline : original) {
+        const auto p = industryProfile(baseline.id);
+        CHECK(p.id == baseline.id && !p.name.empty() && !p.contract.empty());
+        CHECK(p.phase == baseline.phase && p.outlay == baseline.cost &&
+              p.margin == baseline.margin && p.lag == baseline.lag && p.overhead == baseline.overhead);
+        for (bool rush : {false, true}) {
+            const auto q = firstWeekQuote(p.id, rush);
+            auto s = start(p.id);
+            CHECK(q.openingCash == s.cash && q.overhead == baseline.overhead);
+            CHECK(run(s,"order", rush ? "rush" : "standard") && s.receipts.size() == 1);
+            CHECK(q.cashAfterSigning == s.cash && q.outlay == q.openingCash - s.cash &&
+                  q.receivable == s.receipts[0].amount && q.dueWeek == s.receipts[0].due);
+            settle(s);
+            CHECK(q.cashAfterSettlement == s.cash);
+        }
+        // Six successive quotes exercise every point of each original cycle.
+        static const int pct[6] = {100,110,104,94,90,98};
+        auto s = start(p.id);
+        for (int w = 1; w <= 6; ++w) {
+            CHECK(run(s,"order","standard"));
+            CHECK(s.receipts.back().amount == baseline.cost +
+                  baseline.margin * pct[(baseline.phase+w-1)%6] / 100);
+            CHECK(s.receipts.back().due == w + baseline.lag);
+            settle(s);
+        }
+    }
+    const auto retail = firstWeekQuote("retail"), mfg = firstWeekQuote("manufacturing");
+    CHECK(retail.outlay == 7600 && retail.receivable == 15080 && retail.dueWeek == 1 &&
+          retail.cashAfterSigning == 112400 && retail.cashAfterSettlement == 125080);
+    CHECK(mfg.outlay == 15000 && mfg.receivable == 25608 && mfg.dueWeek == 3 &&
+          mfg.cashAfterSigning == 105000 && mfg.cashAfterSettlement == 100700);
     for (const auto& i : sectors()) {
         auto s = start(i.id);
         CHECK(valid(s) && s.cash == 120000 && !s.ordered && s.week == 1);
@@ -40,6 +86,12 @@ int main() {
     }
     bool threw = false;
     try { start("unknown"); } catch (const std::invalid_argument&) { threw = true; }
+    CHECK(threw);
+    threw = false;
+    try { industryProfile("unknown"); } catch (const std::invalid_argument&) { threw = true; }
+    CHECK(threw);
+    threw = false;
+    try { firstWeekQuote("unknown"); } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);
 
     auto a = start("software"), b = a;

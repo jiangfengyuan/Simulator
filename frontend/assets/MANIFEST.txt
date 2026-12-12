@@ -1,0 +1,11 @@
+frontend art assets
+===================
+Original work created for Simulator; no external artwork or baked business values.
+Editable sources: assets/source/*.svg. Runtime textures: assets/*.bmp.
+Export: python frontend/tools/make_art.py (Python standard library only).
+Industry atlas: 704x128, 11 columns x 2 rows, 64x64 cells; magenta is keyed transparent at load.
+Individual icons: 64x64, same transparent color key; do not bake labels into icons.
+Office scenes: 1280x720, opaque 24-bit BMP, scale to the content area; all labels are program text.
+Illustrations: 640x360, opaque 24-bit BMP, consistent light from upper-left; no numeric business data.
+Scaling: nearest-neighbor for icons at integer sizes, linear scaling for scene illustrations.
+Font: Noto Sans CJK SC Regular OTF, SIL Open Font License 1.1; see NotoSansSC-OFL.txt.

@@ -1,0 +1,70 @@
+#include "game.hpp"
+#include <sqlite3.h>
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+
+#define CHECK(x) do { if(!(x)) { std::cerr << __LINE__ << " " #x << " " << error << "\n"; return 1; } } while(0)
+
+int main() {
+    std::string error;
+    const auto tag="ui-"+std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+    gui::Options options;
+    options.slot=tag;
+    options.preferencePath=tag+".cfg";
+    struct LocalFiles {
+        std::vector<std::string> files;
+        ~LocalFiles(){for(const auto& file:files)std::remove(file.c_str());}
+    } cleanup{{options.preferencePath,gui::slotPath(tag),gui::slotPath(tag+"-copy"),gui::slotPath(tag+"-other")}};
+    { std::ofstream cfg(options.preferencePath); cfg<<"view=terminal\ntextScale=150\nalias.1=原显示名\n"; }
+    gui::Game a(options);
+    CHECK(a.create("retail",error));
+    CHECK(a.view==gui::View::Terminal && a.textScale==150);
+    CHECK(a.legacyAlias(1)=="原显示名" && a.companyName(1)!="原显示名");
+    CHECK(a.setCompanyName(1,"  云港商贸  ") && a.companyName(1)=="云港商贸");
+    CHECK(a.state().revision==1 && a.state().week==1 && a.desk().cash==120000);
+    CHECK(a.forkTo(tag+"-copy",error));
+    CHECK(a.setCompanyName(1,"云港总店") && a.reopen(error) && a.companyName(1)=="云港总店");
+    CHECK(a.openBranch(tag+"-copy",error) && a.companyName(1)=="云港商贸");
+    CHECK(!a.setCompanyName(1,std::string(385,'x')) && !a.setCompanyName(1,"a\nb"));
+    CHECK(!a.setCompanyName(1,std::string("\xf0\x9f",2)) && a.companyName(1)=="云港商贸");
+    sqlite3* lock=nullptr;
+    CHECK(sqlite3_open(a.savePath().c_str(),&lock)==SQLITE_OK);
+    CHECK(sqlite3_exec(lock,"BEGIN IMMEDIATE",nullptr,nullptr,nullptr)==SQLITE_OK);
+    CHECK(!a.setCompanyName(1,"锁定期间的更名") && a.companyName(1)=="云港商贸");
+    CHECK(sqlite3_exec(lock,"ROLLBACK",nullptr,nullptr,nullptr)==SQLITE_OK);
+    sqlite3_close(lock);
+    CHECK(a.reopen(error) && a.companyName(1)=="云港商贸" && a.state().revision==1);
+    CHECK(a.setCompanyName(1,"") && a.company(1)->name.empty());
+    options.slot=tag+"-other";
+    gui::Game b(options);
+    CHECK(b.create("manufacturing",error) && b.company(1)->name.empty());
+    b.terms.advance=20;
+    b.terms.delivery=1;
+    auto quote=b.quoteOrder("standard");
+    CHECK(quote.due==4 && quote.advance>0 && quote.accepted);
+    b.previewOrder("standard");
+    const auto offer=b.pending();
+    b.setView(gui::View::Office);
+    CHECK(b.pending()==offer && b.pending()->effects().orderQuote.advance==quote.advance);
+    CHECK(!b.settle(error) && !b.setCompanyName(1,"冲突") && b.pending()==offer);
+    CHECK(b.state().revision==0 && b.state().week==1);
+    CHECK(b.commit(error) && !b.commit(error) && b.state().contracts.size()==1);
+    CHECK(b.setCompanyName(1,"华南制造") && b.state().contracts[0].signer==1);
+    CHECK(b.settle(error) && b.reopen(error) && b.companyName(1)=="华南制造");
+    CHECK(b.state().contracts[0].due==4 && b.state().week==2);
+    options.preferencePath=b.savePath();
+    gui::Game conflict(options);
+    CHECK(conflict.open(error));
+    conflict.setView(gui::View::Terminal);
+    CHECK(conflict.messageIsError() && b.reopen(error) && b.companyName(1)=="华南制造");
+    gui::Options disguised;
+    disguised.preferencePath=disguised.savePath=tag+"-misnamed.cfg";
+    cleanup.files.push_back(disguised.savePath);
+    gui::Game hiddenDb(disguised);
+    CHECK(hiddenDb.create("retail",error));
+    hiddenDb.setView(gui::View::Terminal);
+    CHECK(hiddenDb.messageIsError() && hiddenDb.reopen(error) && hiddenDb.desk().cash==120000);
+    return 0;
+}

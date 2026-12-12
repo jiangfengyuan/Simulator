@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<!-- Original editable vector source. No business values or text are baked into this artwork. -->
+<rect x="6" y="19" width="34" height="25" rx="0" fill="#1b9189" fill-opacity="1.000"/>
+<polygon points="40,27 51,27 58,37 58,44 40,44" fill="#213347" fill-opacity="1.000"/>
+<circle cx="18" cy="48" r="7" fill="#213347" fill-opacity="1.000"/>
+<circle cx="48" cy="48" r="7" fill="#213347" fill-opacity="1.000"/>
+<circle cx="18" cy="48" r="3" fill="#f7f4ec" fill-opacity="1.000"/>
+<circle cx="48" cy="48" r="3" fill="#f7f4ec" fill-opacity="1.000"/>
+</svg>

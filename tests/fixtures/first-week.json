@@ -1,0 +1,4 @@
+[
+  {"sector":"retail","opening":120000,"outlay":7600,"contract":15080,"cashAfterSigning":112400,"dueWeek":1,"overhead":2400,"weekOneClose":125080},
+  {"sector":"manufacturing","opening":120000,"outlay":15000,"contract":25608,"cashAfterSigning":105000,"dueWeek":3,"overhead":4300,"weekOneClose":100700}
+]
