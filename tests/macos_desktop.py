@@ -6,25 +6,30 @@ sandbox-exec. No system settings, network interfaces or player data are changed.
 
 import argparse
 from contextlib import closing
-import hashlib
 import json
-import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import sqlite3
 import struct
 import subprocess
 import sys
+import tempfile
+
+from compare_builds import SAVE, SCENARIO, check, digest, read_json, records
 
 
-def check(ok, why):
-    if not ok:
-        raise RuntimeError(why)
+DATA = Path("Library/Application Support/Jiangfengyuan/Simulator")
 
 
-def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()
+def location(log, key, expected):
+    # Cocoa may report /var while Python canonicalizes it to /private/var.
+    # The menu reports future paths before the first save actually exists.
+    paths = [Path(line.split(": ", 1)[1]) for line in log.splitlines() if line.startswith(key + ": ")]
+    check(paths and all(p.is_absolute() and p.name == expected.name and p.parent.samefile(expected.parent)
+                        and (not expected.exists() or p.samefile(expected)) for p in paths),
+          f"Unexpected {key} location: {paths}. Expected {expected}")
 
 
 def verify_db(path, week, cash):
@@ -35,19 +40,50 @@ def verify_db(path, week, cash):
         check(db.execute("SELECT cash FROM companies WHERE n=0").fetchone() == (cash,), "Unexpected cash")
 
 
+def launch_services(app, save, log_dir):
+    # Separate from sandbox-exec. The system launches its own process. Avoid
+    # using Desktop/Documents for the simulated home or prompting for access.
+    with tempfile.TemporaryDirectory(prefix="Simulator check ", dir="/Applications") as parent, \
+            tempfile.TemporaryDirectory(prefix="Simulator 测试 ") as folder:
+        installed = Path(parent) / "Simulator.app"
+        subprocess.run(["ditto", app, installed], check=True)
+        home = Path(folder)
+        data = home / DATA
+        data.mkdir(parents=True)
+        slot = data / "gui-main.sqlite3"
+        shutil.copyfile(save, slot)
+        original = digest(save)
+        for i in (1, 2):
+            log = log_dir / f"launch-{i}.log"
+            subprocess.run(["open", "-n", "-W", installed, "--stdout", log, "--stderr", log.with_suffix(".err"),
+                            "--env", f"HOME={home}", "--env", f"CFFIXED_USER_HOME={home}",
+                            "--env", "PATH=/usr/bin:/bin", "--args", "--quit-after-frames", "8",
+                            "--expect-week", "2", "--expect-cash", "125080"], cwd=home, check=True, timeout=60)
+            text = log.read_text(encoding="utf-8")
+            check("Renderer: metal" in text and "Resume check: week=2 cash=125080" in text, text[-800:])
+            location(text, "Assets", installed / "Contents/Resources/assets")
+            location(text, "Save", slot)
+            location(text, "Preferences", data / "simulator_gui.cfg")
+            check(original == digest(slot) == digest(save), "LaunchServices changed the campaign")
+        subprocess.run(["codesign", "--verify", "--strict", "--deep", installed], check=True)
+    print("[PASS] two LaunchServices restarts in a temporary directory under /Applications")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True, help="must not exist yet")
     parser.add_argument("--previous-group", type=Path, help="optional matching old native simulator_group")
     parser.add_argument("--previous-classic", type=Path, help="optional matching old native simulator")
+    parser.add_argument("--windows-seed", type=Path, help="closed synthetic Windows seed from compare_builds.py")
+    parser.add_argument("--applications", action="store_true",
+                        help="also test LaunchServices in a temporary directory under /Applications")
     args = parser.parse_args()
     check(platform.system() == "Darwin" and platform.machine() == "arm64", "Use a native Apple silicon terminal")
     sandbox = shutil.which("sandbox-exec")
     check(sandbox, "This offline test requires sandbox-exec. Do not count an unrestricted run as offline.")
     root = args.output_dir.resolve()
-    data_rel = Path("Library/Application Support/Jiangfengyuan/Simulator")
-    real_data = (Path.home() / data_rel).resolve()
+    real_data = (Path.home() / DATA).resolve()
     check(not root.is_relative_to(real_data), "Use an independent output directory")
     package = args.bundle.resolve(strict=True)
     check(not root.is_relative_to(package), "Do not write inside the application")
@@ -55,7 +91,7 @@ def main():
     home, cwd = root / "模拟 用户", root / "无资源工作目录"
     home.mkdir()
     cwd.mkdir()
-    data = home / data_rel
+    data = home / DATA
     app = root / "副本 Applications/Simulator.app"
     script = Path(__file__).resolve().parents[1] / "scripts/package-macos.py"
 
@@ -83,16 +119,19 @@ def main():
             check(rc == 1 and "已存在" in text, f"Expected a destination conflict: {text[-800:]}")
         else:
             check(rc == 0 and "Renderer: metal" in text, f"{label} failed ({rc})\n{text[-800:]}")
-            check(f"Assets: {app}/Contents/Resources/assets" in text, "Resources outside bundle")
+            location(text, "Assets", app / "Contents/Resources/assets")
             if "--expect-week" in options:
-                check("Resume check: week=2 cash=125080" in text, "Restart was not verified")
+                week = options[options.index("--expect-week") + 1]
+                cash = options[options.index("--expect-cash") + 1]
+                check(f"Resume check: week={week} cash={cash}" in text, "Restart was not verified")
         print(f"[PASS] {label}", flush=True)
         return text
 
     initial = launch("empty-home", "--quit-after-frames", "6")
     prefs, save = data / "simulator_gui.cfg", data / "gui-main.sqlite3"
-    check(f"Preferences: {prefs}" in initial and f"Save: {save}" in initial and data.is_dir(),
-          "SDL preferences did not resolve under the isolated home")
+    check(data.is_dir(), "Missing isolated preference directory")
+    location(initial, "Preferences", prefs)
+    location(initial, "Save", save)
     check(not save.exists() and not prefs.exists(), "Opening an empty menu created player records")
 
     # Five original UI steps: preview, switch, commit, reject stale peer, settle.
@@ -134,7 +173,8 @@ def main():
     app.rename(root / "original.app")
     install()
     loaded = launch("replacement", *resume)
-    check(f"Save: {clone}" in loaded and all(digest(p) == h for p, h in hashes.items()),
+    location(loaded, "Save", clone)
+    check(all(digest(p) == h for p, h in hashes.items()),
           "App replacement lost the selected slot, branch, or preferences")
     check(digest(save) == before, "Opening, forking or importing modified the original")
     verify_db(clone, 2, 125080)
@@ -165,9 +205,25 @@ def main():
         verify_db(data / "gui-legacy.sqlite3", 1, 112400)
         check(fingerprint == digest(source), "Import modified the classic save")
 
+    if args.windows_seed:
+        seed = read_json(args.windows_seed / "seed.json")
+        source = (args.windows_seed / SAVE).absolute()
+        version = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
+        check(seed["generator"]["platform"] == "Windows" and seed["generator"]["version"] == version
+              and seed["scenario"] == SCENARIO and digest(source) == seed["seed_sha256"], "Wrong Windows seed")
+        expected = records(source)
+        destination = data / "gui-from-win.sqlite3"
+        for label, options in (("windows-import", ("--import", source, "--slot", "from-win")), ("windows-reopen", ())):
+            text = launch(label, *options, "--quit-after-frames", "6", "--expect-week", "2", "--expect-cash", "100700")
+            location(text, "Save", destination)
+            check(records(destination) == expected and digest(source) == seed["seed_sha256"], "Windows data changed")
+        print("[PASS] Windows seed imported and reopened with all 12 tables intact")
+
     check(not any(cwd.iterdir()), "GUI wrote to the process working directory")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     print("[PASS] offline app, writable paths and post-run signature")
+    if args.applications:
+        launch_services(app, save, root)
 
 
 if __name__ == "__main__":
