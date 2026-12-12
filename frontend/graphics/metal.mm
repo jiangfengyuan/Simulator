@@ -49,7 +49,9 @@ struct Metal final : Device {
     id<MTLCommandQueue> queue=nil;
     id<MTLDepthStencilState> depthTest=nil;
     id<MTLAccelerationStructure> acceleration=nil;
-    id<MTLFXTemporalScaler> scaler=nil;
+    // Store as a strong object on macOS 11/12. Only use the MetalFX protocol
+    // inside the macOS 13 availability checks.
+    id temporal=nil;
     Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,resolve=nil,finalPass=nil;
     Buf world=nil,ids=nil;
     Tex glyph=nil,shadows=nil,raw=nil,motion=nil,depth=nil,history[2]={nil,nil};
@@ -71,7 +73,7 @@ struct Metal final : Device {
     void compose(Slot&,Cmd,Tex,const Frame&,Telemetry&);
     void geometry(Cmd,Telemetry&);
     void triangles(Pass,Pipe,Telemetry&);
-    void uploadBytes(Buf& buf,const void* data,NSUInteger bytes) {
+    void uploadBytes(Buf __strong& buf,const void* data,NSUInteger bytes) {
         if(!bytes) return;
         if(!buf || buf.length<bytes)
             buf=[gpu newBufferWithLength:(bytes+4095)&~NSUInteger(4095) options:MTLResourceStorageModeShared];
@@ -171,7 +173,7 @@ void Metal::targets(Telemetry& t) {
     auto& m=scene.mode;
     MTLTextureUsage in=MTLTextureUsageUnknown,z=in,mv=in,out=in;
     if(@available(macOS 13.0,*)) {
-        scaler=nil;
+        temporal=nil;
         if(m.filter==5) {
             auto d=[MTLFXTemporalScalerDescriptor new];
             d.inputWidth=m.width;d.inputHeight=m.height;
@@ -179,7 +181,8 @@ void Metal::targets(Telemetry& t) {
             d.colorTextureFormat=hdrColour;d.depthTextureFormat=zformat;
             d.motionTextureFormat=velocity;d.outputTextureFormat=hdrColour;
             d.autoExposureEnabled=YES;
-            scaler=[d newTemporalScalerWithDevice:gpu];
+            id<MTLFXTemporalScaler> scaler=[d newTemporalScalerWithDevice:gpu];
+            temporal=scaler;
             if(scaler) {
                 in=scaler.colorTextureUsage;z=scaler.depthTextureUsage;
                 mv=scaler.motionTextureUsage;out=scaler.outputTextureUsage;
@@ -280,6 +283,7 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     triangles(e,pipe,t);
     Tex current=history[scene.counter&1];
     if(@available(macOS 13.0,*)) {
+        id<MTLFXTemporalScaler> scaler=temporal;
         if(scaler) {
             scaler.colorTexture=raw;scaler.motionTexture=motion;scaler.depthTexture=depth;
             scaler.outputTexture=current;
