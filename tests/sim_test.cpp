@@ -48,6 +48,13 @@ int main() {
         }
         // Six successive quotes exercise every point of each original cycle.
         static const int pct[6] = {100,110,104,94,90,98};
+        const auto first = firstWeekQuote(baseline.id);
+        const auto contract = baseline.cost + baseline.margin * pct[baseline.phase] / 100;
+        CHECK(first.openingCash == 120000 && first.outlay == baseline.cost &&
+              first.cashAfterSigning == 120000 - baseline.cost && first.receivable == contract &&
+              first.dueWeek == 1 + baseline.lag && first.overhead == baseline.overhead &&
+              first.cashAfterSettlement == 120000 - baseline.cost - baseline.overhead +
+                  (baseline.lag == 0 ? contract : 0));
         auto s = start(p.id);
         for (int w = 1; w <= 6; ++w) {
             CHECK(run(s,"order","standard"));

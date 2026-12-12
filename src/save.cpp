@@ -16,6 +16,8 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -175,10 +177,15 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
 }
 
 namespace storage {
-bool writePreferences(const std::string& path,const std::string& settings,std::string& error) {
+bool writeNewFile(const std::string& path, const std::string& data, std::string& error) {
     error.clear();
-    if(!usablePath(path) || path.size()<5 || path.compare(path.size()-4,4,".cfg") ||
-       settings.size()>fileLimit || settings.compare(0,5,"view="))
+    if (!usablePath(path) || data.size() > UINT_MAX) return fail(error, "文件路径或大小无效。");
+    return publishFile(path, data, false, error);
+}
+
+bool readPreferences(const std::string& path,std::string& settings,std::string& error) {
+    error.clear();
+    if(!usablePath(path) || path.size()<5 || path.compare(path.size()-4,4,".cfg"))
         return fail(error,"界面偏好需要单独的 .cfg 文件。");
     std::FILE* input=nullptr;
 #ifdef _WIN32
@@ -189,16 +196,28 @@ bool writePreferences(const std::string& path,const std::string& settings,std::s
     input=std::fopen(path.c_str(),"rb");
     const auto code=errno;
 #endif
-    if(input) {
-        char signature[11]={};
-        const auto n=std::fread(signature,1,sizeof(signature),input);
-        const bool readable=!std::ferror(input);
-        std::fclose(input);
-        const std::string prefix(signature,n);
-        if(!readable || (n && prefix.compare(0,5,"view=") && prefix.compare(0,10,"textScale=") && prefix.compare(0,6,"alias.")))
-            return fail(error,"已有文件不是界面偏好，已保留原文件。");
-    } else if(code!=ENOENT) return fail(error,"无法读取原偏好文件。");
-    return publishFile(path,settings,true,error);
+    if(!input) {
+        if(code==ENOENT) { settings.clear(); return false; }
+        return fail(error,"无法读取原偏好文件。");
+    }
+    std::string data(fileLimit+1, '\0');
+    const auto n=std::fread(&data[0],1,data.size(),input);
+    const bool readable=!std::ferror(input);
+    std::fclose(input);
+    data.resize(n);
+    if(!readable || n>fileLimit || data.find('\0')!=std::string::npos ||
+       (n && data.compare(0,5,"view=") && data.compare(0,10,"textScale=") && data.compare(0,6,"alias.")))
+        return fail(error,"已有文件不是界面偏好，已保留原文件。");
+    settings=std::move(data);
+    return true;
+}
+
+bool writePreferences(const std::string& path,const std::string& settings,std::string& error) {
+    if(settings.size()>fileLimit || settings.compare(0,5,"view="))
+        return fail(error,"界面偏好格式无效。");
+    std::string previous;
+    const bool exists=readPreferences(path,previous,error);
+    return error.empty() && publishFile(path,settings,exists,error);
 }
 
 static bool writeSave(const sim::State& state, const std::string& path, bool replace, std::string& error) {
@@ -219,6 +238,46 @@ bool create(const sim::State& state, const std::string& path, std::string& error
 
 bool save(const sim::State& state, const std::string& path, std::string& error) {
     return writeSave(state,path,true,error);
+}
+
+bool saveIfCurrent(const sim::State& next, const sim::State& expected,
+                   const std::string& path, std::string& error) {
+    error.clear();
+    if (!usablePath(path)) return fail(error,"存档路径无效。");
+    const char* conflict = "存档已变化或正被占用，请重新加载。";
+    // Hold the old file through the atomic rename. A contender either sees
+    // the new file or fails the lock/identity check on the retired inode.
+    sim::State actual;
+#ifdef _WIN32
+    const auto name = wide(path);
+    struct Handle {
+        HANDLE value;
+        ~Handle() { if (value != INVALID_HANDLE_VALUE) CloseHandle(value); }
+    } held{CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                       nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr)};
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (held.value == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(held.value, &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) return fail(error,conflict);
+    std::string data(fileLimit+1, '\0');
+    DWORD count=0;
+    if (!ReadFile(held.value, &data[0], static_cast<DWORD>(data.size()), &count, nullptr) ||
+        count > fileLimit) return fail(error,conflict);
+    data.resize(count);
+    if (!decode(actual,data,error)) return false;
+#else
+    struct Handle {
+        int value;
+        ~Handle() { if (value >= 0) close(value); }
+    } held{open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK)};
+    struct stat locked{}, current{};
+    if (held.value < 0 || flock(held.value, LOCK_EX | LOCK_NB) ||
+        fstat(held.value, &locked) || !S_ISREG(locked.st_mode) || lstat(path.c_str(), &current) ||
+        locked.st_ino != current.st_ino || locked.st_dev != current.st_dev)
+        return fail(error,conflict);
+    if (!load(actual,path,error)) return false;
+#endif
+    if (encode(actual) != encode(expected)) return fail(error,conflict);
+    return writeSave(next,path,true,error);
 }
 
 bool load(sim::State& state, const std::string& path, std::string& error) {

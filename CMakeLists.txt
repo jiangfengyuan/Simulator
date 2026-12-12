@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # Configure the macOS slice before CMake selects and probes the compiler.
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
   set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS target architecture")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Candidate minimum, verify on target macOS")
 endif()
 
 project(Simulator VERSION 0.3.0 LANGUAGES C CXX)
@@ -33,6 +34,7 @@ add_library(group_session STATIC src/group_session.cpp src/group_store.cpp)
 target_link_libraries(group_session PUBLIC group_core PRIVATE sim_sqlite)
 add_executable(simulator_group src/group_main.cpp)
 target_link_libraries(simulator_group PRIVATE group_session)
+include(cmake/BuildInfo.cmake)
 include(CTest)
 option(SIMULATOR_BUILD_GUI "Build the native SDL3 desktop game" OFF)
 if(SIMULATOR_BUILD_GUI)
@@ -76,6 +78,20 @@ if(BUILD_TESTING)
     "-DCLASSIC=$<TARGET_FILE:simulator>"
     "-DPROGRAM=$<TARGET_FILE:simulator_group>" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/group-cli-tests"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/group_campaign.cmake")
+  add_executable(storage_safety_test tests/storage_safety_test.cpp)
+  target_link_libraries(storage_safety_test PRIVATE group_session sim_sqlite)
+  add_test(NAME storage_safety COMMAND "${CMAKE_COMMAND}"
+    "-DPROGRAM=$<TARGET_FILE:storage_safety_test>" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/safety-tests"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/isolated_test.cmake")
+  find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME first_week_22 COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/first_week.py" "$<TARGET_FILE:simulator_group>")
+    add_test(NAME save_exchange COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_exchange.py" "$<TARGET_FILE:simulator_group>")
+  else()
+    message(STATUS "Python 3.9+ unavailable; save exchange requires a separate Python test run.")
+  endif()
 endif()
 install(TARGETS simulator simulator_group RUNTIME DESTINATION bin)
 if(MSVC)

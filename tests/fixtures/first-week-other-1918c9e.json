@@ -1,0 +1,22 @@
+[
+  {"sector":"agriculture","opening":120000,"outlay":9000,"contract":16900,"cashAfterSigning":111000,"dueWeek":3,"overhead":2800,"weekOneClose":108200},
+  {"sector":"mining","opening":120000,"outlay":18500,"contract":31370,"cashAfterSigning":101500,"dueWeek":4,"overhead":5100,"weekOneClose":96400},
+  {"sector":"energy","opening":120000,"outlay":17000,"contract":27434,"cashAfterSigning":103000,"dueWeek":3,"overhead":4700,"weekOneClose":98300},
+  {"sector":"environment","opening":120000,"outlay":11500,"contract":19510,"cashAfterSigning":108500,"dueWeek":3,"overhead":3600,"weekOneClose":104900},
+  {"sector":"construction","opening":120000,"outlay":21000,"contract":33936,"cashAfterSigning":99000,"dueWeek":4,"overhead":5700,"weekOneClose":93300},
+  {"sector":"wholesale","opening":120000,"outlay":15400,"contract":24400,"cashAfterSigning":104600,"dueWeek":2,"overhead":3500,"weekOneClose":101100},
+  {"sector":"logistics","opening":120000,"outlay":12500,"contract":22276,"cashAfterSigning":107500,"dueWeek":2,"overhead":3900,"weekOneClose":103600},
+  {"sector":"food","opening":120000,"outlay":6700,"contract":13186,"cashAfterSigning":113300,"dueWeek":1,"overhead":2900,"weekOneClose":123586},
+  {"sector":"hospitality","opening":120000,"outlay":7100,"contract":14120,"cashAfterSigning":112900,"dueWeek":2,"overhead":3200,"weekOneClose":109700},
+  {"sector":"software","opening":120000,"outlay":8500,"contract":17614,"cashAfterSigning":111500,"dueWeek":3,"overhead":3500,"weekOneClose":108000},
+  {"sector":"telecom","opening":120000,"outlay":10500,"contract":19500,"cashAfterSigning":109500,"dueWeek":3,"overhead":3400,"weekOneClose":106100},
+  {"sector":"finance","opening":120000,"outlay":8200,"contract":18320,"cashAfterSigning":111800,"dueWeek":3,"overhead":3700,"weekOneClose":108100},
+  {"sector":"property","opening":120000,"outlay":12600,"contract":22688,"cashAfterSigning":107400,"dueWeek":3,"overhead":4100,"weekOneClose":103300},
+  {"sector":"rental","opening":120000,"outlay":10300,"contract":18290,"cashAfterSigning":109700,"dueWeek":2,"overhead":3300,"weekOneClose":106400},
+  {"sector":"research","opening":120000,"outlay":8900,"contract":18620,"cashAfterSigning":111100,"dueWeek":4,"overhead":4200,"weekOneClose":106900},
+  {"sector":"personal","opening":120000,"outlay":5800,"contract":12268,"cashAfterSigning":114200,"dueWeek":1,"overhead":2050,"weekOneClose":124418},
+  {"sector":"education","opening":120000,"outlay":6300,"contract":14000,"cashAfterSigning":113700,"dueWeek":2,"overhead":2700,"weekOneClose":111000},
+  {"sector":"health","opening":120000,"outlay":9400,"contract":19300,"cashAfterSigning":110600,"dueWeek":3,"overhead":3400,"weekOneClose":107200},
+  {"sector":"media","opening":120000,"outlay":7300,"contract":16244,"cashAfterSigning":112700,"dueWeek":3,"overhead":3200,"weekOneClose":109500},
+  {"sector":"sport","opening":120000,"outlay":6400,"contract":13450,"cashAfterSigning":113600,"dueWeek":2,"overhead":2850,"weekOneClose":110750}
+]

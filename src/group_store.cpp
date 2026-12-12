@@ -14,6 +14,7 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -363,6 +364,20 @@ std::wstring widePath(const string& p) {
     MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,p.c_str(),-1,&w[0],n); w.pop_back(); return w;
 }
 #endif
+// Stale journals must never be replayed against a newly published database.
+void requireNoSidecars(const string& path) {
+    for(const char* suffix:{"-journal","-wal","-shm"}) {
+        const auto file=path+suffix;
+#ifdef _WIN32
+        const auto attrs=GetFileAttributesW(widePath(file).c_str());
+        const bool absent=attrs==INVALID_FILE_ATTRIBUTES && GetLastError()==ERROR_FILE_NOT_FOUND;
+#else
+        struct stat info{};
+        const bool absent=lstat(file.c_str(),&info)!=0 && errno==ENOENT;
+#endif
+        require(absent,"存档旁存在日志文件或无法检查。请关闭所有客户端并保留完整备份。");
+    }
+}
 struct Temp {
     string name;
     explicit Temp(const string& dst) {
@@ -391,6 +406,8 @@ struct Temp {
 #endif
     }
     void publish(const string& dst) {
+        requireNoSidecars(dst);
+        requireNoSidecars(name);
 #ifdef _WIN32
         require(MoveFileExW(widePath(name).c_str(),widePath(dst).c_str(),MOVEFILE_WRITE_THROUGH)!=0,
                 "目标存档已存在或无法写入。");
@@ -462,8 +479,10 @@ bool load(const string& path,group::State& state,string& err) {
         read(d,next); tx.commit(); state=std::move(next);
     });
 }
-bool fork(const string& source,const string& dest,string& err,long long expected) {
+static bool copySnapshot(const string& source,const string& dest,string& err,long long expected,bool branch) {
     return result(err,[&] {
+        pathOK(source);
+        if(!branch) requireNoSidecars(source);
         Temp temp(dest);
         {
             DB src(source,false), dst(temp.name,true);
@@ -474,9 +493,9 @@ bool fork(const string& source,const string& dest,string& err,long long expected
             int step=sqlite3_backup_step(bk,-1); int done=sqlite3_backup_finish(bk);
             require(step==SQLITE_DONE && done==SQLITE_OK,"无法复制完整 SQLite 快照。");
             tx.commit();
-            const BranchOrigin parent{true,sourceBasename(src),snap.week,snap.revision};
-            validateOrigin(parent);
-            {
+            const auto parent=branch ? BranchOrigin{true,sourceBasename(src),snap.week,snap.revision} : readOrigin(dst);
+            if(branch) {
+                validateOrigin(parent);
                 // Replace only the private copy's immediate parent. The source was opened read-only.
                 Tx marker(dst,true);
                 dst.sql("CREATE TABLE IF NOT EXISTS branch_origin(id INTEGER PRIMARY KEY CHECK(id=1),"
@@ -488,11 +507,18 @@ bool fork(const string& source,const string& dest,string& err,long long expected
             }
             group::State verify; read(dst,verify);
             const auto origin=readOrigin(dst);
-            require(verify.revision==snap.revision && origin.known && origin.sourceName==parent.sourceName &&
+            require(verify.revision==snap.revision && verify.week==snap.week &&
+                    origin.known==parent.known && origin.sourceName==parent.sourceName &&
                     origin.week==parent.week && origin.revision==parent.revision,"分支校验失败。");
         }
         temp.publish(dest);
     });
+}
+bool fork(const string& source,const string& dest,string& err,long long expected) {
+    return copySnapshot(source,dest,err,expected,true);
+}
+bool importSnapshot(const string& source,const string& dest,string& err) {
+    return copySnapshot(source,dest,err,-1,false);
 }
 bool importLegacy(const string& oldPath,const string& newPath,string& err) {
     return result(err,[&] {

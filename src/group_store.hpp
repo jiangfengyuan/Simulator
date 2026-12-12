@@ -15,6 +15,8 @@ bool create(const std::string& path, const group::State& state, std::string& err
 bool load(const std::string& path, group::State& state, std::string& error);
 bool save(const std::string& path, const group::State& state, long long expectedRevision, std::string& error);
 bool fork(const std::string& source, const std::string& newPath, std::string& error, long long expectedRevision = -1);
+// Copy a closed database without changing its ancestry or migrating the original.
+bool importSnapshot(const std::string& source, const std::string& newPath, std::string& error);
 bool importLegacy(const std::string& oldPath, const std::string& newPath, std::string& error);
 bool reports(const std::string& path, int firstWeek, std::size_t limit, std::vector<group::Report>& page, std::string& error);
 bool ledgerPage(const std::string& path, long long offset, std::size_t limit, std::vector<group::Ledger>& page, std::string& error);

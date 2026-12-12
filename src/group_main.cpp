@@ -151,9 +151,14 @@ int run(int argc,char** argv) {
     play::Session session;
     string slot="main", start, legacy, err;
     if(argc==2 && string(argv[1])=="--fixtures")return fixtures();
+    if(argc==2 && string(argv[1])=="--build-info") {
+        say("{\"version\":\"" SIMULATOR_VERSION "\",\"commit\":\"" SIMULATOR_COMMIT
+            "\",\"source\":\"" SIMULATOR_CORE_HASH "\",\"platform\":\"" SIMULATOR_PLATFORM "\"}\n");
+        return 0;
+    }
     for(int i=1;i<argc;++i) {
         string key=argv[i];
-        if(key=="--help"){say("simulator_group [--slot NAME] [--start 行业 | --import 旧存档路径]\nsimulator_group --fixtures\n");return 0;}
+        if(key=="--help"){say("simulator_group [--slot NAME] [--start 行业 | --import 旧存档路径]\nsimulator_group --fixtures | --build-info\n");return 0;}
         if(i+1>=argc) return 2;
         if(key=="--slot") slot=argv[++i];
         else if(key=="--start") start=argv[++i];
@@ -224,7 +229,11 @@ int run(int argc,char** argv) {
         if(verb=="cancel"){pending.reset();say("已取消。\n");continue;}
         if(verb=="yes"){
             if(!pending){say("当前没有待确认方案。\n");continue;}
-            bool ok=session.commit(*pending,err);pending.reset();say(ok?"已执行并保存。\n":err+"\n");continue;
+            if(session.commit(*pending,err)) {
+                pending.reset();
+                say("已执行并保存。\n");
+            } else say(err+" 待确认方案仍保留。\n");
+            continue;
         }
         if(verb=="week"){
             if(pending){say("请先 yes 确认或 cancel 放弃当前方案。\n");continue;}
