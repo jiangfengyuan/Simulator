@@ -34,6 +34,7 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
         }
 #endif
         if (arg == "--graphics-check") {options.graphicsCheck = true;continue;}
+        if (arg == "--quality-matrix") {options.qualityMatrix=true;continue;}
         if (arg == "--calibrate") {options.calibrate=true;continue;}
         if (arg == "--compat") {options.compatibility = true;continue;}
         if (arg == "--acceptance") {
@@ -88,6 +89,8 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
     }
     if((options.studyFrames && !options.graphicsCheck) || (options.studyRuns && !options.studyFrames))
         return fail("帧时间研究需要 --graphics-check --study-frames 60–3600，可选 --study-runs 1–5。");
+    if(options.qualityMatrix && (!options.graphicsCheck || options.calibrate || options.studyFrames || options.compatibility))
+        return fail("独立画质对照需要 --graphics-check --quality-matrix。");
     if(options.calibrate && (!options.graphicsCheck || options.studyFrames || options.compatibility))
         return fail("设备检测请使用 --graphics-check --calibrate，需要原生渲染并与帧时间研究分开运行。");
     if(options.graphicsCheck) {

@@ -132,6 +132,7 @@ void assemble(Mesh& m,const View& v,const Preferences& p,unsigned workers) {
         auto* dest=m.indices.data()+n;
         for(std::size_t k=0;k<part.indices.size();++k) dest[k]=offset+src[k];
         m.objects+=part.objects;
+        m.fixtures.insert(m.fixtures.end(),part.fixtures.begin(),part.fixtures.end());
         part=Mesh{};
     }
 }
@@ -168,6 +169,16 @@ Mesh buildMesh(const View& v,const Preferences& p,unsigned workers) {
         const auto tag=m.vertices[m.indices[i]].object;
         if(m.moving.empty() || m.moving.back().tag!=tag) m.moving.push_back({i,0,tag});
         m.moving.back().count+=3;
+    }
+    if(m.fixtures.size()>maxFixtures) {
+        auto priority=[](const Fixture& f) {
+            const auto p=f.position;
+            return (p.x*p.x+p.y*p.y)/(p.w*p.w);
+        };
+        std::stable_sort(m.fixtures.begin(),m.fixtures.end(),[&](const Fixture& a,const Fixture& b){
+            return priority(a)<priority(b);
+        });
+        m.fixtures.resize(maxFixtures);
     }
     return m;
 }

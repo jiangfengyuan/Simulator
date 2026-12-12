@@ -78,7 +78,19 @@ float visibility(float3 p,float3 n) {
 RaytracingAccelerationStructure scene : register(t7);
 ByteAddressBuffer vertices : register(t8);
 ByteAddressBuffer indices : register(t9);
+#include "transport.h"
 #include "bounce.h"
+struct Primary {
+    uint2 id:SV_TARGET;
+    float depth:SV_Depth;
+};
+Primary primaryPS(Corner f) {
+    Primary a;
+    Hit h=closest(cameraPoint(f.uv,0,d),-eyeDirection(),7200,true);
+    a.id=h.distance>0?uint2(h.primitive+1,encodeNormal(h.n)):uint2(0,0);
+    a.depth=h.distance>0?h.distance/7200.0:1.0;
+    return a;
+}
 #endif
 
 struct Pixel {
@@ -118,12 +130,19 @@ Pixel tracePS(Corner f) {
     float footprint=1/(d.camera.z*d.size.x);
     Finish m=materialAt(world,n,data.x,data.y,footprint,d);
     bool active=key!=0;
-    float sun=(active && d.sun.w>.001 && d.lighting.x<1.5)?visibility(world,m.n):0;
-    float3 indirect=0,reflection=0;
     float hitDistance=0;
-    traceLighting(m,world,f.p.xy,active,key,data.x,footprint,sun,indirect,reflection,hitDistance);
-    if(!active) return o;
-    o.colour=float4(litSurface(m,world,sun,indirect,reflection,d),1);
+    if(d.samples.w>.5) {
+        if(!active) return o;
+        float4 full=cameraPath(m,world,f.p.xy);
+        o.colour=float4(full.xyz,1);hitDistance=full.w;
+    } else {
+        float sun=(active && d.sun.w>.001 && d.lighting.x<1.5)?visibility(world,m.n):0;
+        Irradiance light=traceLighting(m,world,f.p.xy,active,key,data.x,footprint,sun);
+        if(!active) return o;
+        float3 rgb=litSurface(m,world,light.sun,light.indirect,light.reflection,d);
+        if(d.historyInfo.w>.5) rgb+=localLight(m,world,eyeDirection(),randomPair(f.p.xy,15,d));
+        o.colour=float4(rgb,1);hitDistance=light.hitDistance;
+    }
     float3 old=world;
     if((data.y&0xff00u)!=0) old+=motionAt(0,data.y,d.world.y)-motionAt(0,data.y,d.world.x);
     o.motion=(projectUV(old,d.oldCamera)-projectUV(world,d.camera))*d.size.xy;
@@ -161,7 +180,7 @@ float4 resolvePS(Corner f):SV_TARGET {
     float2 velocity=vectors.SampleLevel(nearest,at,0);
     float2 last=uv+velocity/d.size.xy;
     float4 old=previous.SampleLevel(linearClamp,last,0);
-    float occlusion=d.lighting.z<1.5?1:contact(at,depth);
+    float occlusion=(d.samples.w>.5 || d.lighting.z<1.5)?1:contact(at,depth);
     float3 lo=c,hi=c;
     [unroll] for(int i=0;i<4;++i) {
         float2 dir=i<2?float2(i*2-1,0):float2(0,i*2-5);
@@ -169,7 +188,7 @@ float4 resolvePS(Corner f):SV_TARGET {
         lo=min(lo,around);hi=max(hi,around);
     }
     float3 margin=(hi-lo)*.15+.015;
-    if(d.quality.z>2.5) margin+=.13;
+    if(d.quality.z>2.5) margin+=d.samples.w>.5?.44:.13;
     float3 history=clamp(old.rgb,lo*occlusion-margin,hi*occlusion+margin);
     float weight=historyWeight(velocity,abs(old.w-depth),d);
     if(any(last<=0) || any(last>=1)) weight=0;

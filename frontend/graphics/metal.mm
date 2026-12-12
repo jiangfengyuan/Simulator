@@ -36,7 +36,7 @@ void finish(Cmd cmd) {
 }
 struct Slot {
     Cmd last=nil;
-    Buf vertices=nil,indices=nil,mask=nil;
+    Buf vertices=nil,indices=nil,mask=nil,transforms=nil;
 };
 struct AppleView {
     SDL_MetalView view=nullptr;
@@ -49,13 +49,17 @@ struct Metal final : Device {
     id<MTLCommandQueue> queue=nil;
     id<MTLDepthStencilState> depthTest=nil;
     id<MTLAccelerationStructure> acceleration=nil;
+    NSMutableArray<id<MTLAccelerationStructure>>* parts=nil;
+    Buf starts=nil,topScratch=nil;
+    float actorTime=-1;
+    void bindRays(Pass);
     // Store as a strong object on macOS 11/12. Only use the MetalFX protocol
     // inside the macOS 13 availability checks.
     id temporal=nil;
-    Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,resolve=nil,finalPass=nil;
+    Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,visible=nil,primary=nil,resolve=nil,finalPass=nil;
     Buf world=nil,ids=nil;
     std::weak_ptr<Comparison> lastProof;
-    Tex proof=nil;
+    Tex proof=nil,visibility=nil;
     Tex glyph=nil,shadows=nil,raw=nil,motion=nil,depth=nil,history[2]={nil,nil};
     Slot frames[3];
     unsigned next=0;
@@ -150,8 +154,11 @@ Metal::Metal(SDL_Window* window,Telemetry& meter) {
                 opts.preprocessorMacros=@{@"MIMI_METAL_RAYS":@1};
                 lib=[gpu newLibraryWithSource:src options:opts error:&err];
                 if(lib) try {
-                    trace=pipeline(lib,@"buildingVS",@"tracePS",hdrColour,true,true);
+                    visible=pipeline(lib,@"buildingVS",@"visibilityPS",MTLPixelFormatRG32Uint,true);
+                    trace=pipeline(lib,@"planeVS",@"tracePS",hdrColour,false,true);
                     c.ray=true;
+                    primary=pipeline(lib,@"planeVS",@"primaryPS",MTLPixelFormatRG32Uint,true);
+                    c.fullPath=true;
                 } catch(const std::exception& e) { c.reason=e.what(); }
                 if(!lib && err) c.reason=err.localizedDescription.UTF8String;
             }
@@ -203,42 +210,98 @@ void Metal::targets(Telemetry& t) {
     raw=texture(hdrColour,m.width,m.height,in);
     motion=texture(velocity,m.width,m.height,mv);
     depth=texture(zformat,m.width,m.height,z);
+    visibility=m.light>1?texture(MTLPixelFormatRG32Uint,m.width,m.height):nil;
     history[0]=texture(hdrColour,m.outW,m.outH,out);
     history[1]=texture(hdrColour,m.outW,m.outH,out);
 }
 void Metal::geometry(Cmd cmd,Telemetry& t) {
     const auto& mesh=scene.mesh;
     if(scene.changed) {
-        // Do not overwrite geometry still in use by a previously submitted frame.
-        world=nil;ids=nil;acceleration=nil;
+        // Queued commands retain old model buffers and their acceleration structures.
+        world=nil;ids=nil;acceleration=nil;parts=nil;starts=nil;topScratch=nil;
         uploadBytes(world,mesh.vertices.data(),mesh.vertices.size()*sizeof(Vertex));
         uploadBytes(ids,mesh.indices.data(),mesh.indices.size()*sizeof(uint));
     }
-    if(scene.mode.light<=1 || acceleration) return;
+    if(scene.mode.light<=1 || (acceleration && (mesh.moving.empty() || actorTime==scene.u.world.x))) return;
     if(@available(macOS 12.0,*)) {
-        if(mesh.staticIndices>=3) {
-            auto triangle=[MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
-            triangle.vertexBuffer=world;triangle.vertexStride=sizeof(Vertex);
-            triangle.indexBuffer=ids;triangle.indexType=MTLIndexTypeUInt32;
-            triangle.triangleCount=mesh.staticIndices/3;triangle.opaque=YES;
-            auto d=[MTLPrimitiveAccelerationStructureDescriptor descriptor];
-            d.geometryDescriptors=@[triangle];
-            auto sizes=[gpu accelerationStructureSizesWithDescriptor:d];
-            acceleration=[gpu newAccelerationStructureWithSize:sizes.accelerationStructureSize];
-            Buf scratch=[gpu newBufferWithLength:std::max<NSUInteger>(sizes.buildScratchBufferSize,256)
-                                         options:MTLResourceStorageModePrivate];
-            if(scratch && acceleration) {
+        const NSUInteger count=1+mesh.moving.size();
+        if(!parts) {
+            parts=[NSMutableArray arrayWithCapacity:count];
+            std::vector<uint> offsets(count);
+            auto encoder=[cmd accelerationStructureCommandEncoder];
+            encoder.label=@"District · rigid meshes";
+            for(NSUInteger i=0;i<count;++i) {
+                const auto first=i?mesh.moving[i-1].first:0;
+                offsets[i]=first/3;
+                auto triangle=[MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                triangle.vertexBuffer=world;triangle.vertexStride=sizeof(Vertex);
+                triangle.indexBuffer=ids;triangle.indexType=MTLIndexTypeUInt32;
+                triangle.indexBufferOffset=first*sizeof(uint);
+                triangle.triangleCount=(i?mesh.moving[i-1].count:mesh.staticIndices)/3;
+                triangle.opaque=YES;
+                auto d=[MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                d.geometryDescriptors=@[triangle];
+                auto sizes=[gpu accelerationStructureSizesWithDescriptor:d];
+                auto part=[gpu newAccelerationStructureWithSize:sizes.accelerationStructureSize];
+                Buf scratch=[gpu newBufferWithLength:std::max<NSUInteger>(sizes.buildScratchBufferSize,256)
+                                             options:MTLResourceStorageModePrivate];
+                if(!part || !scratch) break;
+                [encoder buildAccelerationStructure:part descriptor:d scratchBuffer:scratch scratchBufferOffset:0];
+                [parts addObject:part];
+            }
+            [encoder endEncoding];
+            uploadBytes(starts,offsets.data(),offsets.size()*sizeof(uint));
+        }
+        if(parts.count==count) {
+            std::vector<MTLAccelerationStructureInstanceDescriptor> transforms(count);
+            for(NSUInteger i=0;i<count;++i) {
+                auto& inst=transforms[i];
+                V3 p=i?motionOffset(mesh.moving[i-1].tag,scene.u.world.x):V3{};
+                const float columns[]={1,0,0,0,1,0,0,0,1,p.x,p.y,p.z};
+                static_assert(sizeof(inst.transformationMatrix)==sizeof(columns),"Packed 3x4 transform");
+                std::memcpy(&inst.transformationMatrix,columns,sizeof(columns));
+                inst.mask=255;inst.accelerationStructureIndex=uint(i);
+            }
+            Slot& slot=frames[(next-1)%3];
+            uploadBytes(slot.transforms,transforms.data(),transforms.size()*sizeof(transforms[0]));
+            auto d=[MTLInstanceAccelerationStructureDescriptor descriptor];
+            d.instanceDescriptorBuffer=slot.transforms;
+            d.instancedAccelerationStructures=parts;
+            d.instanceCount=count;
+            d.usage=MTLAccelerationStructureUsageRefit;
+            const bool refit=acceleration!=nil;
+            if(!refit) {
+                auto sizes=[gpu accelerationStructureSizesWithDescriptor:d];
+                acceleration=[gpu newAccelerationStructureWithSize:sizes.accelerationStructureSize];
+                NSUInteger length=std::max(sizes.buildScratchBufferSize,sizes.refitScratchBufferSize);
+                topScratch=[gpu newBufferWithLength:std::max<NSUInteger>(length,256) options:MTLResourceStorageModePrivate];
+            }
+            if(acceleration && topScratch) {
                 auto as=[cmd accelerationStructureCommandEncoder];
-                as.label=@"District · static geometry";
-                [as buildAccelerationStructure:acceleration descriptor:d scratchBuffer:scratch scratchBufferOffset:0];
-                [as endEncoding];
+                as.label=@"District · actor transforms";
+                if(refit) [as refitAccelerationStructure:acceleration descriptor:d destination:acceleration
+                                      scratchBuffer:topScratch scratchBufferOffset:0];
+                else [as buildAccelerationStructure:acceleration descriptor:d scratchBuffer:topScratch scratchBufferOffset:0];
+                [as endEncoding];actorTime=scene.u.world.x;
                 return;
             }
         }
     }
-    acceleration=nil;t.caps.ray=false;
-    scene.mode.light=1;scene.u.quality.z=1;
+    acceleration=nil;parts=nil;t.caps.ray=t.caps.fullPath=false;
+    scene.mode.light=t.lightingMode=1;scene.u.quality.z=1;
+    scene.resolved.fullPath=0;scene.u.samples.w=0;
     t.notes="无法分配光线追踪结构，本次运行使用常规光照。";
+}
+void Metal::bindRays(Pass e) {
+    if(@available(macOS 12.0,*)) {
+        // Indirectly referenced geometry must be kept resident for tracing.
+        for(id<MTLAccelerationStructure> part in parts)
+            [e useResource:part usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+        [e setFragmentAccelerationStructure:acceleration atBufferIndex:2];
+        [e setFragmentBuffer:world offset:0 atIndex:3];
+        [e setFragmentBuffer:ids offset:0 atIndex:4];
+        [e setFragmentBuffer:starts offset:0 atIndex:5];
+    }
 }
 void Metal::triangles(Pass e,Pipe pipe,Telemetry& t) {
     [e setRenderPipelineState:pipe];
@@ -262,30 +325,42 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     if(scene.reallocate) targets(t);
     geometry(cmd,t);
     scene.report(f,t);
-    auto d=[MTLRenderPassDescriptor renderPassDescriptor];
-    setDepth(d,shadows);
-    Pass e=[cmd renderCommandEncoderWithDescriptor:d];
-    e.label=@"Sun · shadow map";
-    triangles(e,shadow,t);
-    d=[MTLRenderPassDescriptor renderPassDescriptor];
-    setDepth(d,depth);
     const auto& u=scene.u;
+    const bool rays=scene.mode.light>1;
+    if(!scene.resolved.fullPath && u.sun.w>.001f && (!rays || u.lighting.x<1.5f)) {
+        auto shadowPass=[MTLRenderPassDescriptor renderPassDescriptor];
+        setDepth(shadowPass,shadows);
+        Pass e=[cmd renderCommandEncoderWithDescriptor:shadowPass];
+        e.label=@"Sun · shadow map";
+        triangles(e,shadow,t);
+    }
+    if(rays) {
+        auto vis=[MTLRenderPassDescriptor renderPassDescriptor];
+        setDepth(vis,depth);setTarget(vis,0,visibility,MTLClearColorMake(0,0,0,0));
+        Pass e=[cmd renderCommandEncoderWithDescriptor:vis];
+        e.label=@"Miniature · primary visibility";
+        if(scene.resolved.fullPath) {
+            [e setDepthStencilState:depthTest];
+            [e setFragmentBytes:&u length:sizeof(u) atIndex:1];
+            [e setRenderPipelineState:primary];bindRays(e);
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [e endEncoding];++t.draws;
+        } else triangles(e,visible,t);
+    }
+    auto d=[MTLRenderPassDescriptor renderPassDescriptor];
+    if(!rays) setDepth(d,depth);
     setTarget(d,0,raw,MTLClearColorMake(.073+.47*u.sky.x,.091+.47*u.sky.y,.077+.47*u.sky.z,1));
     setTarget(d,1,motion,MTLClearColorMake(0,0,0,0));
-    e=[cmd renderCommandEncoderWithDescriptor:d];
-    e.label=@"Miniature · colour, depth and motion";
+    Pass e=[cmd renderCommandEncoderWithDescriptor:d];
+    e.label=@"Miniature · colour and motion";
     [e setFragmentTexture:shadows atIndex:1];
     [e setFragmentBytes:&u length:sizeof(Uniforms) atIndex:1];
-    Pipe pipe=buildings;
-    if(@available(macOS 12.0,*)) {
-        if(scene.mode.light>1 && acceleration && trace) {
-            [e setFragmentAccelerationStructure:acceleration atBufferIndex:2];
-            [e setFragmentBuffer:world offset:0 atIndex:3];
-            [e setFragmentBuffer:ids offset:0 atIndex:4];
-            pipe=trace;
-        }
-    }
-    triangles(e,pipe,t);
+    if(rays) {
+        [e setRenderPipelineState:trace];bindRays(e);
+        [e setFragmentTexture:depth atIndex:3];[e setFragmentTexture:visibility atIndex:11];
+        [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        [e endEncoding];++t.draws;
+    } else triangles(e,buildings,t);
     Tex current=history[scene.counter&1];
     if(@available(macOS 13.0,*)) {
         id<MTLFXTemporalScaler> scaler=temporal;

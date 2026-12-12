@@ -25,11 +25,14 @@ static_assert(sizeof(Vertex)==32,"scene vertex layout");
 // A contiguous range of triangles translated together by the animation.
 // first/count refer to indices, never bytes, on both graphics APIs.
 struct MovingRange {uint first,count,tag;};
+struct Fixture {V4 position,power;};
+constexpr int maxFixtures=12;
 V3 motionOffset(uint tag,float time);
 struct Mesh {
     std::vector<Vertex> vertices;
     std::vector<uint> indices;
     std::vector<MovingRange> moving;
+    std::vector<Fixture> fixtures;
     std::size_t bytes() const {
         return vertices.capacity()*sizeof(Vertex)+indices.capacity()*sizeof(uint)+moving.capacity()*sizeof(MovingRange);
     }
@@ -75,6 +78,10 @@ struct Builder {
     void oval(float x,float y,float z,float w,float d,float h,Palette p,int rings=4,int slices=7,float irregular=0);
     void tree(float x,float y,float z,float h,bool shrub=false);
     void houseplant(float x,float y,float z,float scale);
+    void fixture(V3 centre,float radius,V4 energy) {
+        const auto p=pose.map(centre);
+        mesh.fixtures.push_back({{p.x,p.y,p.z,radius*pose.scale},energy});
+    }
     void lamp(float x,float y,float z,float h);
     void bench(float x,float y,float z);
     void person(float x,float y,float z,float scale=1);

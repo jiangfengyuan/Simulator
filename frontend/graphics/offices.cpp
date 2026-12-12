@@ -56,6 +56,7 @@ void Builder::chair(float x,float y,float z,float angle) {
 }
 void Builder::monitor(float x,float y,float z,float size) {
     Group unit(pose,{x,y,z},0,size);
+    if(map.where!=Place::Building) fixture({0,2.69f,11.8f},33,{.095f,.32f,.45f,2});
     box(0,0,0,11,6,.56f,legs);box(0,-.3f,.55f,2.3f,1.6f,8,legs);
     box(0,1,4,26,1.3f,15,legs);box(0,1.7f,5,24.3f,.24f,13,{0x244859,Screen});
     box(-10,1.92f,5,3.9f,.09f,12.9f,{0x182c38,Screen});
@@ -198,6 +199,9 @@ void Builder::room(Room id,int n) {
     const Palette floor=factory?Palette{0x9a9c95,Concrete}:Palette{0xc48f5b,Wood};
     box(0,0,-7,195,195,7,casing);
     box(0,0,0,191,191,.63f,floor);
+    // Window area lights are inside the pane, directly behind the blinds.
+    fixture({-44,-90.85f,38},118,{.53f,.73f,.87f,3});
+    fixture({57,-90.85f,37},108,{.63f,.78f,.91f,3});
     for(int side=0;side<2;++side) {
         Group half(pose,{},side?-pi*.5f:0);
         box(0,-96,0,196,4,6,walnut);
@@ -239,6 +243,7 @@ void Builder::room(Room id,int n) {
         for(int i=0;i<8;++i) box(11+i*2.6f,-81,19.7f,2.23f,9,8+float(i%3),i%2?leather:felt);
         tube({-32,-82,19.73f},{-32,-82,32},.8f,brass);
         tube({-32,-82,31},{-32,-82,38},7,lampShade,12,.67f);
+        fixture({-32,-78.8f,30.12f},57,{1.38f,.694f,.254f,1});
         for(int i=0;i<2;++i) {
             const float u=i?-78.f:74.f,v=i?65.f:-76.f;
             houseplant(u,v,.66f,1);
@@ -373,6 +378,7 @@ void Builder::desktop() {
     tube({-131,-108,47},{-100,-95,73},2.53f,brass,9);
     tube({-100,-95,58},{-100,-95,74},21,legs,18,.39f);
     tube({-100,-95,57},{-100,-95,58},20,lampShade,18);
+    fixture({-100,-95,54.5f},203,{1.68f,.89f,.32f,1});
     houseplant(-165,-34,-1,2.12f);
 }
 }} // namespace gui::gfx

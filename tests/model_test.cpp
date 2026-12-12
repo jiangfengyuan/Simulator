@@ -26,6 +26,11 @@ int main() {
         s.plan(f,t);s.prepare(f,t);
         assert(s.active && s.mesh.objects>10 && s.mesh.indices.size()%3==0);
         assert(s.mesh.staticIndices && s.mesh.staticIndices<=s.mesh.indices.size());
+        assert(s.mesh.fixtures.size()<=maxFixtures && s.u.historyInfo.w<=maxFixtures);
+        for(const auto& light:s.mesh.fixtures) {
+            assert(light.position.w>0 && light.power.w>=0 && light.power.w<=3);
+            assert(std::isfinite(light.position.x+light.position.y+light.position.z));
+        }
         uint cursor=s.mesh.staticIndices;
         for(const auto& part:s.mesh.moving) {
             assert(part.first==cursor && part.count && part.count%3==0);

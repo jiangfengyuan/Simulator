@@ -12,6 +12,7 @@
 struct Uniforms {
     float4 camera,oldCamera,sun,sky,world,quality,size,player,layout,temporal,passInfo;
     float4 trace,samples,lighting,surface,grade,lens,historyInfo;
+    float4 sources[12],power[12];
 };
 struct Finish {
     float3 base;
@@ -252,6 +253,37 @@ float3 directLight(Finish m,float3 v,float3 l) {
     float3 F=f0+(1-f0)*pow(1-vh,5.0);
     return nl*((1-F)*(1-m.metal)*m.base*.31831+D*F*V);
 }
+// Fixture locations are attached to the lamp, display and window models.
+// The raster pass uses the same short-range falloff without shadow rays.
+int keyFixture(float3 p,float3 n,CONST d) {
+    int best=-1;float gain=0;
+    for(int i=0;i<int(d.historyInfo.w);++i) {
+        float4 source=d.sources[i];
+        float3 to=source.xyz-p;
+        float nDot=dot(n,to);
+        float f=dot(to,to)/(source.w*source.w);
+        float priority=nDot>0?d.power[i].y*saturate(1-f)/(f+.064):0;
+        if(priority>gain) {gain=priority;best=i;}
+    }
+    return best;
+}
+float3 fixtureRadiance(Finish m,float3 p,float3 v,int i,float3 delta,CONST d) {
+    float4 source=d.sources[i],energy=d.power[i];
+    float3 offset=source.xyz+delta-p;
+    float d2=max(.001f,dot(offset,offset));
+    float3 dir=offset*rsqrt(d2);
+    float t=d2/(source.w*source.w);
+    float window=saturate(1-t);
+    float cone=energy.w<1.5?saturate(-dir.z+.22):saturate(-dir.y+.15);
+    float falloff=window*window*cone/(t+.082f);
+    return min(float3(7,6,5),energy.xyz*directLight(m,v,dir)*falloff);
+}
+float3 atmosphere(float3 p,float3 c,CONST d) {
+    float fog=saturate((.14+dot(-p,eyeDirection())/d.player.z)*.068);
+    if(d.world.w==2.0) fog+=saturate(.16-dot(p,eyeDirection())/d.player.z*.13);
+    if(d.player.y>=3.0) fog*=.12;
+    return blend(max(float3(0,0,0),c),d.sky.xyz*.94,fog);
+}
 float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflection,CONST d) {
     float3 v=eyeDirection();
     float nl=saturate(dot(m.n,d.sun.xyz));
@@ -259,7 +291,11 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     float room=d.player.y>=3.0?1.0:0.0;
     float3 fill=d.sky.xyz*(.42+.28*m.n.z+.10*m.n.x)+float3(.079,.058,.04);
     fill+=float3(.15,.092,.048)*(1-nl)*shadow*d.sky.w;
-    fill+=room*float3(.32,.244,.167)*(1.42-d.sky.w*.67)*(d.lighting.w<1.5?.31:1.0);
+    fill+=room*float3(.154,.111,.083)*(1.18-d.sky.w*.61)*(d.lighting.w<1.5?.28:1.0);
+    if(d.quality.z<1.5) {
+        int light=keyFixture(p,m.n,d);
+        if(light>=0) key+=fixtureRadiance(m,p,v,light,float3(0,0,0),d);
+    }
     // Warm pools of light under the lamps and the plaza's shop fronts.
     if(d.lighting.w>1.5 && room==0.0 && d.player.y>.5) {
         float2 gap=abs(abs(p.xy)-float2(233,233));
@@ -275,10 +311,7 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     F+=(1.0-F)*pow(1.0-nv,5.0);
     if(d.quality.y>.5)
         key+=(reflection+env)*F*(1-m.rough*.94);
-    float fog=saturate((.14+dot(-p,v)/d.player.z)*.068);
-    if(d.world.w==2.0) fog+=saturate(.16-dot(p,v)/d.player.z*.13);
-    if(room>.5) fog*=.12;
-    return blend(max(float3(0,0,0),key+bounce+m.emit),d.sky.xyz*.94,fog);
+    return atmosphere(p,key+bounce+m.emit,d);
 }
 float historyWeight(float2 motion,float depthError,CONST d) {
     if(d.passInfo.x>.5 || depthError>.0018) return 0;
@@ -290,7 +323,7 @@ float historyWeight(float2 motion,float depthError,CONST d) {
     if(d.quality.z>2.5 && d.samples.z<1.5) w=0;
     // The previous projection handles uniform zoom just like a pan. Reduce
     // history on moving surfaces rather than discarding the whole frame.
-    return trust*w*(1-.52*smoothstep(.35f,10.0f,speed));
+    return trust*w*(1-(d.samples.w>.5?.29:.52)*smoothstep(.35f,10.0f,speed));
 }
 float3 background(float2 uv,CONST d) {
     return float3(.073,.091,.077)+d.sky.xyz*(.72-.53*uv.y);

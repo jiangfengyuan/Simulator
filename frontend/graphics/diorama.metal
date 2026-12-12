@@ -52,70 +52,56 @@ struct Pixel {float4 colour [[color(0)]];float2 motion [[color(1)]];};
 fragment Pixel buildingPS(Fragment f [[stage_in]],depth2d<float> shadows [[texture(1)]],
                           constant Uniforms& d [[buffer(1)]]) {
     Finish m=materialAt(f.w,normalize(f.n),f.colour,f.tag,1.0/(d.camera.z*d.size.x),d);
-    float sun=visibility(f.w,m.n,shadows,d);
+    float sun=d.sun.w>.001?visibility(f.w,m.n,shadows,d):0;
     return {float4(litSurface(m,f.w,sun,float3(0),float3(0),d),1),f.velocity};
 }
 #ifdef MIMI_METAL_RAYS
 #include <metal_raytracing>
 using namespace metal::raytracing;
-float3 sampleHemisphere(float3 n,float2 xy) {
-    float3 a=normalize(cross(n,abs(n.z)<.98?float3(0,0,1):float3(0,1,0)));
-    float3 b=cross(n,a);
-    float r=sqrt(xy.x),phi=6.2831853*xy.y;
-    return normalize(a*(r*cos(phi))+b*(r*sin(phi))+n*sqrt(1-xy.x));
+#include "transport.h"
+#include "bounce.h"
+
+fragment uint2 visibilityPS(Fragment f [[stage_in]],uint prim [[primitive_id]]) {
+    return uint2(prim+1,encodeNormal(f.n));
 }
-bool occluded(primitive_acceleration_structure geometry,float3 p,float3 dir,float range) {
-    intersector<triangle_data> query;
-    query.accept_any_intersection(true);
-    ray probe(p,dir,.061,range);
-    return query.intersect(probe,geometry).type!=intersection_type::none;
+struct Primary {uint2 id [[color(0)]];float depth [[depth(any)]];};
+fragment Primary primaryPS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1)]],
+        instance_acceleration_structure scene [[buffer(2)]],
+        device const Model* vertices [[buffer(3)]],device const uint* indices [[buffer(4)]],
+        device const uint* starts [[buffer(5)]]) {
+    Hit h=closest(cameraPoint(f.uv,0,d),-eyeDirection(),7200,true RAY_PASS);
+    return {h.distance>0?uint2(h.primitive+1,encodeNormal(h.n)):uint2(0),
+            h.distance>0?h.distance/7200.0f:1.0f};
 }
-float3 indirectLight(primitive_acceleration_structure geometry,device const Model* vertices,
-                     device const uint* indices,float3 origin,float3 dir,int bounces,
-                     float2 seed,constant Uniforms& d) {
-    float3 value=float3(0),weight=float3(1);
-    intersector<triangle_data> query;
-    for(int i=0;i<bounces;++i) {
-        ray probe(origin,dir,.061,d.trace.w<1.5?280.0f:(d.trace.w<2.5?850.0f:1800.0f));
-        auto hit=query.intersect(probe,geometry);
-        if(hit.type==intersection_type::none) {
-            value+=environment(dir,d)*weight;break;
-        }
-        auto model=vertices[indices[hit.primitive_id*3]];
-        float3 n=normalize(float3(model.n));
-        if(dot(n,dir)>0) n=-n;
-        float3 base=rgbOf(model.colour);
-        origin+=dir*hit.distance+n*.157;
-        float nl=saturate(dot(n,d.sun.xyz));
-        float sun=nl>0 && d.sun.w>.001 && !occluded(geometry,origin,d.sun.xyz,1170)?1.0:0.0;
-        float light=(model.colour>>24)==10u?2.2:((model.colour>>24)==15u?1.5:0.0);
-        value+=weight*base*(light+sunColour(d)*(nl*sun*d.sun.w*1.33)+.082*d.sky.xyz);
-        weight*=base*.72;
-        if(max(weight.r,max(weight.g,weight.b))<.023) break;
-        dir=sampleHemisphere(n,float2(hash1(seed+i*17.7),hash1(seed.yx-i*4.1)));
+fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)]],
+        constant Uniforms& d [[buffer(1)]],instance_acceleration_structure scene [[buffer(2)]],
+        device const Model* vertices [[buffer(3)]],device const uint* indices [[buffer(4)]],
+        device const uint* starts [[buffer(5)]],texture2d<uint,access::read> faces [[texture(11)]],
+        depth2d<float> depth [[texture(3)]]) {
+    uint2 sampleID=faces.read(uint2(f.p.xy)).xy;
+    uint key=sampleID.x;
+    bool active=key!=0u;
+    auto a=vertices[indices[(max(1u,key)-1u)*3]];
+    float z=depth.sample(nearestTap,f.uv);
+    float3 w=cameraPoint(f.uv,z,d);
+    float3 n=decodeNormal(sampleID.y);
+    float footprint=1.0f/(d.camera.z*d.size.x);
+    Finish m=materialAt(w,n,a.colour,a.tag,footprint,d);
+    float3 colour;
+    if(d.samples.w>.5) {
+        if(!active) return {float4(0),float2(0)};
+        colour=cameraPath(m,w,f.p.xy RAY_PASS).xyz;
+    } else {
+        float sun=active && d.sun.w>.001 && d.lighting.x<1.5?visibility(w,m.n,shadows,d):0;
+        Irradiance light=traceLighting(m,w,f.p.xy,active,key,a.colour,footprint,sun RAY_PASS);
+        if(!active) return {float4(0),float2(0)};
+        colour=litSurface(m,w,light.sun,light.indirect,light.reflection,d);
+        if(d.historyInfo.w>.5) colour+=localLight(m,w,eyeDirection(),randomPair(f.p.xy,15,d) RAY_PASS);
     }
-    return min(float3(3),value);
-}
-fragment Pixel tracePS(Fragment f [[stage_in]],depth2d<float> shadows [[texture(1)]],
-        constant Uniforms& d [[buffer(1)]],primitive_acceleration_structure geometry [[buffer(2)]],
-        device const Model* vertices [[buffer(3)]],device const uint* indices [[buffer(4)]]) {
-    Finish m=materialAt(f.w,normalize(f.n),f.colour,f.tag,1.0/(d.camera.z*d.size.x),d);
-    float3 n=m.n;
-    float3 origin=f.w+n*.18;
-    float2 uv=f.p.xy+float2(d.quality.w*12.81,7.87);
-    float3 bounce=sampleHemisphere(n,float2(hash1(uv),hash1(uv.yx-13.27)));
-    float3 sunDir=normalize(d.sun.xyz+bounce*.03);
-    float vis=visibility(f.w,m.n,shadows,d);
-    if(d.sun.w>.001 && d.lighting.x>1.5 && dot(n,sunDir)>0 && occluded(geometry,origin,sunDir,1490)) vis=0;
-    float3 indirect=float3(0),reflection=float3(0);
-    const bool path=d.quality.z>2.5;
-    if(path) indirect=indirectLight(geometry,vertices,indices,origin,bounce,int(d.samples.y),uv,d)*.43-.135*d.sky.xyz;
-    else if(d.lighting.y>1.5 && occluded(geometry,origin,bounce,d.lighting.y>2.5?23:12)) indirect=-.178*d.sky.xyz;
-    if(m.rough<(.16+.17*d.trace.z) && d.quality.y>.5) {
-        float3 r=normalize(reflect(-eyeDirection(),n)+bounce*m.rough*m.rough);
-        reflection=indirectLight(geometry,vertices,indices,origin,r,path && d.trace.y>1.5?3:path?2:1,uv,d)-environment(r,d);
-    }
-    return {float4(litSurface(m,f.w,vis,indirect,reflection,d),1),f.velocity};
+    float3 old=w;
+    if((a.tag&0xff00u)!=0) old+=motionAt(float3(0),a.tag,d.world.y)-motionAt(float3(0),a.tag,d.world.x);
+    float2 velocity=(projectUV(old,d.oldCamera)-projectUV(w,d.camera))*d.size.xy;
+    return {float4(colour,1),velocity};
 }
 #endif
 
@@ -134,7 +120,7 @@ fragment float4 resolvePS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1)
         float delta=(z-other)*7200.0;
         sum+=smoothstep(.4f,5.0f,delta)*(1.0-smoothstep(12.0f,41.0f,delta));
     }
-    float ao=d.lighting.z<1.5?1.0:1-sum*(d.lighting.z>2.5?.054:.032);
+    float ao=d.samples.w>.5 || d.lighting.z<1.5?1.0:1-sum*(d.lighting.z>2.5?.054:.032);
     float2 mv=velocity.sample(nearestTap,at).xy;
     float2 last=f.uv+mv/d.size.xy;
     if(d.passInfo.x>.5 || any(last<=0.0f) || any(last>=1.0f)) return float4(c*ao,z);
@@ -145,7 +131,7 @@ fragment float4 resolvePS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1)
         float3 around=image.sample(bilinear,at+dir/d.size.xy).rgb;
         lo=min(lo,around);hi=max(hi,around);
     }
-    float3 margin=(hi-lo)*.15+.015+(d.quality.z>2.5?.13:0.0);
+    float3 margin=(hi-lo)*.15+.015+(d.samples.w>.5?.44:d.quality.z>2.5?.13:0.0);
     float weight=historyWeight(mv,abs(prev.w-z),d);
     return float4(mix(c*ao,clamp(prev.rgb,lo*ao-margin,hi*ao+margin),weight),z);
 }

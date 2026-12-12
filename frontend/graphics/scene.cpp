@@ -128,7 +128,17 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
     u.surface={float(p.materials),float(p.texture),float(p.lod),float(p.vegetation)};
     u.grade={std::exp2((p.exposure-2)*.5f),float(p.tone),float(p.bloom-1),float(p.sharpen)*.095f};
     u.lens={float(p.vignette),float(p.focus),float(p.blur),float(moving)};
-    u.historyInfo={float(still),float(mode.guided),float(p.grade),float(p.fullPath)};
+    int lights=0;
+    if(p.local>1) for(const auto& fixture:mesh.fixtures) {
+        auto power=fixture.power;
+        const int kind=int(power.w);
+        const float gain=kind==0?1-daylight:kind==1?1-.84f*daylight:
+                         kind==2?.94f-.56f*daylight:daylight*(.62f+clear*.38f);
+        if(gain<.002f) continue;
+        u.sources[lights]=fixture.position;
+        u.power[lights++]={power.x*gain,power.y*gain,power.z*gain,power.w};
+    }
+    u.historyInfo={float(still),float(mode.guided),float(p.grade),float(lights)};
     t.instances=int(mesh.objects);
     valid=true;lastTime=t0;
     t.warming=counter<(mode.light>2?std::max(28,frames):12);
@@ -140,7 +150,7 @@ void Scene::report(const Frame&,Telemetry& t) {
     const char* names[]={"自动","时域抗锯齿","DLSS","FSR","XeSS","MetalFX"};
     const char* lights[]={"自动","常规光照","光线追踪","路径追踪"};
     t.scaler=mode.filter==1 && mode.width!=mode.outW?"时域缩放":names[mode.filter];
-    t.lighting=lights[mode.light];
+    t.lighting=resolved.fullPath?"全路径追踪 · 实验":lights[mode.light];
     t.upscale=mode.upscale;
     if(mode.filter==2 && mode.upscale==5) t.scaler="DLSS · DLAA";
     else if(mode.filter>1) t.scaler+=std::string(" · ")+upscaleName(mode.upscale);

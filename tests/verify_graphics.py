@@ -20,6 +20,15 @@ def validate(directory, required=(), backend=None):
     expected = {"01-raster", "profile-0", "profile-1", "profile-2", "night",
                 "weather-1", "weather-2", "weather-3", "weather-4", "city",
                 "atlas", "headquarters", "director", "office"}
+    matrix = "base-plaza" in all_names
+    if matrix:
+        modes = ["base"]
+        if "rt1-plaza" in all_names:
+            modes.extend(["rt1", "rt2", "rt3", "pt1", "pt2"])
+        if "full-plaza" in all_names:
+            modes.append("full")
+        expected = {f"{m}-{v}" for m in modes for v in ["plaza", "avenue", "window", "lamp"]}
+        expected.update(f"preset-{i}" for i in range(1, 6))
     if all_names == {"compat"}:
         expected = all_names
     missing = (expected | set(required)) - all_names
@@ -79,8 +88,60 @@ def validate(directory, required=(), backend=None):
             costs = list(map(float, stages))
             check(all(math.isfinite(c) and c >= 0 for c in costs)
                   and abs(sum(costs) - float(row["gpu_mean_ms"])) < .02, name, "incorrect GPU timing breakdown")
+    if matrix:
+        compare_lighting(directory, rows, modes)
     print(f"{len(rows)} verified scenarios on {rows[0]['backend']}")
     return rows
+
+
+def sample_rgb(path):
+    # Fixed sub-grid in the scene. Skip the management book and top/bottom UI.
+    with path.open("rb") as bmp:
+        meta = bmp.read(30)
+        w, h = struct.unpack_from("<ii", meta, 18)
+        bpp = struct.unpack_from("<H", meta, 28)[0] // 8
+        start = struct.unpack_from("<I", meta, 10)[0]
+        stride = (bpp * w + 3) & ~3
+        grid = []
+        for i in range(19, 83):
+            bmp.seek(start + ((abs(h) * i) // 100) * stride)
+            line = bmp.read(stride)
+            for j in range(8, 67):
+                q = bpp * ((w * j) // 100)
+                grid.append(line[q:q+3])
+    return grid
+
+
+def compare_lighting(directory, rows, modes):
+    by_name = {r["scenario"]: r for r in rows}
+    expected = {"base": "常规光照", "rt": "光线追踪", "pt": "路径追踪", "full": "全路径追踪 · 实验"}
+    for scene in ("plaza", "avenue", "window", "lamp"):
+        reference = by_name["base-" + scene]
+        pics = {}
+        for m in modes:
+            name = m + "-" + scene
+            row = by_name[name]
+            check(row["lighting"] == expected[m.rstrip("123")], name, "fallback")
+            for k in ("internal_w", "internal_h", "primitives", "scaler"):
+                check(row[k] == reference[k], name, "mismatched " + k)
+            pics[m] = sample_rgb(directory / (name + ".bmp"))
+        # Compare real framebuffer values, so labels alone cannot pass. These
+        # checks establish distinct renderings, not a subjective quality score.
+        for a, b in [("base", "rt2"), ("rt2", "pt1"), ("pt1", "pt2"), ("pt2", "full")]:
+            if b not in pics:
+                continue
+            changes = [max(abs(i-j) for i, j in zip(x, y)) for x, y in zip(pics[a], pics[b])]
+            check(sum(v > 2 for v in changes) > len(changes) // 200, scene, f"{a} and {b} match")
+            print(f"{scene} {a} → {b}   mean RGB max delta {sum(changes)/len(changes):.2f}")
+    for name in ("dlaa-rt", "dlaa-pt", "dlaa-rr"):
+        if name in by_name:
+            row = by_name[name]
+            check("DLAA" in row["scaler"], name, "missing DLAA")
+            for k in ("internal_w", "internal_h"):
+                check(row[k] == by_name["base-plaza"][k], name, "reduced DLAA resolution")
+    for name in ("dlaa-rr", "quality-rr"):
+        if name in by_name:
+            check("+ RR" in by_name[name]["scaler"], name, "missing ray reconstruction")
 
 
 if __name__ == "__main__":

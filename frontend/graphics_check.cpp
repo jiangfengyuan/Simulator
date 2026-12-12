@@ -101,7 +101,41 @@ int App::graphicsCheck() {
         capture(label);
         drawFrame();
     };
-    if(surface_->native()) {
+    if(options_.qualityMatrix) {
+        // Every group uses identical geometry, clock, traffic and camera.
+        // Disable the adaptive controller here so no measured sample changes tier.
+        p.inspection=true;
+        map_.room=Room::Director;map_.building=Facility::Headquarters;
+        struct Setup {const char* name;Place where;int hour,sky;};
+        const Setup views[]={{"plaza",Place::Campus,3,3},{"avenue",Place::City,4,3},
+                             {"window",Place::Department,2,1},{"lamp",Place::Desk,4,1}};
+        for(const auto& v:views) {
+            for(int i=0;i<(t.caps.fullPath?7:t.caps.ray?6:1);++i) {
+                const char* modes[]={"base","rt1","rt2","rt3","pt1","pt2","full"};
+                p.resetQuality(4);p.filter=1;p.clock=v.hour;p.weather=v.sky;
+                p.light=i==0?1:i<=3?2:3;
+                p.rt=i>0 && i<=3?i:2;p.pt=i>=5?2:1;p.fullPath=i==6;
+                sample(std::string(modes[i])+"-"+v.name,v.where,120);
+                if(t.lightingMode!=p.light || (p.fullPath && t.lighting!="全路径追踪 · 实验") ||
+                   t.rtLevel!=p.rt || t.ptLevel!=p.pt || t.presented!=1)
+                    throw std::runtime_error("画质对照与实际生效档位不一致");
+            }
+        }
+        for(int i=1;i<=5;++i) {
+            p.resetQuality(i);p.clock=3;p.weather=3;p.filter=1;p.priority=0;
+            sample("preset-"+std::to_string(i),Place::Campus,90,true);
+            if(t.quality!=i) throw std::runtime_error("整体画质与请求不一致");
+        }
+        if(t.caps.ray && t.caps.filters[2]) {
+            p.resetQuality(4);p.clock=3;p.weather=3;p.filter=2;p.rr=1;
+            p.dlss=5;p.light=2;sample("dlaa-rt",Place::Campus,120,true);
+            p.light=3;sample("dlaa-pt",Place::Campus,120,true);
+            if(t.caps.reconstruction) {
+                p.rr=2;sample("dlaa-rr",Place::Campus,120,true);
+                p.dlss=4;sample("quality-rr",Place::Campus,120,true);
+            }
+        }
+    } else if(surface_->native()) {
         p.light=1;
         sample("01-raster",Place::Campus);
         if(t.caps.ray) {

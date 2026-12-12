@@ -98,8 +98,8 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
     if(!r.contact) r.contact=grade<=1?1:grade>=4?3:2;
     if(!r.local) r.local=grade<=1?1:grade>=4?3:2;
     if(!r.rayRange) r.rayRange=r.rt;
-    if(!r.bounces) r.bounces=r.pt==2?4:2;
-    if(!r.accumulation) r.accumulation=r.pt==2?4:2;
+    if(!r.bounces) r.bounces=(r.pt==2 || r.fullPath)?4:2;
+    if(!r.accumulation) r.accumulation=(r.pt==2 || r.fullPath)?4:2;
     if(!r.sampling) r.sampling=protect || r.fullPath || (r.light==2 && r.rt>=3) ||
         (r.light==3 && r.pt==2)?3:fast || step>=1 || grade<3?1:2;
     if(!r.bloom) r.bloom=grade>=4?2:1;

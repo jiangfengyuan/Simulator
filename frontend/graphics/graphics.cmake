@@ -43,7 +43,7 @@ if(WIN32)
         add_custom_command(OUTPUT "${out}"
             COMMAND "${MIMI_DXC}" -E "${point}" -T "${profile}" -O3 -WX -Ges
                     -Fh "${out}" -Vn "${entry}" ${ARGN} "${gfx}/diorama.hlsl"
-            DEPENDS "${gfx}/diorama.hlsl" "${gfx}/materials.h" "${gfx}/bounce.h"
+            DEPENDS "${gfx}/diorama.hlsl" "${gfx}/materials.h" "${gfx}/bounce.h" "${gfx}/transport.h"
             VERBATIM)
         target_sources(mimi_graphics PRIVATE "${out}")
     endfunction()
@@ -53,6 +53,7 @@ if(WIN32)
     foreach(point IN ITEMS hudPS buildingPS visibilityPS resolvePS finishPS)
         mimi_shader(${point} ${point} ps_6_0)
     endforeach()
+    mimi_shader(primaryPS primaryPS ps_6_5 -DRAY_QUERY=1)
     mimi_shader(tracedPS tracePS ps_6_5 -DRAY_QUERY=1)
     mimi_shader(guidedPS tracePS ps_6_5 -DRAY_QUERY=1 -DGUIDES=1)
     target_sources(mimi_graphics PRIVATE graphics/direct.cpp)
@@ -62,7 +63,12 @@ elseif(APPLE)
     enable_language(OBJCXX)
     file(READ "${gfx}/materials.h" shared_math)
     file(READ "${gfx}/diorama.metal" metal_program)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gfx}/materials.h" "${gfx}/diorama.metal")
+    foreach(shared IN ITEMS transport.h bounce.h)
+        file(READ "${gfx}/${shared}" shared_code)
+        string(REPLACE "#include \"${shared}\"" "${shared_code}" metal_program "${metal_program}")
+    endforeach()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gfx}/materials.h" "${gfx}/diorama.metal"
+                 "${gfx}/transport.h" "${gfx}/bounce.h")
     configure_file("${gfx}/library.h.in" "${generated}/library.h" @ONLY)
     set_property(TARGET mimi_graphics PROPERTY OBJCXX_STANDARD 20)
     set_source_files_properties(graphics/metal.mm PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-fobjc-arc")

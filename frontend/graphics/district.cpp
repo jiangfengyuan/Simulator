@@ -36,6 +36,7 @@ void Builder::lamp(float x,float y,float z,float h) {
     box(x,y,z,.81f,.81f,3,iron);
     box(x,y+2,z+h,2,5,.75f,iron);
     box(x,y+3,z+h-.5f,1.6f,2.6f,.5f,lit);
+    fixture({x,y+3,z+h-1.18f},h*2.84f,{2.35f,1.18f,.42f,0});
 }
 void Builder::bench(float x,float y,float z) {
     for(int i=0;i<4;++i) box(x,y-1.5f+i,z+2,11,.91f,.34f,timber);

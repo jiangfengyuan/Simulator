@@ -20,6 +20,7 @@
 #include "hudVS.h"
 #include "hudPS.h"
 #include "visibilityPS.h"
+#include "primaryPS.h"
 #include "tracedPS.h"
 #include "guidedPS.h"
 
@@ -208,7 +209,7 @@ struct Direct final : Device {
     std::deque<Geometry> recent;
     D3D12_INDEX_BUFFER_VIEW guiIndices{};
     D3D12_VERTEX_BUFFER_VIEW guiVertices{};
-    Pipeline standard,visible,tracing,guided,occluders,ui,finalPass,resolve;
+    Pipeline standard,visible,primary,tracing,guided,occluders,ui,finalPass,resolve;
     Scene scene;
     Telemetry* meter=nullptr;
     int destination=0;
@@ -439,6 +440,10 @@ void Direct::pipelines() {
         if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&visible)))) rt.Reset();
     }
     if(visible) {
+        pso.InputLayout={nullptr,0};
+        pso.VS={planeVS,sizeof(planeVS)};
+        pso.PS={primaryPS,sizeof(primaryPS)};
+        gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&primary));
         pso=raster;
         pso.InputLayout={nullptr,0};
         pso.DepthStencilState.DepthEnable=FALSE;
@@ -804,7 +809,7 @@ void Direct::drawScene(Telemetry& telemetry) {
     cl->IASetVertexBuffers(0,1,&geometry.modelVertices);cl->IASetIndexBuffer(&geometry.modelIndices);
     // A traced key light needs no simultaneous shadow map. At night no
     // direct sunlight reaches the model, independent of the chosen mode.
-    if(scene.u.sun.w>.001f && (m.light<2 || scene.u.lighting.x<1.5f)) {
+    if(!scene.resolved.fullPath && scene.u.sun.w>.001f && (m.light<2 || scene.u.lighting.x<1.5f)) {
         Marker pass(cl,L"MimiEnterprise / Solar shadow map");
         transition(cl,shadow.Get(),sampled,depthWrite);
         view({0,0,m.shadow,m.shadow});
@@ -834,8 +839,14 @@ void Direct::drawScene(Telemetry& telemetry) {
             const auto id=colours.at(frameCount+10);
             cl->OMSetRenderTargets(1,&id,FALSE,&dsv);
             cl->ClearRenderTargetView(id,zero,0,nullptr);
-            cl->SetPipelineState(visible.Get());
-            cl->DrawIndexedInstanced(count,1,0,0,0);
+            if(scene.resolved.fullPath) {
+                Marker raysPass(cl,L"MimiEnterprise / Camera rays");
+                cl->SetPipelineState(primary.Get());
+                cl->DrawInstanced(3,1,0,0);
+            } else {
+                cl->SetPipelineState(visible.Get());
+                cl->DrawIndexedInstanced(count,1,0,0,0);
+            }
             transition(cl,visibility.Get(),target,sampled);
             transition(cl,depth.Get(),depthWrite,sampled);
             ++telemetry.draws;
@@ -1118,6 +1129,7 @@ std::unique_ptr<Device> createDevice(SDL_Window* window,Telemetry& telemetry) {
     auto driver=std::make_unique<Direct>();
     driver->init(window,telemetry);
     telemetry.caps.ray=bool(driver->tracing);
+    telemetry.caps.fullPath=telemetry.caps.ray && bool(driver->primary);
     telemetry.caps.fastRay=telemetry.caps.ray && telemetry.caps.memoryMiB>=8500;
     return driver;
 }
