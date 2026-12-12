@@ -136,6 +136,18 @@ void assemble(Mesh& m,const View& v,const Preferences& p,unsigned workers) {
     }
 }
 }
+// Must match motionAt in materials.h. The raster, ray intersection and
+// velocity passes use absolute time, so dropped frames never accumulate drift.
+V3 motionOffset(uint tag,float time) {
+    const uint type=(tag>>8)&255u;
+    if(!type) return {};
+    const bool car=type<5;
+    const float phase=float((tag>>16)&255u)/256.f;
+    const float t=phase+time/(car?34.f:265.f);
+    const float distance=((type&1u)?-1.f:1.f)*(t-std::floor(t)-.5f)*(car?1650.f:875.f);
+    const float z=car?0.f:.14f*std::sin(time*8.1f+phase*37.f);
+    return ((type-1)&2u)?V3{0,distance,z}:V3{distance,0,z};
+}
 Mesh buildMesh(const View& v,const Preferences& p,unsigned workers) {
     Mesh m;
     m.key=sceneKey(v,p);
@@ -148,10 +160,15 @@ Mesh buildMesh(const View& v,const Preferences& p,unsigned workers) {
         case Place::Desk:b.desktop();break;
         case Place::World:b.atlas();break;
     }
-    // Objects on the move cast real-time shadow maps but are excluded from
-    // the immutable acceleration structure.
+    // Static geometry remains resident. Build each moving part in local
+    // coordinates once and only change instance transforms as time advances.
     m.staticIndices=uint(m.indices.size());
     if(v.map.where==Place::Campus || v.map.where==Place::City) b.streetlife();
+    for(uint i=m.staticIndices;i<m.indices.size();i+=3) {
+        const auto tag=m.vertices[m.indices[i]].object;
+        if(m.moving.empty() || m.moving.back().tag!=tag) m.moving.push_back({i,0,tag});
+        m.moving.back().count+=3;
+    }
     return m;
 }
 }} // namespace gui::gfx

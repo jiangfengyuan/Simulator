@@ -61,13 +61,27 @@ void Scene::plan(const Frame& f,Telemetry& t) {
     mode.width=std::max(2,int(std::round(viewport.w*factors[q.upscale])));
     mode.height=std::max(2,int(std::round(viewport.h*factors[q.upscale])));
 }
+void Scene::loadMesh(const View& view,const Preferences& p,const GraphicsCapabilities& caps) {
+    const auto wanted=sceneKey(view,p);
+    auto hit=std::find_if(recent.begin(),recent.end(),[&](const Mesh& m){return m.key==wanted;});
+    Mesh next;
+    if(hit!=recent.end()) {next=std::move(*hit);recent.erase(hit);}
+    else next=buildMesh(view,p);
+    if(mesh.key) recent.push_front(std::move(mesh));
+    mesh=std::move(next);
+    const bool limited=caps.memoryMiB>0 && (caps.memoryMiB<5000 || caps.usedMiB>.8f*caps.memoryMiB);
+    const std::size_t budget=(limited?48u:128u)*1024*1024;
+    std::size_t total=0;
+    for(const auto& entry:recent) total+=entry.bytes();
+    while(total>budget || recent.size()>7) {total-=recent.back().bytes();recent.pop_back();}
+}
 void Scene::prepare(const Frame& f,Telemetry& t) {
     if(!active) return;
     const auto& v=f.view;
     const auto& p=resolved;
     const auto map=v.map;
     changed=mesh.key!=sceneKey(v,p);
-    if(changed) mesh=buildMesh(v,p);
+    if(changed) loadMesh(v,p,t.caps);
     reallocate=previous!=mode;
     previous=mode;
     const auto cam=cameraFor(map.where);

@@ -26,6 +26,15 @@ int main() {
         s.plan(f,t);s.prepare(f,t);
         assert(s.active && s.mesh.objects>10 && s.mesh.indices.size()%3==0);
         assert(s.mesh.staticIndices && s.mesh.staticIndices<=s.mesh.indices.size());
+        uint cursor=s.mesh.staticIndices;
+        for(const auto& part:s.mesh.moving) {
+            assert(part.first==cursor && part.count && part.count%3==0);
+            assert((part.tag&0xff00u)!=0);
+            for(uint i=0;i<part.count;++i)
+                assert(s.mesh.vertices[s.mesh.indices[cursor+i]].object==part.tag);
+            cursor+=part.count;
+        }
+        assert(cursor==s.mesh.indices.size());
         unsigned selectable=0;
         for(auto i:s.mesh.indices) assert(i<s.mesh.vertices.size());
         for(const auto& v:s.mesh.vertices) {
@@ -40,6 +49,13 @@ int main() {
         assert(!s.changed && key==s.mesh.key && !s.reset);
     };
     check(4);
+    assert(!s.mesh.moving.empty() && s.mesh.moving.size()<=44);
+    assert(motionOffset(1u<<8,0).x==825 && motionOffset(2u<<8,0).x==-825);
+    assert(motionOffset(4u<<8,8.5f).y==-412.5f && motionOffset(6u<<8,0).x==-437.5f);
+    auto campusVertices=s.mesh.vertices.data();
+    f.view.map.where=Place::Desk;s.plan(f,t);s.prepare(f,t);assert(s.mesh.moving.empty());
+    f.view.map.where=Place::Campus;s.plan(f,t);s.prepare(f,t);
+    assert(s.mesh.vertices.data()==campusVertices && s.changed && s.reset);
     auto another=buildMesh(f.view,s.resolved,1);
     assert(s.mesh.indices==another.indices && s.mesh.vertices.size()==another.vertices.size());
     assert(!std::memcmp(s.mesh.vertices.data(),another.vertices.data(),another.vertices.size()*sizeof(Vertex)));

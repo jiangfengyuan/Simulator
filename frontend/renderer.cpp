@@ -239,6 +239,10 @@ bool Renderer::screenshot(const std::string& path,std::string& error) {
     auto* surface=renderer_->read();
     if (!surface) { error=SDL_GetError(); return false; }
     SDL_IOStream* stream=SDL_IOFromDynamicMem();
+    // The default 1 KiB growth quantum can reallocate and copy an entire
+    // 4K BMP thousands of times. Estimate the image and header once.
+    if(stream) SDL_SetNumberProperty(SDL_GetIOProperties(stream),SDL_PROP_IOSTREAM_DYNAMIC_CHUNKSIZE_NUMBER,
+                                     Sint64(surface->w)*surface->h*4+4096);
     bool saved=stream && SDL_SaveBMP_IO(surface,stream,false);
     SDL_DestroySurface(surface);
     if(saved) {

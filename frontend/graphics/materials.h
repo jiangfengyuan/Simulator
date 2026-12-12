@@ -63,6 +63,28 @@ float4 cameraPos(float3 p,CONST d) {
     float2 uv=projectUV(p,d.camera)+d.temporal.xy/d.size.xy;
     return float4(uv.x*2.0-1.0,1.0-uv.y*2.0,.5-dot(p,eyeDirection())/7200.0,1);
 }
+// Inverse of the orthographic projection. Use the same subpixel sample
+// for raster depth, motion and ray origins, including while zooming.
+float3 cameraPoint(float2 uv,float z,CONST d) {
+    float2 local=(uv-d.temporal.xy/d.size.xy-d.camera.xy)/d.camera.zw;
+    float3 centre=float3(.5*local.x,-.5*local.x,-local.y);
+    float3 v=eyeDirection();
+    return centre+v*((.5-z)*7200.0-dot(centre,v));
+}
+uint encodeNormal(float3 n) {
+    n/=max(abs(n.x)+abs(n.y)+abs(n.z),.00001);
+    float2 side=float2(n.x>=0?1.0:-1.0,n.y>=0?1.0:-1.0);
+    float2 a=n.z<0?(1.0-abs(n.yx))*side:n.xy;
+    uint2 u=uint2(saturate(a*.5+.5)*65535.0+.5);
+    return u.x|(u.y<<16);
+}
+float3 decodeNormal(uint packed) {
+    float2 a=float2(packed&65535u,packed>>16)*(2.0/65535.0)-1.0;
+    float3 n=float3(a,1.0-abs(a.x)-abs(a.y));
+    float t=saturate(-n.z);
+    n.x+=n.x>=0?-t:t;n.y+=n.y>=0?-t:t;
+    return normalize(n);
+}
 float4 sunPos(float3 p,CONST d) {
     float3 dir=d.sun.xyz,u=normalize(cross(dir,float3(0,0,1))),v=cross(u,dir);
     return float4(dot(u,p)/d.player.z,dot(v,p)/d.player.z,.5-dot(p,dir)*.25/d.player.z,1);

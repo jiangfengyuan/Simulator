@@ -19,6 +19,7 @@
 #include "resolvePS.h"
 #include "hudVS.h"
 #include "hudPS.h"
+#include "visibilityPS.h"
 #include "tracedPS.h"
 #include "guidedPS.h"
 
@@ -141,11 +142,31 @@ struct Flight {
     Heap descriptors;
     Resource window,sampling;
     std::vector<Resource> retained;
-    Upload ui,constants,atlas;
+    Upload ui,constants,atlas,instances;
     UINT64 done=0;
     bool timed=false;
 };
 
+// Per-scene GPU residency. Static geometry and rigid actors have separate
+// BLASes in one aligned allocation. A small TLAS moves the actors each frame.
+struct Geometry {
+    std::uint64_t key=0;
+    Resource vb,ib,blas,tlas,scratch;
+    D3D12_VERTEX_BUFFER_VIEW modelVertices{};
+    D3D12_INDEX_BUFFER_VIEW modelIndices{};
+    std::vector<D3D12_RAYTRACING_INSTANCE_DESC> draws;
+    float lastTime=-1;
+    UINT64 bytes() const {
+        UINT64 total=0;
+        for(auto* b:{vb.Get(),ib.Get(),blas.Get(),tlas.Get(),scratch.Get()})
+            if(b) total+=b->GetDesc().Width;
+        return total;
+    }
+    void retire(Flight& slot) {
+        auto keep=[&](Resource& b){if(b) slot.retained.push_back(std::move(b));};
+        keep(vb);keep(ib);keep(blas);keep(tlas);keep(scratch);
+    }
+};
 struct Direct final : Device {
     ComPtr<IDXGIFactory4> factory;
     ComPtr<IDXGIAdapter1> adapter;
@@ -170,15 +191,24 @@ struct Direct final : Device {
     int current=0,width=0,height=0;
     bool tearing=false,sync=true,atlasReady=false,begun=false;
     Heap colours,depths;
-    Resource clean,overlay,guides[4];
+    Resource clean,overlay,guides[4],visibility;
+    struct Surfaces {
+        Resource depth,raw,motion,visibility,history[2],guides[4];
+        Technique shape;
+        bool matches(const Technique& m) const {
+            return depth && m.width==shape.width && m.height==shape.height &&
+                m.outW==shape.outW && m.outH==shape.outH && m.guided==shape.guided;
+        }
+    } spare;
+    Technique allocated;
     std::weak_ptr<Comparison> lastProof;
     Resource proof;
-    Resource atlas,shadow,depth,raw,motion,history[2],vb,ib,blas,tlas;
-    D3D12_VERTEX_BUFFER_VIEW modelVertices{};
-    D3D12_INDEX_BUFFER_VIEW modelIndices{};
+    Resource atlas,shadow,depth,raw,motion,history[2];
+    Geometry geometry;
+    std::deque<Geometry> recent;
     D3D12_INDEX_BUFFER_VIEW guiIndices{};
     D3D12_VERTEX_BUFFER_VIEW guiVertices{};
-    Pipeline standard,tracing,guided,occluders,ui,finalPass,resolve;
+    Pipeline standard,visible,tracing,guided,occluders,ui,finalPass,resolve;
     Scene scene;
     Telemetry* meter=nullptr;
     int destination=0;
@@ -196,7 +226,7 @@ struct Direct final : Device {
     void begin(Frame&,Telemetry&);
     void bind();
     void pipelines();
-    void sceneTargets();
+    bool sceneTargets();
     void copyAtlas(Board&,Flight&);
     void uploadMesh(Flight&);
     void buildAcceleration(Flight&);
@@ -218,6 +248,7 @@ Direct::~Direct() {
     try {drain();} catch(...) {}
     // Release all application references to proxy swap-chain resources first.
     for(auto& slot:flight) slot.window.Reset();
+    spare={};clean.Reset();overlay.Reset();
     if(log) std::fprintf(stderr,"Exit · release presentation context\n");
     vendor.release(true);
     if(log) std::fprintf(stderr,"Exit · release swap chain\n");
@@ -301,7 +332,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     checked(gpu->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&fence)),"创建帧同步对象");
     event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     if(!event) throw std::runtime_error("无法创建 GPU 完成事件");
-    colours.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_RTV,frameCount+10);
+    colours.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_RTV,frameCount+11);
     depths.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_DSV,2);
     D3D12_QUERY_HEAP_DESC query{D3D12_QUERY_HEAP_TYPE_TIMESTAMP,frameCount*stamps,0};
     if(SUCCEEDED(queue->GetTimestampFrequency(&ticks)))
@@ -309,7 +340,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     for(auto& slot:flight) {
         checked(gpu->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&slot.allocator)),
                "创建每帧分配器");
-        slot.descriptors.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,11);
+        slot.descriptors.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,12);
         if(timer) slot.sampling=buffer(gpu.Get(),sampleBytes,D3D12_HEAP_TYPE_READBACK,copyIn);
     }
     checked(gpu->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,flight[0].allocator.Get(),nullptr,
@@ -337,7 +368,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
 }
 
 void Direct::pipelines() {
-    D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,11,0,0,0};
+    D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,12,0,0,0};
     D3D12_ROOT_PARAMETER params[2]{};
     params[0].ParameterType=D3D12_ROOT_PARAMETER_TYPE_CBV;
     params[0].Descriptor.ShaderRegister=0;
@@ -399,7 +430,21 @@ void Direct::pipelines() {
     pso.NumRenderTargets=2;pso.RTVFormats[1]=half2;
     pso.VS={buildingVS,sizeof(buildingVS)};pso.PS={buildingPS,sizeof(buildingPS)};
     checked(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&standard)),"编译立体沙盘光栅管线");
+    const auto raster=pso;
     if(rt) {
+        pso.NumRenderTargets=1;
+        pso.RTVFormats[0]=DXGI_FORMAT_R32G32_UINT;
+        pso.RTVFormats[1]=DXGI_FORMAT_UNKNOWN;
+        pso.PS={visibilityPS,sizeof(visibilityPS)};
+        if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&visible)))) rt.Reset();
+    }
+    if(visible) {
+        pso=raster;
+        pso.InputLayout={nullptr,0};
+        pso.DepthStencilState.DepthEnable=FALSE;
+        pso.DepthStencilState.DepthWriteMask=D3D12_DEPTH_WRITE_MASK_ZERO;
+        pso.DSVFormat=DXGI_FORMAT_UNKNOWN;
+        pso.VS={planeVS,sizeof(planeVS)};
         pso.PS={tracedPS,sizeof(tracedPS)};
         if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&tracing)))) rt.Reset();
     }
@@ -410,6 +455,7 @@ void Direct::pipelines() {
         pso.PS={guidedPS,sizeof(guidedPS)};
         gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&guided));
     }
+    pso=raster;
     pso.NumRenderTargets=0;
     for(auto& fmt:pso.RTVFormats) fmt=DXGI_FORMAT_UNKNOWN;
     pso.PS={};pso.VS={shadowVS,sizeof(shadowVS)};
@@ -445,6 +491,7 @@ void Direct::resize(int w,int h) {
     drain();
     vendor.release(false);
     for(auto& slot:flight) slot.window.Reset();
+    spare={};clean.Reset();overlay.Reset();
     checked(chain->ResizeBuffers(frameCount,w,h,output,tearing?DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING:0),
             "调整 Direct3D 输出尺寸");
     width=w;height=h;
@@ -454,23 +501,71 @@ void Direct::resize(int w,int h) {
     }
     scene.invalidate();
 }
-void Direct::sceneTargets() {
+bool Direct::sceneTargets() {
     const auto& m=scene.mode;
-    // Drain before recycling RTV/DSV slots and the two history images.
-    drain();
-    vendor.release(false);
-    if(!shadow || int(shadow->GetDesc().Width)!=m.shadow)
-        shadow=texture(z32,m.shadow,m.shadow,sampled,-1,0);
-    depth=texture(z32,m.width,m.height,sampled,-1,1);
-    raw=texture(half4,m.width,m.height,sampled,frameCount);
-    motion=texture(half2,m.width,m.height,sampled,frameCount+1);
-    for(int i=0;i<2;++i) history[i]=texture(half4,m.outW,m.outH,sampled,frameCount+2+i,-1,true);
-    clean.Reset();overlay.Reset();
-    for(int k=0;k<4;++k) {
-        guides[k].Reset();
-        if(m.guided) guides[k]=texture(k==3?DXGI_FORMAT_R16_FLOAT:half4,m.width,m.height,sampled,frameCount+6+k);
+    auto& slot=flight[current];
+    const bool reshape=!depth || allocated.width!=m.width || allocated.height!=m.height ||
+        allocated.outW!=m.outW || allocated.outH!=m.outH || allocated.guided!=m.guided;
+    const bool configure=reshape || allocated.filter!=m.filter || allocated.upscale!=m.upscale;
+    const auto& caps=meter->caps;
+    const bool cache=caps.memoryMiB>=4800 && caps.usedMiB<caps.memoryMiB*.72f &&
+        // Include both RGBA16 histories, motion, visibility, depth, raw and RR guides.
+        (UINT64(m.outW)*m.outH*16+UINT64(m.width)*m.height*(m.guided?50:24))<(448ull<<20);
+    if(configure && (m.filter!=1 || allocated.filter!=1 || clean)) {
+        // Third-party contexts may retain views outside our command queue.
+        drain();vendor.release(false);
     }
-    destination=0;
+    auto keep=[&](Resource& r){if(r) slot.retained.push_back(std::move(r));};
+    if(!shadow || int(shadow->GetDesc().Width)!=m.shadow) {
+        keep(shadow);shadow=texture(z32,m.shadow,m.shadow,sampled,-1,0);
+    }
+    if(reshape) {
+        // The open book and the desk have two common viewport sizes. Reuse
+        // both without reusing their temporal histories after a camera cut.
+        Surfaces next;
+        if(cache && spare.matches(m)) next=std::move(spare);
+        else {
+            keep(spare.depth);keep(spare.raw);keep(spare.motion);keep(spare.visibility);
+            for(auto& r:spare.history) keep(r);
+            for(auto& r:spare.guides) keep(r);
+        }
+        if(cache) {
+            spare.shape=allocated;spare.depth=std::move(depth);spare.raw=std::move(raw);
+            spare.motion=std::move(motion);spare.visibility=std::move(visibility);
+            for(int i=0;i<2;++i) spare.history[i]=std::move(history[i]);
+            for(int i=0;i<4;++i) spare.guides[i]=std::move(guides[i]);
+        } else {
+            keep(depth);keep(raw);keep(motion);keep(visibility);
+            for(auto& r:history) keep(r);
+            for(auto& r:guides) keep(r);
+        }
+        if(next.depth) {
+            depth=std::move(next.depth);raw=std::move(next.raw);
+            motion=std::move(next.motion);visibility=std::move(next.visibility);
+            D3D12_DEPTH_STENCIL_VIEW_DESC dsv{};
+            dsv.Format=z32;dsv.ViewDimension=D3D12_DSV_DIMENSION_TEXTURE2D;
+            gpu->CreateDepthStencilView(depth.Get(),&dsv,depths.at(1));
+            auto set=[&](Resource& r,int offset) {
+                if(r) gpu->CreateRenderTargetView(r.Get(),nullptr,colours.at(frameCount+offset));
+            };
+            set(raw,0);set(motion,1);set(visibility,10);
+            for(int i=0;i<2;++i) {history[i]=std::move(next.history[i]);set(history[i],2+i);}
+            for(int i=0;i<4;++i) {guides[i]=std::move(next.guides[i]);set(guides[i],6+i);}
+        } else {
+            depth=texture(z32,m.width,m.height,sampled,-1,1);
+            raw=texture(half4,m.width,m.height,sampled,frameCount);
+            motion=texture(half2,m.width,m.height,sampled,frameCount+1);
+            for(int i=0;i<2;++i) history[i]=texture(half4,m.outW,m.outH,sampled,frameCount+2+i,-1,true);
+            if(m.guided) for(int i=0;i<4;++i)
+                guides[i]=texture(i==3?DXGI_FORMAT_R16_FLOAT:half4,m.width,m.height,sampled,frameCount+6+i);
+        }
+        clean.Reset();overlay.Reset();
+        destination=0;
+    }
+    if(m.light>=2 && !visibility)
+        visibility=texture(DXGI_FORMAT_R32G32_UINT,m.width,m.height,sampled,frameCount+10);
+    allocated=m;
+    return configure;
 }
 void Direct::begin(Frame& f,Telemetry& t) {
     resize(f.outW,f.outH);
@@ -506,8 +601,7 @@ void Direct::begin(Frame& f,Telemetry& t) {
     vendor.plan(scene,t);
     scene.prepare(f,t);
     if(scene.active && (scene.reallocate || !depth)) {
-        sceneTargets();
-        vendor.configure(scene,t);
+        if(sceneTargets()) vendor.configure(scene,t);
         scene.report(f,t);
     }
     vendor.submission();
@@ -534,10 +628,23 @@ void Direct::uploadMesh(Flight& slot) {
     Marker marker(list.Get(),L"MimiEnterprise / Geometry upload");
     auto& mesh=scene.mesh;
     const UINT vs=UINT(mesh.vertices.size()*sizeof(Vertex)),is=UINT(mesh.indices.size()*sizeof(uint));
-    auto keep=[&](Resource& previous) {
-        if(previous) slot.retained.push_back(std::move(previous));
-    };
-    keep(vb);keep(ib);keep(blas);keep(tlas);
+    auto hit=std::find_if(recent.begin(),recent.end(),[&](const Geometry& g){return g.key==mesh.key;});
+    Geometry next;
+    if(hit!=recent.end()) {next=std::move(*hit);recent.erase(hit);}
+    if(geometry.key) recent.push_front(std::move(geometry));
+    geometry=std::move(next);
+    const auto& caps=meter->caps;
+    const auto budget=(caps.memoryMiB>0 && caps.usedMiB>.78f*caps.memoryMiB)?0ull:
+        caps.memoryMiB>=7500?192ull<<20:64ull<<20;
+    UINT64 total=0;
+    for(const auto& entry:recent) total+=entry.bytes();
+    while(total>budget || recent.size()>7) {
+        total-=recent.back().bytes();
+        recent.back().retire(slot);recent.pop_back();
+    }
+    if(geometry.vb) return;
+    geometry.key=mesh.key;
+    auto& vb=geometry.vb;auto& ib=geometry.ib;
     Upload staging;
     staging.reserve(gpu.Get(),vs+is);
     std::memcpy(staging.cpu,mesh.vertices.data(),vs);
@@ -549,52 +656,96 @@ void Direct::uploadMesh(Flight& slot) {
     const auto read=sampled|D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     transition(list.Get(),vb.Get(),copyIn,read|D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
     transition(list.Get(),ib.Get(),copyIn,read|D3D12_RESOURCE_STATE_INDEX_BUFFER);
-    modelVertices={vb->GetGPUVirtualAddress(),vs,sizeof(Vertex)};
-    modelIndices={ib->GetGPUVirtualAddress(),is,DXGI_FORMAT_R32_UINT};
+    geometry.modelVertices={vb->GetGPUVirtualAddress(),vs,sizeof(Vertex)};
+    geometry.modelIndices={ib->GetGPUVirtualAddress(),is,DXGI_FORMAT_R32_UINT};
     slot.retained.push_back(staging.memory);
 }
 void Direct::buildAcceleration(Flight& slot) {
-    Marker marker(list.Get(),L"MimiEnterprise / DXR geometry build");
-    D3D12_RAYTRACING_GEOMETRY_DESC triangles{};
-    triangles.Type=D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
-    triangles.Flags=D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
-    auto& geo=triangles.Triangles;
-    geo.IndexBuffer=modelIndices.BufferLocation;geo.IndexFormat=DXGI_FORMAT_R32_UINT;
-    geo.IndexCount=scene.mesh.staticIndices;
-    geo.VertexFormat=DXGI_FORMAT_R32G32B32_FLOAT;geo.VertexCount=UINT(scene.mesh.vertices.size());
-    geo.VertexBuffer={modelVertices.BufferLocation,sizeof(Vertex)};
-    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS bottom{},top{};
-    bottom.Type=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
-    bottom.Flags=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-    bottom.DescsLayout=D3D12_ELEMENTS_LAYOUT_ARRAY;bottom.NumDescs=1;
-    bottom.pGeometryDescs=&triangles;
+    const auto& mesh=scene.mesh;
+    const auto now=scene.u.world.x;
+    auto& g=geometry;
+    const bool buildMeshes=!g.blas;
+    if(!buildMeshes && (mesh.moving.empty() || g.lastTime==now)) return;
+    Marker marker(list.Get(),buildMeshes?L"MimiEnterprise / DXR geometry build":L"MimiEnterprise / Actor transforms");
+    constexpr auto uav=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS top{};
     top.Type=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
-    top.Flags=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-    top.DescsLayout=D3D12_ELEMENTS_LAYOUT_ARRAY;top.NumDescs=1;
-    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO a{},b{};
-    rt->GetRaytracingAccelerationStructurePrebuildInfo(&bottom,&a);
-    rt->GetRaytracingAccelerationStructurePrebuildInfo(&top,&b);
-    const auto uav=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-    auto scratch=buffer(gpu.Get(),std::max(a.ScratchDataSizeInBytes,b.ScratchDataSizeInBytes),
-                        D3D12_HEAP_TYPE_DEFAULT,D3D12_RESOURCE_STATE_COMMON,uav);
-    blas=buffer(gpu.Get(),a.ResultDataMaxSizeInBytes,D3D12_HEAP_TYPE_DEFAULT,rays,uav);
-    tlas=buffer(gpu.Get(),b.ResultDataMaxSizeInBytes,D3D12_HEAP_TYPE_DEFAULT,rays,uav);
-    D3D12_RAYTRACING_INSTANCE_DESC instance{};
-    for(int j=0;j<3;++j) instance.Transform[j][j]=1;
-    instance.InstanceMask=255;
-    instance.AccelerationStructure=blas->GetGPUVirtualAddress();
-    Upload stream;
-    stream.set(gpu.Get(),&instance,sizeof(instance));
-    top.InstanceDescs=stream.address();
+    top.Flags=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE |
+              D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
+    top.DescsLayout=D3D12_ELEMENTS_LAYOUT_ARRAY;
+    top.NumDescs=UINT(mesh.moving.size())+1;
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build{};
-    build.Inputs=bottom;build.ScratchAccelerationStructureData=scratch->GetGPUVirtualAddress();
-    build.DestAccelerationStructureData=blas->GetGPUVirtualAddress();
+    if(buildMeshes) {
+        auto align=[](UINT64 n){return (n+255ull)&~255ull;};
+        D3D12_RAYTRACING_GEOMETRY_DESC triangles{};
+        triangles.Type=D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
+        triangles.Flags=D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
+        auto& geo=triangles.Triangles;
+        geo.IndexFormat=DXGI_FORMAT_R32_UINT;
+        geo.VertexFormat=DXGI_FORMAT_R32G32B32_FLOAT;
+        geo.VertexCount=UINT(mesh.vertices.size());
+        geo.VertexBuffer={g.modelVertices.BufferLocation,sizeof(Vertex)};
+        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS bottom{};
+        bottom.Type=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
+        bottom.Flags=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+        bottom.DescsLayout=D3D12_ELEMENTS_LAYOUT_ARRAY;bottom.NumDescs=1;
+        bottom.pGeometryDescs=&triangles;
+        auto setRange=[&](UINT i) {
+            UINT first=i?mesh.moving[i-1].first:0;
+            geo.IndexBuffer=g.modelIndices.BufferLocation+UINT64(first)*sizeof(uint);
+            geo.IndexCount=i?mesh.moving[i-1].count:mesh.staticIndices;
+            return first/3;
+        };
+        std::vector<UINT64> offsets(top.NumDescs),temporaries(top.NumDescs);
+        UINT64 size=0,work=0;
+        for(UINT i=0;i<top.NumDescs;++i) {
+            setRange(i);
+            D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO n{};
+            rt->GetRaytracingAccelerationStructurePrebuildInfo(&bottom,&n);
+            offsets[i]=size;temporaries[i]=work;
+            size+=align(n.ResultDataMaxSizeInBytes);
+            work+=align(n.ScratchDataSizeInBytes);
+        }
+        auto scratch=buffer(gpu.Get(),work,D3D12_HEAP_TYPE_DEFAULT,D3D12_RESOURCE_STATE_COMMON,uav);
+        g.blas=buffer(gpu.Get(),size,D3D12_HEAP_TYPE_DEFAULT,rays,uav);
+        g.draws.resize(top.NumDescs);
+        for(UINT i=0;i<top.NumDescs;++i) {
+            auto& inst=g.draws[i];
+            inst={};
+            for(int k=0;k<3;++k) inst.Transform[k][k]=1;
+            inst.InstanceID=setRange(i);inst.InstanceMask=255;
+            inst.AccelerationStructure=g.blas->GetGPUVirtualAddress()+offsets[i];
+            build.Inputs=bottom;
+            build.DestAccelerationStructureData=inst.AccelerationStructure;
+            build.ScratchAccelerationStructureData=scratch->GetGPUVirtualAddress()+temporaries[i];
+            rayList->BuildRaytracingAccelerationStructure(&build,0,nullptr);
+        }
+        finishBuild(list.Get(),g.blas.Get());
+        slot.retained.push_back(scratch);
+        D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO n{};
+        rt->GetRaytracingAccelerationStructurePrebuildInfo(&top,&n);
+        g.tlas=buffer(gpu.Get(),n.ResultDataMaxSizeInBytes,D3D12_HEAP_TYPE_DEFAULT,rays,uav);
+        g.scratch=buffer(gpu.Get(),std::max(n.UpdateScratchDataSizeInBytes,n.ScratchDataSizeInBytes),
+                         D3D12_HEAP_TYPE_DEFAULT,D3D12_RESOURCE_STATE_COMMON,uav);
+    } else {
+        // Serialize the in-place refit behind all prior TraceRayInline reads.
+        finishBuild(list.Get(),g.tlas.Get());
+        top.Flags|=D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
+        build.SourceAccelerationStructureData=g.tlas->GetGPUVirtualAddress();
+    }
+    for(std::size_t i=0;i<mesh.moving.size();++i) {
+        const auto p=motionOffset(mesh.moving[i].tag,now);
+        auto& m=g.draws[i+1].Transform;
+        m[0][3]=p.x;m[1][3]=p.y;m[2][3]=p.z;
+    }
+    slot.instances.set(gpu.Get(),g.draws.data(),g.draws.size()*sizeof(g.draws[0]));
+    top.InstanceDescs=slot.instances.address();
+    build.Inputs=top;
+    build.ScratchAccelerationStructureData=g.scratch->GetGPUVirtualAddress();
+    build.DestAccelerationStructureData=g.tlas->GetGPUVirtualAddress();
     rayList->BuildRaytracingAccelerationStructure(&build,0,nullptr);
-    finishBuild(list.Get(),nullptr);
-    build.Inputs=top;build.DestAccelerationStructureData=tlas->GetGPUVirtualAddress();
-    rayList->BuildRaytracingAccelerationStructure(&build,0,nullptr);
-    finishBuild(list.Get(),tlas.Get());
-    slot.retained.push_back(scratch);slot.retained.push_back(stream.memory);
+    finishBuild(list.Get(),g.tlas.Get());
+    g.lastTime=now;
 }
 void Direct::describe(Flight& slot) {
     auto& heap=slot.descriptors;
@@ -606,21 +757,22 @@ void Direct::describe(Flight& slot) {
     };
     srv(0,atlas,DXGI_FORMAT_R8_UNORM);
     srv(10,proof,DXGI_FORMAT_R8G8B8A8_UNORM);
+    srv(11,visibility,DXGI_FORMAT_R32G32_UINT);
     srv(1,shadow,DXGI_FORMAT_R32_FLOAT);srv(2,raw,half4);
     srv(3,depth,DXGI_FORMAT_R32_FLOAT);srv(4,motion,half2);
     srv(5,history[destination^1],half4);srv(6,history[destination],half4);
     D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
     desc.Shader4ComponentMapping=D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    if(tlas) {
+    if(geometry.tlas) {
         desc.ViewDimension=D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE;
-        desc.RaytracingAccelerationStructure.Location=tlas->GetGPUVirtualAddress();
+        desc.RaytracingAccelerationStructure.Location=geometry.tlas->GetGPUVirtualAddress();
         gpu->CreateShaderResourceView(nullptr,&desc,heap.at(7));
     } else {
         Resource empty;
         srv(7,empty,DXGI_FORMAT_R8_UNORM);
     }
     int index=8;
-    for(ID3D12Resource* r:{vb.Get(),ib.Get()}) {
+    for(ID3D12Resource* r:{geometry.vb.Get(),geometry.ib.Get()}) {
         desc.ViewDimension=D3D12_SRV_DIMENSION_BUFFER;
         desc.Format=DXGI_FORMAT_R32_TYPELESS;
         desc.Buffer={0,r?UINT(r->GetDesc().Width/4):1u,0,D3D12_BUFFER_SRV_FLAG_RAW};
@@ -649,17 +801,21 @@ void Direct::drawScene(Telemetry& telemetry) {
     const auto& m=scene.mode;
     auto* cl=list.Get();
     const UINT count=UINT(scene.mesh.indices.size());
-    cl->IASetVertexBuffers(0,1,&modelVertices);cl->IASetIndexBuffer(&modelIndices);
-    PIXBeginEvent(cl,0,L"MimiEnterprise / Solar shadow map");
-    transition(cl,shadow.Get(),sampled,depthWrite);
-    view({0,0,m.shadow,m.shadow});
-    auto dsv=depths.at(0);
-    cl->OMSetRenderTargets(0,nullptr,FALSE,&dsv);
-    cl->ClearDepthStencilView(dsv,D3D12_CLEAR_FLAG_DEPTH,1,0,0,nullptr);
-    cl->SetPipelineState(occluders.Get());
-    cl->DrawIndexedInstanced(count,1,0,0,0);
-    transition(cl,shadow.Get(),depthWrite,sampled);
-    PIXEndEvent(cl);
+    cl->IASetVertexBuffers(0,1,&geometry.modelVertices);cl->IASetIndexBuffer(&geometry.modelIndices);
+    // A traced key light needs no simultaneous shadow map. At night no
+    // direct sunlight reaches the model, independent of the chosen mode.
+    if(scene.u.sun.w>.001f && (m.light<2 || scene.u.lighting.x<1.5f)) {
+        Marker pass(cl,L"MimiEnterprise / Solar shadow map");
+        transition(cl,shadow.Get(),sampled,depthWrite);
+        view({0,0,m.shadow,m.shadow});
+        auto shadowDepth=depths.at(0);
+        cl->OMSetRenderTargets(0,nullptr,FALSE,&shadowDepth);
+        cl->ClearDepthStencilView(shadowDepth,D3D12_CLEAR_FLAG_DEPTH,1,0,0,nullptr);
+        cl->SetPipelineState(occluders.Get());
+        cl->DrawIndexedInstanced(count,1,0,0,0);
+        transition(cl,shadow.Get(),depthWrite,sampled);
+        ++telemetry.draws;
+    }
     mark(2);
     PIXBeginEvent(cl,0,m.light>=3?L"MimiEnterprise / Path tracing":m.light==2?
         L"MimiEnterprise / Inline ray queries":L"MimiEnterprise / PBR raster");
@@ -667,27 +823,43 @@ void Direct::drawScene(Telemetry& telemetry) {
     transition(cl,raw.Get(),sampled,target);
     transition(cl,motion.Get(),sampled,target);
     view({0,0,m.width,m.height});
-    dsv=depths.at(1);
+    auto dsv=depths.at(1);
     auto rtvs=colours.at(frameCount);
-    float zero[4]={0,0,0,0};
-    if(m.guided) {
-        D3D12_CPU_DESCRIPTOR_HANDLE outputs[]={rtvs,colours.at(frameCount+1),colours.at(frameCount+6),
-            colours.at(frameCount+7),colours.at(frameCount+8),colours.at(frameCount+9)};
-        for(int k=0;k<4;++k) {
-            transition(cl,guides[k].Get(),sampled,target);
-            cl->ClearRenderTargetView(outputs[k+2],zero,0,nullptr);
-        }
-        cl->OMSetRenderTargets(6,outputs,FALSE,&dsv);
-    } else cl->OMSetRenderTargets(2,&rtvs,TRUE,&dsv);
-    cl->ClearRenderTargetView(colours.at(frameCount+1),zero,0,nullptr);
-    cl->ClearRenderTargetView(rtvs,zero,0,nullptr);
+    const float zero[4]={0,0,0,0};
     cl->ClearDepthStencilView(dsv,D3D12_CLEAR_FLAG_DEPTH,1,0,0,nullptr);
-    cl->SetPipelineState(m.guided?guided.Get():m.light>=2?tracing.Get():standard.Get());
-    cl->DrawIndexedInstanced(count,1,0,0,0);
+    if(m.light>=2) {
+        {
+            Marker pass(cl,L"MimiEnterprise / Primary visibility");
+            transition(cl,visibility.Get(),sampled,target);
+            const auto id=colours.at(frameCount+10);
+            cl->OMSetRenderTargets(1,&id,FALSE,&dsv);
+            cl->ClearRenderTargetView(id,zero,0,nullptr);
+            cl->SetPipelineState(visible.Get());
+            cl->DrawIndexedInstanced(count,1,0,0,0);
+            transition(cl,visibility.Get(),target,sampled);
+            transition(cl,depth.Get(),depthWrite,sampled);
+            ++telemetry.draws;
+        }
+        Marker pass(cl,L"MimiEnterprise / Visible surface lighting");
+        if(m.guided) {
+            D3D12_CPU_DESCRIPTOR_HANDLE outputs[]={rtvs,colours.at(frameCount+1),colours.at(frameCount+6),
+                colours.at(frameCount+7),colours.at(frameCount+8),colours.at(frameCount+9)};
+            for(auto& guide:guides) transition(cl,guide.Get(),sampled,target);
+            cl->OMSetRenderTargets(6,outputs,FALSE,nullptr);
+        } else cl->OMSetRenderTargets(2,&rtvs,TRUE,nullptr);
+        cl->SetPipelineState(m.guided?guided.Get():tracing.Get());
+        cl->DrawInstanced(3,1,0,0);
+    } else {
+        cl->OMSetRenderTargets(2,&rtvs,TRUE,&dsv);
+        cl->ClearRenderTargetView(colours.at(frameCount+1),zero,0,nullptr);
+        cl->ClearRenderTargetView(rtvs,zero,0,nullptr);
+        cl->SetPipelineState(standard.Get());
+        cl->DrawIndexedInstanced(count,1,0,0,0);
+        transition(cl,depth.Get(),depthWrite,sampled);
+    }
     transition(cl,raw.Get(),target,sampled);
     transition(cl,motion.Get(),target,sampled);
-    transition(cl,depth.Get(),depthWrite,sampled);
-    telemetry.draws+=2;
+    ++telemetry.draws;
     PIXEndEvent(cl);
     mark(3);
     Marker marker(cl,L"MimiEnterprise / Temporal reconstruction");
@@ -859,8 +1031,8 @@ SDL_Surface* Direct::render(Frame& f,Telemetry& t,bool capture) {
         slot.retained.push_back(staging.memory);lastProof=f.comparison;
     }
     if(scene.active) {
-        if(scene.changed || !vb) uploadMesh(slot);
-        if(scene.mode.light>=2 && !tlas) buildAcceleration(slot);
+        if(scene.changed || !geometry.vb) uploadMesh(slot);
+        if(scene.mode.light>=2) buildAcceleration(slot);
     }
     describe(slot);
     bind();

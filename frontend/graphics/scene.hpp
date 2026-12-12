@@ -1,6 +1,7 @@
 #pragma once
 #include "model.hpp"
 #include "quality.hpp"
+#include <deque>
 
 namespace gui { namespace gfx {
 
@@ -31,6 +32,8 @@ public:
     void report(const Frame&,Telemetry&);
 private:
     Technique previous;
+    std::deque<Mesh> recent;
+    void loadMesh(const View&,const Preferences&,const GraphicsCapabilities&);
     bool valid=false;
     QualityController controller;
     float lastTime=0;

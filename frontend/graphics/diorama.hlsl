@@ -2,6 +2,7 @@
 
 cbuffer Globals : register(b0) {Uniforms d;}
 Texture2D<float4> proof : register(t10);
+Texture2D<uint2> visibilityMap : register(t11);
 Texture2D<float> glyph : register(t0);
 Texture2D<float> shadowMap : register(t1);
 Texture2D<float4> radiance : register(t2);
@@ -52,6 +53,12 @@ Fragment buildingVS(Model a) {
     o.n=a.n;o.colour=a.colour;o.tag=a.tag;
     return o;
 }
+// Keep the exact interpolated normal on foliage and round surfaces. A
+// triangle ID addresses the shared model, so only one visible sample ever
+// pays for the BSDF and secondary rays, independent of overdraw.
+uint2 visibilityPS(Fragment f,uint primitive:SV_PrimitiveID):SV_TARGET {
+    return uint2(primitive+1,encodeNormal(f.n));
+}
 float4 shadowVS(Model a):SV_POSITION {
     return sunPos(motionAt(a.p,a.tag,d.world.x),d);
 }
@@ -84,19 +91,42 @@ struct Pixel {
     float distance:SV_TARGET5;
 #endif
 };
+#ifndef RAY_QUERY
 Pixel buildingPS(Fragment f) {
     float3 n=normalize(f.n);
-    float footprint=1/(d.camera.z*d.size.x);
-    Finish m=materialAt(f.w,n,f.colour,f.tag,footprint,d);
-    float sun=visibility(f.w,m.n);
-    float3 indirect=0,reflection=0;
-#ifdef RAY_QUERY
-    float hitDistance;
-    traceLighting(m,f.w,f.p.xy,sun,indirect,reflection,hitDistance);
-#endif
+    Finish m=materialAt(f.w,n,f.colour,f.tag,1/(d.camera.z*d.size.x),d);
+    float sun=d.sun.w>.001?visibility(f.w,m.n):0;
     Pixel o;
-    o.colour=float4(litSurface(m,f.w,sun,indirect,reflection,d),1);
+    o.colour=float4(litSurface(m,f.w,sun,0,0,d),1);
     o.motion=f.velocity;
+    return o;
+}
+#else
+Pixel tracePS(Corner f) {
+    int3 at=int3(f.p.xy,0);
+    uint2 sampleID=visibilityMap.Load(at);
+    float z=depthMap.Load(at);
+    // Helper lanes still have to participate in quad reads along silhouettes.
+    // Do not issue a single ray for a quad completely outside the model.
+    uint key=sampleID.x;
+    Pixel o=(Pixel)0;
+    if((key|QuadReadAcrossX(key)|QuadReadAcrossY(key)|QuadReadAcrossDiagonal(key))==0) return o;
+    uint index=indices.Load((max(1u,key)-1)*12);
+    uint2 data=vertices.Load2(index*32+24);
+    float3 world=cameraPoint(f.uv,z,d);
+    float3 n=decodeNormal(sampleID.y);
+    float footprint=1/(d.camera.z*d.size.x);
+    Finish m=materialAt(world,n,data.x,data.y,footprint,d);
+    bool active=key!=0;
+    float sun=(active && d.sun.w>.001 && d.lighting.x<1.5)?visibility(world,m.n):0;
+    float3 indirect=0,reflection=0;
+    float hitDistance=0;
+    traceLighting(m,world,f.p.xy,active,key,data.x,footprint,sun,indirect,reflection,hitDistance);
+    if(!active) return o;
+    o.colour=float4(litSurface(m,world,sun,indirect,reflection,d),1);
+    float3 old=world;
+    if((data.y&0xff00u)!=0) old+=motionAt(0,data.y,d.world.y)-motionAt(0,data.y,d.world.x);
+    o.motion=(projectUV(old,d.oldCamera)-projectUV(world,d.camera))*d.size.xy;
 #ifdef GUIDES
     o.diffuse=float4(m.base*(1-m.metal),1);
     float3 f0=lerp(float3(.04,.04,.04),m.base,m.metal);
@@ -106,6 +136,7 @@ Pixel buildingPS(Fragment f) {
 #endif
     return o;
 }
+#endif
 
 float contact(float2 uv,float z) {
     if(z>=.99) return 1;

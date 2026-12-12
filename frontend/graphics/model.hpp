@@ -22,9 +22,17 @@ enum Material : uint {Paint,Stone,Concrete,Steel,Glass,Grass,Leaves,Wood,Asphalt
                       Water,Bulb,Brick,Slate,Fabric,Paper,Screen,Tile,Marble,Trim,OceanChart,LandChart,TradeRoute};
 struct Vertex {V3 p,n;uint colour,object;};
 static_assert(sizeof(Vertex)==32,"scene vertex layout");
+// A contiguous range of triangles translated together by the animation.
+// first/count refer to indices, never bytes, on both graphics APIs.
+struct MovingRange {uint first,count,tag;};
+V3 motionOffset(uint tag,float time);
 struct Mesh {
     std::vector<Vertex> vertices;
     std::vector<uint> indices;
+    std::vector<MovingRange> moving;
+    std::size_t bytes() const {
+        return vertices.capacity()*sizeof(Vertex)+indices.capacity()*sizeof(uint)+moving.capacity()*sizeof(MovingRange);
+    }
     uint staticIndices=0,objects=0;
     std::uint64_t key=0;
 };

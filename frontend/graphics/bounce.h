@@ -32,7 +32,7 @@ float3 integrate(float3 origin,float3 dir,float2 pixel,int bounces,out float hit
             break;
         }
         if(i==0) hitDistance=q.CommittedRayT();
-        uint index=indices.Load(q.CommittedPrimitiveIndex()*12);
+        uint index=indices.Load((q.CommittedPrimitiveIndex()+q.CommittedInstanceID())*12);
         uint offset=index*32;
         float3 n=normalize(asfloat(vertices.Load3(offset+12)));
         if(dot(n,dir)>0) n=-n;
@@ -52,26 +52,58 @@ float3 integrate(float3 origin,float3 dir,float2 pixel,int bounces,out float hit
     }
     return min(float3(3,3,3),value);
 }
-void traceLighting(Finish m,float3 p,float2 pixel,inout float sun,out float3 indirect,out float3 reflection,out float hitDistance) {
-    hitDistance=0;
-    float diffuseHit;
+// Rotate donors across each 2x2 quad. A sample can only cross a triangle
+// boundary on a continuous plane of the same material. Different gloss
+// classes, thin geometry, silhouettes and depth breaks always trace locally.
+void traceLighting(Finish m,float3 p,float2 pixel,bool active,uint key,uint code,float footprint,
+                   inout float sun,out float3 indirect,out float3 reflection,out float hitDistance) {
     const bool path=d.quality.z>2.5;
-    float3 n=m.n;
-    float3 origin=p+n*.182;
-    float3 view=eyeDirection();
-    float2 a=randomPair(pixel,1);
-    float3 shadowDir=normalize(d.sun.xyz+cosineRay(d.sun.xyz,a)*(path?.036:.009));
-    if(d.sun.w>.001 && d.lighting.x>1.5 && dot(n,d.sun.xyz)>0)
-        sun=min(sun+.17,1-blocked(origin,shadowDir,1490));
-    float3 bounce=cosineRay(n,randomPair(pixel,2));
-    if(path)
-        indirect=integrate(origin,bounce,pixel,int(d.samples.y),diffuseHit)*.43-.135*d.sky.xyz;
-    else
-        indirect=d.lighting.y<1.5?0:-.178*d.sky.xyz*blocked(origin,bounce,d.lighting.y>2.5?23:12);
-    reflection=0;
-    if(m.rough<(.16+.17*d.trace.z) && d.quality.y>.5) {
+    const float3 n=m.n;
+    const float3 origin=p+n*.157;
+    const float3 view=eyeDirection();
+    const bool spec=m.rough<(.16+.17*d.trace.z) && d.quality.y>.5;
+    const bool coarse=m.rough>.33;
+    uint frame=uint(d.quality.w);
+    uint lane=(uint(pixel.x)&1u)|((uint(pixel.y)&1u)<<1);
+    uint donor=lane;
+    if(d.samples.x<2.5) {
+        // Use a checkerboard for balanced mode and one sample per quad
+        // in economy. Full precision bypasses all sharing.
+        bool chooseX=(frame&2u)==0;
+        uint peer=lane^(chooseX?1u:2u);
+        bool keep=(((lane>>1)^lane^frame)&1u)==0;
+        uint src=d.samples.x<1.5?(frame&3u):(keep?lane:peer);
+        uint otherKey=QuadReadLaneAt(key,src);
+        uint otherCode=QuadReadLaneAt(code,src);
+        uint kind=spec?(coarse?2u:1u):0u;
+        uint otherKind=QuadReadLaneAt(kind,src);
+        float3 dp=p-QuadReadLaneAt(p,src);
+        float3 otherNormal=QuadReadLaneAt(n,src);
+        bool continuous=code==otherCode && dot(n,otherNormal)>.998 &&
+            abs(dot(dp,n))<max(.022,footprint*.126) && dot(dp,dp)<footprint*footprint*18;
+        if(active && otherKey && kind==otherKind && (key==otherKey || continuous)) donor=src;
+    }
+    if(active && d.sun.w>.001 && d.lighting.x>1.5 && dot(n,d.sun.xyz)>0) {
+        float3 light=d.sun.xyz;
+        if(d.lighting.x>2.5) light=normalize(light+cosineRay(light,randomPair(pixel,1))*(path?.036:.012));
+        sun=1-blocked(origin,light,1680);
+    }
+    float3 incoming=0;
+    if(active && donor==lane && (path || d.lighting.y>1.5)) {
+        float3 bounce=cosineRay(n,randomPair(pixel,2));
+        float diffuseHit;
+        if(path) incoming=integrate(origin,bounce,pixel,int(d.samples.y),diffuseHit)*.43-.135*d.sky.xyz;
+        else incoming=-.178*d.sky.xyz*blocked(origin,bounce,d.lighting.y>2.5?23:12);
+    }
+    indirect=QuadReadLaneAt(incoming,donor);
+    float4 gloss=0;
+    if(active && spec && (!coarse || donor==lane)) {
         float3 glossy=reflect(-view,n);
         glossy=normalize(lerp(glossy,cosineRay(glossy,randomPair(pixel,4)),m.rough*m.rough));
-        reflection=integrate(origin,glossy,pixel+18.3,path && d.trace.y>1.5?3:path?2:1,hitDistance)-environment(glossy,d);
+        float specularHit;
+        gloss.xyz=integrate(origin,glossy,pixel+18.3,path && d.trace.y>1.5?3:path?2:1,specularHit)-environment(glossy,d);
+        gloss.w=specularHit;
     }
+    float4 result=QuadReadLaneAt(gloss,coarse?donor:lane);
+    reflection=result.xyz;hitDistance=result.w;
 }
