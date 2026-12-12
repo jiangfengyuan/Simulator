@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "save.hpp"
 #include <sqlite3.h>
 #include <chrono>
 #include <cstdio>
@@ -82,5 +83,63 @@ int main() {
     CHECK(hiddenDb.create("retail",error));
     hiddenDb.setView(gui::View::Terminal);
     CHECK(hiddenDb.messageIsError() && hiddenDb.reopen(error) && hiddenDb.desk().cash==120000);
+
+    gui::Options root;
+    root.dataDirectory=u8"存档 槽";
+    root.rememberSlot=true;
+    gui::Game first(root);
+    CHECK(first.savePath()==u8"存档 槽/gui-main.sqlite3" && first.create("retail",error));
+    CHECK(first.options().preferencePath==u8"存档 槽/simulator_gui.cfg");
+    CHECK(first.branchPath("../escape").empty() && !first.forkTo("../escape",error));
+    CHECK(first.forkTo("trial",error) && !first.forkTo("trial",error));
+    CHECK(first.openBranch("trial",error) && first.savePath()==first.branchPath("trial"));
+    first.setView(gui::View::Terminal);
+    first.setTextScale(150);
+    first.previewOrder("standard");
+    auto pending=first.pending();
+    CHECK(sqlite3_open(first.savePath().c_str(),&lock)==SQLITE_OK);
+    CHECK(sqlite3_exec(lock,"BEGIN IMMEDIATE",nullptr,nullptr,nullptr)==SQLITE_OK);
+    CHECK(!first.commit(error) && first.pending()==pending && first.desk().cash==120000);
+    CHECK(first.state().revision==0 && first.state().week==1);
+    CHECK(sqlite3_exec(lock,"ROLLBACK",nullptr,nullptr,nullptr)==SQLITE_OK);
+    CHECK(first.commit(error) && !first.pending() && first.desk().cash==112400);
+    CHECK(sqlite3_exec(lock,"BEGIN IMMEDIATE",nullptr,nullptr,nullptr)==SQLITE_OK);
+    CHECK(!first.settle(error) && first.state().week==1 && first.desk().cash==112400 && first.state().revision==1);
+    CHECK(sqlite3_exec(lock,"ROLLBACK",nullptr,nullptr,nullptr)==SQLITE_OK);
+    CHECK(sqlite3_close(lock)==SQLITE_OK);
+    CHECK(first.settle(error));
+    gui::Game restart(root);
+    CHECK(restart.slot()=="trial" && restart.open(error) && restart.desk().cash==125080 && restart.state().week==2);
+    CHECK(restart.textScale==150 && restart.view==gui::View::Terminal);
+    // The harbor passes an explicit path when the player picks another slot.
+    auto picked=root;
+    picked.slot="main";
+    picked.savePath=restart.branchPath(picked.slot);
+    gui::Game fromList(picked);
+    CHECK(fromList.slot()=="main" && fromList.open(error) && fromList.state().week==1);
+    CHECK(gui::Game(root).slot()=="main");
+    auto direct=root;
+    direct.explicitSlot=true;
+    direct.slot="trial";
+    gui::Game fromCLI(direct);
+    CHECK(fromCLI.slot()=="trial" && fromCLI.open(error) && fromCLI.state().week==2);
+    CHECK(gui::Game(root).slot()=="trial");
+    CHECK(!restart.openBranch("missing",error) && restart.desk().cash==125080);
+    CHECK(restart.importTo(restart.savePath(),"copy",error) && restart.slot()=="copy");
+    CHECK(!restart.importTo(restart.savePath(),"main",error) && restart.slot()=="copy");
+    const std::string old=u8"存档 槽/旧 版.sav";
+    CHECK(storage::create(sim::start("manufacturing"),old,error));
+    CHECK(restart.importTo(old,"legacy",error) && restart.selectedSector=="manufacturing");
+    CHECK(restart.openBranch("main",error) && restart.desk().cash==120000);
+    gui::Options custom;
+    custom.savePath=u8"存档 槽/自选.db";
+    custom.dataDirectory="elsewhere";
+    custom.preferencePath=u8"存档 槽/自选 偏好.cfg";
+    gui::Game explicitFile(custom);
+    CHECK(explicitFile.create("software",error) && explicitFile.forkTo("another",error));
+    CHECK(explicitFile.branchPath("another")==u8"存档 槽/gui-another.sqlite3");
+    CHECK(explicitFile.openBranch("another",error) && explicitFile.selectedSector=="software");
+    explicitFile.setTextScale(150);
+    CHECK(gui::Game(custom).textScale==150);
     return 0;
 }

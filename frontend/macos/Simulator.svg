@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Simulator · 营业街区</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.5" y2="1">
+      <stop stop-color="#246a72"/><stop offset=".62" stop-color="#143e4d"/><stop offset="1" stop-color="#102d3b"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff5b4"/><stop offset="1" stop-color="#f4b541"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.2" y2="1">
+      <stop stop-color="#7de4cb"/><stop offset="1" stop-color="#299987"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fffcdf"/><stop offset="1" stop-color="#e9dbb5"/>
+    </linearGradient>
+    <path id="pane" d="m0 0 39 20v46L0 46z"/>
+    <g id="row"><use href="#pane"/><use href="#pane" x="62" y="31"/><use href="#pane" x="124" y="62"/></g>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#sky)" stroke="#648d91" stroke-width="5"/>
+  <circle cx="352" cy="349" r="127" fill="url(#sun)"/>
+  <path fill="#102f3d" d="M158 663l345-173 364 180-338 184z"/>
+  <path fill="#307475" d="m160 630 352-176 352 176v32L512 838 160 662z"/>
+  <path fill="#a2d4be" d="m160 630 352-176 352 176-352 176z"/>
+  <path fill="#137c78" d="M408 281v302l203 103 172-86V267l-172 70z"/>
+  <path fill="url(#glass)" d="M408 267v316l203 103V369z"/>
+  <path fill="#d8fff1" d="m408 267 172-86 203 86-172 102z"/>
+  <path fill="#74c6b1" d="m467 267 113-56 142 56-111 56z"/>
+  <g fill="#195464">
+    <use href="#row" x="428" y="318"/><use href="#row" x="428" y="395"/>
+    <use href="#row" x="428" y="472"/><use href="#row" x="428" y="549"/>
+  </g>
+  <g fill="#a7eee0">
+    <path d="M646 399l104-52v37l-104 52zm0 77 104-52v37l-104 52zm0 77 104-52v37l-104 52z"/>
+  </g>
+  <path fill="#fff2a2" d="m490 349 39 20v46l-39-20zm156 127 104-52v37l-104 52z"/>
+  <path fill="#bf996a" d="M232 497v131l256 128 156-78V529l-156 61z"/>
+  <path fill="url(#wall)" d="M232 497v131l256 128V612z"/>
+  <path fill="#235464" d="m262 538 64 32v104l-64-32zm85 42 111 56v61l-111-56z"/>
+  <path fill="#fff8c9" d="m209 460 178-89 276 138-179 90z"/>
+  <path fill="#d77e2e" d="M484 599 663 509v42l-179 90z"/>
+  <path fill="#ffbe45" d="m209 460 275 139v42L209 502z"/>
+  <path fill="#ffb03c" d="m248 441 40-20 275 138-40 20zm79-40 40-20 275 138-40 20z"/>
+  <path fill="#fff4cc" d="m209 460 40 20v42l-40-20zm79 40 40 20v42l-40-20zm79 40 40 20v42l-40-20zm79 40 38 19v42l-38-19z"/>
+  <path fill="#fff6b2" d="m363 607 79 40v26l-79-40z"/>
+</svg>

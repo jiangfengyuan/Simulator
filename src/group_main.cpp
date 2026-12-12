@@ -152,8 +152,18 @@ int run(int argc,char** argv) {
     string slot="main", start, legacy, err;
     if(argc==2 && string(argv[1])=="--fixtures")return fixtures();
     if(argc==2 && string(argv[1])=="--build-info") {
+#if defined(__aarch64__) || defined(_M_ARM64)
+        const string arch="arm64";
+#elif defined(__x86_64__) || defined(_M_X64)
+        const string arch="x64";
+#elif defined(__i386__) || defined(_M_IX86)
+        const string arch="x86";
+#else
+        const string arch="unknown";
+#endif
         say("{\"version\":\"" SIMULATOR_VERSION "\",\"commit\":\"" SIMULATOR_COMMIT
-            "\",\"source\":\"" SIMULATOR_CORE_HASH "\",\"platform\":\"" SIMULATOR_PLATFORM "\"}\n");
+            "\",\"source\":\"" SIMULATOR_CORE_HASH "\",\"platform\":\"" SIMULATOR_PLATFORM
+            "\",\"arch\":\""+arch+"\"}\n");
         return 0;
     }
     for(int i=1;i<argc;++i) {
@@ -257,18 +267,8 @@ int run(int argc,char** argv) {
 }
 }
 #if defined(_WIN32) && defined(_MSC_VER)
-int wmain(int argc,wchar_t** argv) {
-    std::vector<std::string> utf8(argc);
-    std::vector<char*> args(argc);
-    for(int i=0;i<argc;++i) {
-        const int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,argv[i],-1,nullptr,0,nullptr,nullptr);
-        if(!n) return 2;
-        utf8[i].resize(static_cast<size_t>(n));
-        if(!WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,argv[i],-1,&utf8[i][0],n,nullptr,nullptr)) return 2;
-        args[i]=&utf8[i][0];
-    }
-    return run(argc,args.data());
-}
+#include "windows_arguments.hpp"
+int wmain(int argc,wchar_t** argv) { return runUtf8(argc,argv,run); }
 #else
 int main(int argc,char** argv) { return run(argc,argv); }
 #endif

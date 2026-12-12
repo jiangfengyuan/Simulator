@@ -16,8 +16,13 @@ struct Options {
     std::string slot = "main";
     std::string start;
     std::string savePath;
-    std::string preferencePath = "simulator_gui.cfg";
-    std::string outputDirectory = "gui-acceptance";
+    std::string dataDirectory;
+    std::string preferencePath;
+    std::string outputDirectory;
+    std::string importPath;
+    bool explicitSlot = false;
+    bool rememberSlot = false;
+    bool explicitScale = false;
     int width = 1280;
     int height = 720;
     int textScale = 100;
@@ -25,6 +30,7 @@ struct Options {
     int quitAfterFrames = 0;
     int expectedWeek = 0;
     group::Money expectedCash = -1;
+    int benchmarkSeconds = 0;
     bool acceptance = false;
     bool demo = false;
     bool direct = false;
@@ -39,6 +45,10 @@ public:
     bool reopen(std::string& error);
     bool forkTo(const std::string& branch, std::string& error) const;
     bool openBranch(const std::string& branch, std::string& error);
+    bool importTo(const std::string& source, const std::string& slot, std::string& error);
+    std::string branchPath(const std::string& slot) const;
+    const std::string& directory() const { return directory_; }
+    bool hasLastSlot() const { return !lastSlot_.empty(); }
 
     void preview(const group::Command& command);
     void previewOrder(const std::string& kind);
@@ -92,10 +102,13 @@ private:
     group::Command order(const std::string& kind) const;
     void loadPreferences();
     void savePreferences();
+    void opened();
 
     Options options_;
     play::Session session_;
     std::string savePath_;
+    std::string directory_;
+    std::string lastSlot_;
     std::string slot_;
     std::shared_ptr<play::Preview> pending_;
     group::Command lastCommand_;
@@ -108,6 +121,9 @@ private:
 };
 
 std::string slotPath(const std::string& slot);
+std::string joinPath(const std::string& directory, const std::string& name);
+std::string fileName(const std::string& path);
+std::string guiSlot(const std::string& name);
 bool validSlot(const std::string& slot);
 
 } // namespace gui

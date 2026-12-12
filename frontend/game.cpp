@@ -2,11 +2,11 @@
 
 #include "sim.hpp"
 #include "save.hpp"
+#include "group_store.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
-#include <fstream>
 #include <sstream>
 #include <stdexcept>
 
@@ -34,28 +34,54 @@ std::string defaultName(const group::State& state, int id) {
 
 } // namespace
 
+std::string joinPath(const std::string& directory, const std::string& name) {
+    if(directory.empty()) return name;
+    return directory + (directory.back()=='/' || directory.back()=='\\' ? "" : "/") + name;
+}
+
+std::string fileName(const std::string& path) {
+    return path.substr(path.find_last_of("/\\") + 1);
+}
+
+std::string guiSlot(const std::string& name) {
+    if(name.size()<=12 || name.compare(0,4,"gui-") || name.compare(name.size()-8,8,".sqlite3")) return {};
+    const auto slot=name.substr(4,name.size()-12);
+    return validSlot(slot) ? slot : std::string{};
+}
+
 std::string slotPath(const std::string& slot) {
     return "gui-" + slot + ".sqlite3";
 }
 
 bool validSlot(const std::string& slot) {
     if (slot.empty() || slot.size() > 48) return false;
-    return std::all_of(slot.begin(), slot.end(), [](unsigned char c) {
-        return std::isalnum(c) || c == '_' || c == '-';
-    });
+    return slot.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")==std::string::npos;
+}
+
+std::string Game::branchPath(const std::string& slot) const {
+    return validSlot(slot) ? joinPath(directory_,slotPath(slot)) : std::string{};
 }
 
 Game::Game(Options options) : options_(std::move(options)) {
-    slot_ = options_.slot;
-    savePath_ = options_.savePath.empty() ? slotPath(slot_) : options_.savePath;
+    if(options_.preferencePath.empty()) options_.preferencePath=joinPath(options_.dataDirectory,"simulator_gui.cfg");
+    directory_ = options_.savePath.empty() ? options_.dataDirectory :
+        options_.savePath.substr(0,options_.savePath.find_last_of("/\\")+1);
     textScale = options_.textScale;
     loadPreferences();
-    if (options_.textScale != 100) textScale = options_.textScale;
+    const bool resumeLast = options_.rememberSlot && !options_.explicitSlot && options_.start.empty()
+                            && options_.savePath.empty() && !lastSlot_.empty();
+    slot_ = resumeLast ? lastSlot_ : options_.slot;
+    savePath_ = options_.savePath.empty() ? branchPath(slot_) : options_.savePath;
+    if (options_.explicitScale || options_.textScale != 100) textScale = options_.textScale;
 }
 
 void Game::loadPreferences() {
-    if(options_.preferencePath.size()<5 || options_.preferencePath.compare(options_.preferencePath.size()-4,4,".cfg")) return;
-    std::ifstream input(options_.preferencePath.c_str(), std::ios::binary);
+    std::string settings, error;
+    if(!storage::readPreferences(options_.preferencePath,settings,error)) {
+        if(!error.empty()) notify(error,true);
+        return;
+    }
+    std::istringstream input(settings);
     std::string line;
     while (std::getline(input, line)) {
         const std::size_t split = line.find('=');
@@ -65,6 +91,7 @@ void Game::loadPreferences() {
         if (key == "view") view = value == "terminal" ? View::Terminal : View::Office;
         else if (key == "motion") motion = value != "0";
         else if (key == "labels") labels = value != "0";
+        else if (key == "lastSlot" && validSlot(value)) lastSlot_=value;
         else if (key == "textScale") {
             const int scale = std::atoi(value.c_str());
             if (scale >= 100 && scale <= 200) textScale = std::min(150,scale);
@@ -81,6 +108,7 @@ void Game::savePreferences() {
     output<<"textScale="<<textScale<<"\n";
     output<<"motion="<<motion<<"\n";
     output<<"labels="<<labels<<"\n";
+    if(!lastSlot_.empty()) output<<"lastSlot="<<lastSlot_<<"\n";
     for(const auto& item:legacyAliases_) output<<"alias."<<item.first<<"="<<item.second<<"\n";
     std::string error;
     if(!storage::writePreferences(options_.preferencePath,output.str(),error)) notify(error,true);
@@ -91,12 +119,8 @@ bool Game::open(std::string& error) {
         notify(error, true);
         return false;
     }
-    pending_.reset();
-    hasLastCommand_ = false;
-    selectedCompany = 1;
-    page = Page::Dashboard;
-    selectedSector = state().companies.empty() ? "retail" : state().companies.front().sector;
-    notify("已恢复 " + savePath_ + " · 第 " + std::to_string(state().week) + " 周");
+    notify("已恢复 " + fileName(savePath_) + " · 第 " + std::to_string(state().week) + " 周");
+    opened();
     return true;
 }
 
@@ -105,15 +129,24 @@ bool Game::create(const std::string& sector, std::string& error) {
         notify(error, true);
         return false;
     }
+    notify("已创建 " + companyName(1) + " · 只有手动结算会进入下一周");
+    opened();
+    return true;
+}
+
+void Game::opened() {
     pending_.reset();
     hasLastCommand_ = false;
     selectedCompany = 1;
-    selectedSector = sector;
+    selectedSector = state().companies.front().sector;
     page = Page::Dashboard;
+    resourceUnit=0;
     terms = group::Terms();
     orderKind = "standard";
-    notify("已创建 " + companyName(1) + " · 只有手动结算会进入下一周");
-    return true;
+    if(options_.rememberSlot && validSlot(slot_) && lastSlot_!=slot_) {
+        lastSlot_=slot_;
+        savePreferences();
+    }
 }
 
 bool Game::reopen(std::string& error) {
@@ -121,7 +154,8 @@ bool Game::reopen(std::string& error) {
 }
 
 bool Game::forkTo(const std::string& branch, std::string& error) const {
-    return validSlot(branch) && session_.forkTo(slotPath(branch), error);
+    if(!validSlot(branch)) { error="分支槽名无效。"; return false; }
+    return session_.forkTo(branchPath(branch), error);
 }
 
 bool Game::openBranch(const std::string& branch, std::string& error) {
@@ -130,7 +164,7 @@ bool Game::openBranch(const std::string& branch, std::string& error) {
         notify(error, true);
         return false;
     }
-    const std::string nextPath = slotPath(branch);
+    const std::string nextPath = branchPath(branch);
     if (!session_.open(nextPath, error)) {
         notify(error, true);
         return false;
@@ -139,15 +173,23 @@ bool Game::openBranch(const std::string& branch, std::string& error) {
     savePath_ = nextPath;
     options_.slot=slot_;
     options_.savePath=nextPath;
-    selectedSector=state().companies.front().sector;
-    resourceUnit=0;
-    terms={};
-    orderKind="standard";
-    pending_.reset();
-    hasLastCommand_ = false;
-    selectedCompany = 1;
-    page = Page::Dashboard;
     notify("已打开分支 " + branch + "，旧预览已失效");
+    opened();
+    return true;
+}
+
+bool Game::importTo(const std::string& source,const std::string& slot,std::string& error) {
+    if(!validSlot(slot) || source.empty() || pending_) {
+        error="请先处理预览，并选择文件和新的有效槽名。";
+        return false;
+    }
+    auto extension=source.substr(source.find_last_of('.')+1);
+    for(char& c:extension) if(c>='A' && c<='Z') c+=('a'-'A');
+    const auto destination=branchPath(slot);
+    const bool copied=extension=="sav" ? groupstore::importLegacy(source,destination,error)
+                                        : groupstore::importSnapshot(source,destination,error);
+    if(!copied || !openBranch(slot,error)) return false;
+    if(!messageError_) notify("已导入新槽 " + slot + "，源文件保留。");
     return true;
 }
 
@@ -213,7 +255,7 @@ bool Game::commit(std::string& error) {
         return false;
     }
     if (!session_.commit(*pending_, error)) {
-        notify(error + " 原进度保持不变，可重新报价。", true);
+        notify(error + " 本次预览已保留。", true);
         return false;
     }
     pending_.reset();

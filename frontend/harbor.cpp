@@ -9,14 +9,14 @@ using std::to_string;
 void App::scanSlots() {
     slots_.clear(); slotError_.clear();
     int count=0;
-    char** names=SDL_GlobDirectory(slotDir_.empty()?".":slotDir_.c_str(),"gui-*.sqlite3",0,&count);
+    const auto& dir=game_->directory();
+    char** names=SDL_GlobDirectory(dir.empty()?".":dir.c_str(),"gui-*.sqlite3",0,&count);
     if(!names) {slotError_="无法读取存档目录";return;}
     for(int i=0;i<count;++i) {
         const std::string file=names[i];
-        if(file.size()<=12) continue;
-        const auto name=file.substr(4,file.size()-12);
+        const auto name=guiSlot(file);
         SDL_PathInfo info{};
-        if(validSlot(name) && SDL_GetPathInfo((slotDir_+file).c_str(),&info) && info.type==SDL_PATHTYPE_FILE)
+        if(!name.empty() && SDL_GetPathInfo(game_->branchPath(name).c_str(),&info) && info.type==SDL_PATHTYPE_FILE)
             slots_.push_back({name,info.modify_time});
     }
     SDL_free(names);
@@ -28,7 +28,8 @@ void App::pickSlot(const std::string& path) {
     Options opts=options_;
     opts.savePath=path;
     auto base=fileName(path);
-    opts.slot=base.size()>12 && base.substr(0,4)=="gui-"?base.substr(4,base.size()-12):base;
+    opts.slot=guiSlot(base);
+    if(opts.slot.empty()) opts.slot=base;
     auto next=std::unique_ptr<Game>(new Game(opts));
     std::string err;
     if(!next->open(err)) {
@@ -53,7 +54,7 @@ void App::newGame() {
     dialog_=Dialog::None;
     founder_.clear();slotError_.clear();compared_.clear();industryFilter_=0;
     newSlot_="main";
-    for(int i=2;exists(slotDir_+slotPath(newSlot_));++i) newSlot_="company-"+to_string(i);
+    for(int i=2;exists(game_->branchPath(newSlot_));++i) newSlot_="company-"+to_string(i);
     game_->selectedSector="retail";
     navigate(Page::Industries);
 }
@@ -62,7 +63,7 @@ void App::createCompany() {
     auto opts=options_;
     opts.slot=newSlot_;
     const bool custom=!game_->loaded() && !options_.savePath.empty() && !acceptance_ && newSlot_==options_.slot;
-    opts.savePath=custom?options_.savePath:slotDir_+slotPath(newSlot_);
+    opts.savePath=custom?options_.savePath:game_->branchPath(newSlot_);
     auto next=std::unique_ptr<Game>(new Game(opts));
     std::string err;
     if(!validSlot(newSlot_) || exists(opts.savePath)) {
@@ -127,8 +128,7 @@ void App::harbor() {
         by+=29;
     }
     choice("创办企业",Icon::Briefcase,!loaded,[this]{newGame();});
-    if(loaded || !slots_.empty()) choice("读取存档",Icon::Archive,false,[this]{showDialog(Dialog::Slots);});
-    else choice("经营指南",Icon::Book,false,[this]{showDialog(Dialog::Help);});
+    choice("读取存档",Icon::Archive,false,[this]{showDialog(Dialog::Slots);});
     if(!slotError_.empty()) r.label(slotError_,bx,by+12,buttonW,13,Coral,Align::Center,false,true);
     iconButton(Icon::Help,"经营指南",W()-132,26,44,[this]{showDialog(Dialog::Help);},Style::Glass);
     iconButton(Icon::Gear,"游戏设置",W()-76,26,44,[this]{showDialog(Dialog::Settings);},Style::Glass);
@@ -147,7 +147,7 @@ void App::slotDialog() {
     float y=a.y+116;
     if(slots_.empty()) r.label("这个目录里还没有游戏存档",x,y+45,w,16,Muted,Align::Center);
     for(const auto& item:slots_) {
-        const auto path=slotDir_+slotPath(item.name);
+        const auto path=game_->branchPath(item.name);
         bool current=game_->loaded() && path==game_->savePath();
         const bool hovered=hot("读取 "+item.name,{x,y,w,row(59)},[this,path]{pickSlot(path);});
         r.round(x,y,w,row(59),9,hovered?Foam:current?Cream:Linen);
@@ -161,7 +161,9 @@ void App::slotDialog() {
     finish(y);
     endArea(modalScroll_,maxModalScroll_);
     scrollbar(x+w+9,a.y+114,by-a.y-132,modalScroll_,maxModalScroll_);
-    r.label(slotError_,x,by+24,w-195,13,Warn,Align::Left,false,true);
+    button("导入副本…",x,by+6,164,44,[this]{chooseImport();},Style::Plain,Icon::Archive,!!selection_);
+    r.label(slotError_.empty()?"关闭源存档后导入，保留原件":slotError_,x+174,by+28,w-358,13,
+            slotError_.empty()?Muted:Warn,Align::Center,false,true);
     button("创办企业",x+w-174,by+6,174,44,[this]{newGame();},Style::Primary,Icon::Plus);
 }
 

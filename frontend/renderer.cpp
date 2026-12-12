@@ -1,4 +1,5 @@
 #include "renderer.hpp"
+#include "save.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -235,9 +236,17 @@ void Renderer::shadow(float x,float y,float w,float h,float radius,int strength)
 bool Renderer::screenshot(const std::string& path,std::string& error) {
     auto* surface=SDL_RenderReadPixels(renderer_,nullptr);
     if (!surface) { error=SDL_GetError(); return false; }
-    const bool saved=SDL_SaveBMP(surface,path.c_str());
-    if(!saved) error=SDL_GetError();
+    SDL_IOStream* stream=SDL_IOFromDynamicMem();
+    bool saved=stream && SDL_SaveBMP_IO(surface,stream,false);
     SDL_DestroySurface(surface);
+    if(saved) {
+        const auto length=SDL_GetIOSize(stream);
+        auto data=static_cast<const char*>(SDL_GetPointerProperty(SDL_GetIOProperties(stream),
+                    SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER,nullptr));
+        saved=data && length>0 && storage::writeNewFile(path,std::string(data,static_cast<std::size_t>(length)),error);
+    }
+    if(!saved && error.empty()) error=SDL_GetError();
+    if(stream) SDL_CloseIO(stream);
     return saved;
 }
 } // namespace gui

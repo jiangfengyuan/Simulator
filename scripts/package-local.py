@@ -2,23 +2,18 @@
 
 import argparse
 import hashlib
-import re
 import struct
 import tempfile
 import zipfile
 from pathlib import Path
 
+from project import ASSETS, FONT, FONT_SHA, ROOT, STEM
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = re.search(r"project\(Simulator\s+VERSION\s+([0-9.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")).group(1)
-STEM = f"Simulator-{VERSION}"
 MACHINE = {"x86": 0x14C, "x64": 0x8664, "arm64": 0xAA64}
 CLI = ("simulator_group.exe", "simulator.exe", "dx12_probe.exe")
 GUI = "simulator_gui.exe"
-ASSETS = ROOT / "frontend/assets"
-FONT = "NotoSansCJKsc-Regular.otf"
-FONT_SHA = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
 ASSET_TEXT = ("NotoSansSC-OFL.txt", "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
+NOTICES = tuple("licenses/" + name + ".txt" for name in ("NOTICE", "freetype", "harfbuzz", "plutosvg", "plutovg"))
 # Release DLLs from the two pinned VC archives in docs/packaging.md.
 DLL_SHA = {
     "SDL3.dll": {
@@ -70,11 +65,13 @@ def sources(names):
         "cmake/*.cmake", "src/*.cpp", "src/*.hpp", "tests/*.cpp", "tests/*.cmake", "tests/*.py",
         "tests/fixtures/*.json", "scripts/*.ps1", "scripts/*.py", "docs/*.md", "docs/kimi/*.md",
         "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/validate_assets.py",
+        "frontend/macos/*.svg", "frontend/macos/*.swift", "frontend/macos/*.plist.in",
+        ".github/workflows/*.yml",
     )
     files = set(required)
     for pattern in patterns:
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
-    files.update("frontend/assets/" + n for n in names)
+    files.update("frontend/assets/" + n for n in (*names, *NOTICES))
     return {name: check_file(ROOT, ROOT / name) for name in files}
 
 

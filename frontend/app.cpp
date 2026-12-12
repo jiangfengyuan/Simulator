@@ -1,9 +1,9 @@
 #include "app.hpp"
+#include "paths.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <iostream>
-#include <fstream>
 #include <stdexcept>
 
 namespace gui {
@@ -11,8 +11,6 @@ bool exists(const std::string& path) {
     SDL_PathInfo info{};
     return SDL_GetPathInfo(path.c_str(),&info);
 }
-std::string fileName(const std::string& path) { return path.substr(path.find_last_of("/\\")+1); }
-std::string directoryOf(const std::string& path) { return path.substr(0,path.find_last_of("/\\")+1); }
 int sectorIndex(const std::string& id) {
     // Business marks are stable, independent of the catalogue display order.
     static const char* ids[]={"agriculture","mining","manufacturing","energy","environment","construction",
@@ -90,7 +88,6 @@ App::~App() {
     renderer_.reset();
     if (sdlRenderer_) SDL_DestroyRenderer(sdlRenderer_);
     if (window_) SDL_DestroyWindow(window_);
-    SDL_Quit();
 }
 
 bool App::initialize(const Options& options, std::string& error) {
@@ -101,11 +98,15 @@ bool App::initialize(const Options& options, std::string& error) {
         error = "本构建没有演示适配器；请省略 --demo 使用真实经营存档。";
         return false;
     }
-    SDL_SetAppMetadata("Simulator", SIMULATOR_VERSION, "com.jiangfengyuan.Simulator");
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+#ifdef __APPLE__
+    SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI,"composition"); // Cocoa owns the candidate list.
+#endif
+    SDL_SetAppMetadata("Simulator", SIMULATOR_VERSION, SIMULATOR_IDENTIFIER);
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_Init(SDL_INIT_VIDEO)) {
         error = std::string("SDL3 视频初始化失败：") + SDL_GetError();
         return false;
     }
+    if(!resolvePaths(options_,error)) return false;
     window_ = SDL_CreateWindow("商海   ·   企业经营模拟", width_, height_, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window_) {
         error = std::string("创建原生窗口失败：") + SDL_GetError();
@@ -126,28 +127,37 @@ bool App::initialize(const Options& options, std::string& error) {
         return false;
     }
     backend_ = SDL_GetRendererName(sdlRenderer_) ? SDL_GetRendererName(sdlRenderer_) : "未知";
+    if(backend && backend_!=backend) {
+        error="实际渲染器不匹配，期望 " + std::string(backend) + "，得到 " + backend_;
+        return false;
+    }
     SDL_SetRenderVSync(sdlRenderer_, 1);
     SDL_SetRenderDrawBlendMode(sdlRenderer_, SDL_BLENDMODE_BLEND);
     const char* base = SDL_GetBasePath();
-    const std::string assets = std::string(base ? base : "") + "assets";
+    if(!base || !*base) {
+        error=std::string("无法定位应用资源：")+SDL_GetError();
+        return false;
+    }
+    const std::string assets = joinPath(base,"assets");
     renderer_.reset(new Renderer(sdlRenderer_, assets, options.textScale));
     if (!renderer_->ready()) {
         error = renderer_->error();
         return false;
     }
     updateLayout(width_,height_);
-    if (options.acceptance) SDL_CreateDirectory(options.outputDirectory.c_str());
-    game_.reset(new Game(options));
+    game_.reset(new Game(options_));
     renderer_->setTextScale(game_->textScale);
     home_=!(options.direct || options.acceptance);
-    slotDir_=directoryOf(game_->savePath());
     newSlot_=options.slot;
     if(home_) {
         scanSlots();
-        if(!slots_.empty()) pickSlot(slotDir_+slotPath(slots_.front().name));
+        if(options_.rememberSlot && game_->hasLastSlot() && exists(game_->savePath())) pickSlot(game_->savePath());
+        else if(!slots_.empty()) pickSlot(game_->branchPath(slots_.front().name));
         home_=true;
-    } else if (options.acceptance) {
-        if(!game_->create(options.start,error)) return false; // exclusively create a disposable slot
+    } else if (options.acceptance || options.benchmarkSeconds) {
+        if(!game_->create(options_.start,error)) return false; // exclusively create a disposable slot
+    } else if(!options_.importPath.empty()) {
+        if(!game_->importTo(options_.importPath,options_.slot,error)) return false;
     } else if (exists(game_->savePath())) {
         if(!game_->open(error)) return false;
     } else if (!options.start.empty()) {
@@ -158,14 +168,14 @@ bool App::initialize(const Options& options, std::string& error) {
         buildAcceptance();
     }
     if(game_->loaded()) afterLoad();
-    std::cout << "Renderer: " << backend_ << "\nSave: " << game_->savePath() << "\n";
+    std::cout << "Renderer: " << backend_ << "\nSave: " << game_->savePath()
+              << "\nPreferences: " << game_->options().preferencePath << "\nAssets: " << assets << std::endl;
     return true;
 }
 
 
 void App::replaceGame(const Options& options) {
     game_.reset(new Game(options));
-    slotDir_=directoryOf(game_->savePath());
     policy_={}; deskFile_.clear(); home_=false;
     map_={};parents_.clear();centerMap();managerHistory_={};offers_.clear();
     scroll_=modalScroll_=0; focus_=-1; dialog_=Dialog::None;
@@ -180,7 +190,6 @@ void App::afterLoad() {
     renderer_->setTextScale(game_->textScale);
     policy_=game_->company(game_->selectedCompany)->policy;
     comparisonPath_.clear(); comparisonSlot_.clear();
-    slotDir_=directoryOf(game_->savePath());
     orderTab_=managerTab_=groupTab_=financeTab_=reportTab_=0;
     selectedContract_=0; amount_=10000; lots_=1;
     noticeId_=game_->notification(); noticeTime_=0; slotError_.clear();
@@ -189,8 +198,13 @@ void App::afterLoad() {
 }
 
 void App::capture(const std::string& name) {
-    SDL_CreateDirectory(options_.outputDirectory.c_str());
-    screenshotPath_=options_.outputDirectory+"/"+name+".bmp";
+    if(!SDL_CreateDirectory(options_.outputDirectory.c_str())) {
+        const auto issue=std::string("无法创建截图目录：")+SDL_GetError();
+        if(acceptance_) throw std::runtime_error(issue);
+        game_->notify(issue,true);
+        return;
+    }
+    screenshotPath_ = joinPath(options_.outputDirectory, name + (name=="manual-screenshot" ? "-"+uniqueTag() : "") + ".bmp");
 }
 
 void App::resize(int width,int height) {
@@ -203,17 +217,19 @@ void App::updateLayout(int width,int height) {
     const float shrink=std::min(1.f,std::max(1640.f/width,930.f/height));
     const float factor=std::max(shrink,std::max(1056.f/width,646.f/height));
     width_=int(std::round(width*factor)); height_=int(std::round(height*factor));
-    SDL_SetRenderLogicalPresentation(sdlRenderer_,width_,height_,SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    if(!SDL_SetRenderLogicalPresentation(sdlRenderer_,width_,height_,SDL_LOGICAL_PRESENTATION_LETTERBOX))
+        throw std::runtime_error(SDL_GetError());
     int w=width,h=height;
-    SDL_GetRenderOutputSize(sdlRenderer_,&w,&h);
-    renderer_->setDensity(std::min(w/W(),h/H()));
+    if(SDL_GetRenderOutputSize(sdlRenderer_,&w,&h) && w>0 && h>0)
+        renderer_->setDensity(std::min(w/W(),h/H()));
+    inputCaret_={};
     // The first resize is issued before the save session and HUD exist.
     if(game_) shiftMap(0,0);
     panning_=false;
     hotspots_.clear();
 }
 
-void App::injectKey(SDL_Scancode key, SDL_Keymod modifiers) {
+void App::injectKey(SDL_Scancode key, SDL_Keymod modifiers,bool repeat) {
     SDL_Event event;
     SDL_zero(event);
     event.type = SDL_EVENT_KEY_DOWN;
@@ -223,27 +239,45 @@ void App::injectKey(SDL_Scancode key, SDL_Keymod modifiers) {
     event.key.key = SDL_GetKeyFromScancode(key, modifiers, false);
     event.key.mod = modifiers;
     event.key.down = true;
+    event.key.repeat = repeat;
     SDL_PushEvent(&event);
 }
 
+bool App::drawFrame() {
+    if(SDL_GetWindowFlags(window_)&SDL_WINDOW_MINIMIZED) {
+        SDL_WaitEventTimeout(nullptr,150);
+        return false;
+    }
+    if(selection_) finishImport();
+    if (acceptance_ && !acceptanceDone_) runAcceptanceStep();
+    frame();
+    if (!screenshotPath_.empty()) {
+        std::string error;
+        if (!renderer_->screenshot(screenshotPath_, error)) {
+            std::cerr << "Screenshot failed: " << error << "\n";
+            if(acceptance_ || options_.benchmarkSeconds) throw std::runtime_error(error);
+            game_->notify("截图失败："+error,true);
+        } else {
+            std::cout << "Screenshot: " << screenshotPath_ << "\n";
+            if(!acceptance_ && !options_.benchmarkSeconds) game_->notify("截图已保存到 "+screenshotPath_);
+        }
+        screenshotPath_.clear();
+    }
+    if(!SDL_RenderPresent(sdlRenderer_)) throw std::runtime_error(SDL_GetError());
+    if(!acceptance_) SDL_Delay(game_->motion && (home_ || (game_->page==Page::Dashboard && game_->view==View::Office)) ? 12 : 25);
+    return true;
+}
+
 int App::run() {
+#ifdef __APPLE__
+    if(options_.benchmarkSeconds) return benchmark();
+#endif
     bool quit = false;
     int frames = 0;
     while (!quit) {
         events(quit);
         if (quit || quitting_) break;
-        if (acceptance_ && !acceptanceDone_) runAcceptanceStep();
-        frame();
-        if (!screenshotPath_.empty()) {
-            std::string error;
-            if (!renderer_->screenshot(screenshotPath_, error)) {
-                std::cerr << "Screenshot failed: " << error << "\n";
-                return 2;
-            }
-            std::cout << "Screenshot: " << screenshotPath_ << "\n";
-            screenshotPath_.clear();
-        }
-        SDL_RenderPresent(sdlRenderer_);
+        if(!drawFrame()) continue;
         if (options_.quitAfterFrames > 0 && ++frames >= options_.quitAfterFrames) {
             if (options_.expectedWeek > 0 && (!game_->loaded() || game_->state().week != options_.expectedWeek)) throw std::runtime_error("进程重启后的周次不符合预期");
             if (options_.expectedCash >= 0 && (!game_->loaded() || game_->desk().cash != options_.expectedCash)) throw std::runtime_error("进程重启后的现金不符合预期");
@@ -251,8 +285,9 @@ int App::run() {
             quit = true;
         }
         if (acceptanceDone_) quit = true;
-        if(!acceptance_) SDL_Delay(game_->motion && (home_ || (game_->page==Page::Dashboard && game_->view==View::Office)) ? 12 : 25);
     }
+    if(acceptance_ && !acceptanceDone_) throw std::runtime_error("验收在完成前中断");
+    if(frames<options_.quitAfterFrames) throw std::runtime_error("重启检查在完成前中断");
     return 0;
 }
 
@@ -323,6 +358,8 @@ void App::confirm() {
     }
 }
 void App::settle() {
+    // A callback retained from a previous frame cannot confirm a second week.
+    if(dialog_!=Dialog::Settle || game_->pending() || input_!=Input::None) return;
     std::string error;
     if(!game_->settle(error)) return;
     navigate(Page::Reports);
@@ -356,11 +393,18 @@ void App::events(bool& quit) {
     };
     SDL_Event e;
     while(SDL_PollEvent(&e)) {
-        if(e.type==SDL_EVENT_QUIT) quit=true;
-        else if(e.type==SDL_EVENT_WINDOW_RESIZED || e.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+        // Acceptance may have a second window on the same save.
+        auto* target=SDL_GetWindowFromEvent(&e);
+        if(target && target!=window_) continue;
+        if(e.type==SDL_EVENT_QUIT || e.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) { quit=true; return; }
+        else if(e.type==SDL_EVENT_WINDOW_RESIZED || e.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+                e.type==SDL_EVENT_WINDOW_DISPLAY_CHANGED || e.type==SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED ||
+                e.type==SDL_EVENT_WINDOW_RESTORED || e.type==SDL_EVENT_DID_ENTER_FOREGROUND) {
             int w=0,h=0;
             SDL_GetWindowSize(window_,&w,&h);
             updateLayout(w,h);
+        } else if(options_.benchmarkSeconds) {
+            if(e.type==SDL_EVENT_KEY_DOWN && e.key.scancode==SDL_SCANCODE_ESCAPE) quit=true;
         } else if(e.type==SDL_EVENT_KEY_DOWN && (!e.key.repeat || input_!=Input::None)) {
             const auto oldPage=game_->page;
             const auto oldView=game_->view;
@@ -381,17 +425,29 @@ void App::events(bool& quit) {
             type(e.text.text);
         } else if(e.type==SDL_EVENT_TEXT_EDITING && input_!=Input::None) {
             editing_=e.edit.text?e.edit.text:"";
-        } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST) {
-            panning_=false;
+            compositionStart_=e.edit.start;
+        } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST || e.type==SDL_EVENT_WINDOW_MINIMIZED ||
+                  e.type==SDL_EVENT_WILL_ENTER_BACKGROUND) {
+            panning_=dragged_=false;
+            pressedName_.clear();
+            focus_=-1;
+            if(input_!=Input::None) {
+                SDL_ClearComposition(window_);
+                editing_.clear();
+                inputCaret_={};
+            }
+        } else if(e.type==SDL_EVENT_WINDOW_FOCUS_GAINED && input_!=Input::None) {
+            inputCaret_={};
+            if(!SDL_TextInputActive(window_) && !SDL_StartTextInput(window_)) inputError_=SDL_GetError();
         } else if(e.type==SDL_EVENT_MOUSE_MOTION) {
-            SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e);
+            if(!SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e)) continue;
             if(panning_ && onMap()) {
                 if(std::hypot(e.motion.x-downX_,e.motion.y-downY_)>5) dragged_=true;
                 if(dragged_) shiftMap(e.motion.x-mouseX_,e.motion.y-mouseY_);
             }
             mouseX_=e.motion.x; mouseY_=e.motion.y;
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button==SDL_BUTTON_LEFT) {
-            SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e);
+            if(!SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e)) continue;
             mouseX_=e.button.x; mouseY_=e.button.y;
             int hit=controlAtMouse();
             if(onMap() && mouseY_>=top() && mouseY_<bottom()) {
@@ -400,16 +456,20 @@ void App::events(bool& quit) {
             } else press(hit);
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && panning_) {
             panning_=false;
-            SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e);
+            if(!SDL_ConvertEventToRenderCoordinates(sdlRenderer_,&e)) continue;
             mouseX_=e.button.x; mouseY_=e.button.y;
             int hit=controlAtMouse();
             if(!dragged_ && hit>=0 && onMap() && pressedName_==hotspots_[hit].label) press(hit);
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button==SDL_BUTTON_RIGHT && onMap()) {
             leavePlace();hotspots_.clear();
         } else if(e.type==SDL_EVENT_MOUSE_WHEEL) {
-            float delta=e.wheel.y*(e.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?1:-1);
-            if(onMap()) zoom(delta*.15f,mouseX_<0?W()/2:mouseX_,mouseY_<top()?H()/2:mouseY_);
-            else scroll(int(std::round(delta*64)));
+            const float delta=e.wheel.y*(e.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?-1:1);
+            if(onMap()) {
+                float x=0,y=0;
+                if(!SDL_RenderCoordinatesFromWindow(sdlRenderer_,e.wheel.mouse_x,e.wheel.mouse_y,&x,&y)) continue;
+                if(y<top() || y>=bottom()) {x=W()/2; y=(top()+bottom())/2;}
+                zoom(delta*.15f,x,y);
+            } else scroll(int(std::round(-delta*64)));
         }
     }
 }
@@ -417,6 +477,14 @@ void App::events(bool& quit) {
 void App::key(const SDL_KeyboardEvent& e) {
     const auto k=e.scancode;
     const bool alt=(e.mod&SDL_KMOD_ALT)!=0;
+#ifdef __APPLE__
+    if(input_==Input::None && (e.mod&SDL_KMOD_GUI)) {
+        if(k==SDL_SCANCODE_COMMA && !game_->pending() && dialog_==Dialog::None) showDialog(Dialog::Settings);
+        else if(k==SDL_SCANCODE_S && (e.mod&SDL_KMOD_SHIFT)) capture("manual-screenshot");
+        else if(k==SDL_SCANCODE_W || k==SDL_SCANCODE_Q) quitting_=true;
+        return; // System shortcuts must not type into the game or activate map keys.
+    }
+#endif
     if(k==SDL_SCANCODE_F11) {capture("manual-screenshot");return;}
     if(alt && k==SDL_SCANCODE_RETURN) {
         SDL_SetWindowFullscreen(window_,!(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN));return;
@@ -501,11 +569,24 @@ void App::key(const SDL_KeyboardEvent& e) {
 void App::activateInput(Input target,const std::string& value) {
     input_=target; inputValue_=value; cursor_=value.size();
     inputError_.clear(); editing_.clear(); selectAll_=!value.empty(); focus_=-1;
-    float wx=0,wy=0;
-    SDL_RenderCoordinatesToWindow(sdlRenderer_,W()/2-200,H()/2+12,&wx,&wy);
-    SDL_Rect caret={int(wx),int(wy),360,30};
-    SDL_SetTextInputArea(window_,&caret,0);
-    SDL_StartTextInput(window_);
+    inputCaret_={};
+    if(!SDL_StartTextInput(window_)) inputError_=SDL_GetError();
+}
+
+void App::positionIME(float x,float top,float bottom) {
+    // SDL 3.2 Cocoa positions candidates from the rectangle itself. A caret-sized
+    // rectangle also works on backends that add the cursor offset to rect.x.
+    float left=0,y=0,right=0,end=0;
+    if(!SDL_RenderCoordinatesToWindow(sdlRenderer_,x,top,&left,&y) ||
+       !SDL_RenderCoordinatesToWindow(sdlRenderer_,x+2,bottom,&right,&end)) {
+        inputError_=SDL_GetError();
+        return;
+    }
+    const SDL_Rect rect={int(std::round(left)),int(std::round(y)),
+                         std::max(1,int(std::round(right-left))),std::max(1,int(std::round(end-y)))};
+    if(SDL_RectsEqual(&inputCaret_,&rect)) return;
+    if(SDL_SetTextInputArea(window_,&rect,0)) inputCaret_=rect;
+    else inputError_=SDL_GetError();
 }
 
 void App::cancelInput() {
@@ -535,7 +616,13 @@ void App::editKey(const SDL_KeyboardEvent& e) {
     if(k==SDL_SCANCODE_RETURN || k==SDL_SCANCODE_KP_ENTER) {commitInput();return;}
     if(e.mod&(SDL_KMOD_CTRL|SDL_KMOD_GUI)) {
         if(k==SDL_SCANCODE_A) { selectAll_=true; cursor_=inputValue_.size(); }
-        if(k==SDL_SCANCODE_C && selectAll_) SDL_SetClipboardText(inputValue_.c_str());
+        if((k==SDL_SCANCODE_C || k==SDL_SCANCODE_X) && selectAll_) {
+            if(!SDL_SetClipboardText(inputValue_.c_str())) inputError_=SDL_GetError();
+            else if(k==SDL_SCANCODE_X) { inputValue_.clear(); cursor_=0; selectAll_=false; }
+        }
+        if(k==SDL_SCANCODE_LEFT || k==SDL_SCANCODE_RIGHT) {
+            cursor_=k==SDL_SCANCODE_LEFT?0:inputValue_.size();selectAll_=false;
+        }
         if(k==SDL_SCANCODE_V) {
             char* data=SDL_GetClipboardText();
             if(data) { type(data); SDL_free(data); }
@@ -561,6 +648,7 @@ void App::editKey(const SDL_KeyboardEvent& e) {
 }
 
 void App::commitInput() {
+    if(!editing_.empty()) return;
     const auto& v=inputValue_;
     if(input_==Input::Alias) {
         if(!game_->setCompanyName(game_->selectedCompany,v)) {inputError_=game_->message();return;}
@@ -572,7 +660,7 @@ void App::commitInput() {
         if(input_==Input::Branch) branchSlot_=v;
         if(input_==Input::Compare) {comparisonSlot_=v;comparisonPath_.clear();}
         if(input_==Input::NewSlot) {
-            if(exists(slotDir_+slotPath(v))) {inputError_="此存档已存在，请换一个名称";return;}
+            if(exists(game_->branchPath(v))) {inputError_="此存档已存在，请换一个名称";return;}
             newSlot_=v;
         }
     } else {

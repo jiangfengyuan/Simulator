@@ -11,6 +11,7 @@ env:
 
 jobs:
   core:
+    name: Core / ${{ matrix.preset }}
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +65,7 @@ jobs:
           if-no-files-found: error
 
   exchange:
+    name: 26 weeks / ${{ matrix.from }} to ${{ matrix.preset }}
     needs: core
     strategy:
       fail-fast: false
@@ -98,3 +100,70 @@ jobs:
           ${{ matrix.python }} tests/compare_builds.py resume --exe ${{ matrix.cli }} --seed exchange/seed --out received
           ${{ matrix.python }} tests/compare_builds.py export --run received --out actual.json
           ${{ matrix.python }} tests/compare_builds.py compare --expected exchange/reference.json --actual actual.json --require-cross
+
+  mac-gui:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify arm64 bundle, GUI session and offline source rebuild
+        run: |
+          test "$(uname -m)" = arm64
+          python3 scripts/prepare-macos.py
+          cmake --preset mac-arm64-gui
+          cmake --build --preset mac-arm64-gui --parallel 3
+          ctest --preset mac-arm64-gui --output-on-failure --no-tests=error
+          python3 scripts/package-macos.py package build/mac-arm64-gui/frontend/Simulator.app
+          python3 scripts/package-local.py
+          cache="$PWD/build/deps/downloads"
+          ditto -x -k out/*-source.zip "$RUNNER_TEMP/source build"
+          cd "$RUNNER_TEMP/source build"
+          python3 scripts/prepare-macos.py --cache "$cache" --offline
+          cmake --preset mac-arm64-gui
+          cmake --build --preset mac-arm64-gui --parallel 3
+          ctest --preset mac-arm64-gui --output-on-failure --no-tests=error
+
+  windows-gui:
+    name: Windows GUI / ${{ matrix.arch }}
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86, arm64]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check pinned Visual C++ development archives
+        shell: pwsh
+        run: |
+          $packages = @(
+            @{ Repo = 'SDL'; Version = '3.2.16'; File = 'SDL3-devel-3.2.16-VC.zip'; SHA = '05c63e401c388cf3cc822d57d28753301428895677b495a43c2e9ac5f0fa84ff' },
+            @{ Repo = 'SDL_ttf'; Version = '3.2.2'; File = 'SDL3_ttf-devel-3.2.2-VC.zip'; SHA = '67805c5babfc49ca0c56882dc9b8cabbcdd1e6f9edde10ddac91ddb38f3afb8c' }
+          )
+          foreach ($p in $packages) {
+            $file = Join-Path $env:RUNNER_TEMP $p.File
+            $uri = "https://github.com/libsdl-org/$($p.Repo)/releases/download/release-$($p.Version)/$($p.File)"
+            Invoke-WebRequest -Uri $uri -OutFile $file -MaximumRetryCount 2
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $p.SHA) {
+              throw "Changed SDL archive: $file"
+            }
+            Expand-Archive -LiteralPath $file -DestinationPath third_party
+          }
+      - name: Build GUI and validate PE, runtime DLLs and assets
+        shell: bash
+        run: |
+          python scripts/prepare-macos.py --assets-only
+          arch=${{ matrix.arch }}
+          dir="build/gui-$arch"
+          cmake --preset "win-$arch" -B "$dir" -DSIMULATOR_BUILD_GUI=ON
+          cmake --build "$dir" --config Release --parallel 3
+          python frontend/tools/validate_assets.py --runtime "$dir/frontend/Release/assets"
+          python scripts/package-local.py "--$arch" "$dir/Release" "--gui-$arch" "$dir"
+      - name: Exercise x64 and WoW64 builds on Windows
+        if: matrix.arch != 'arm64'
+        shell: bash
+        run: ctest --test-dir build/gui-${{ matrix.arch }} -C Release --output-on-failure --no-tests=error

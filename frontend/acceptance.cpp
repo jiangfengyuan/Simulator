@@ -4,7 +4,7 @@
 
 #include <chrono>
 #include <cmath>
-#include <fstream>
+#include "save.hpp"
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -20,10 +20,12 @@ void App::accept(bool condition, const std::string& description) {
 void App::screenshotStep(const std::string& name) {
     if(!screenshotPath_.empty()) throw std::runtime_error("同一帧不能覆盖上一张验收截图");
     capture(name);
-    acceptanceReport_ += "[截图] " + options_.outputDirectory + "/" + name + ".bmp\n";
+    acceptanceReport_ += "[截图] " + screenshotPath_ + "\n";
 }
 
 void App::buildAcceptance() {
+    // A second independent Game and SDL window retain a real, stale quote.
+    auto peer=std::make_shared<App>();
     acceptanceSteps_.push_back([this] {
         accept(game_->loaded() && game_->state().week == 1 && game_->desk().cash == 120000, "零售真实开局现金 120,000 元");
         place(Place::Desk);
@@ -31,7 +33,19 @@ void App::buildAcceptance() {
         accept(game_->pending() && game_->pending()->effects().allowed, "办公室普通单预览由内核允许");
         screenshotStep("office-preview");
     });
-    acceptanceSteps_.push_back([this] {
+    acceptanceSteps_.push_back([this,peer] {
+        Options second=options_;
+        second.acceptance=false;
+        second.direct=true;
+        second.start.clear();
+        second.width=900;
+        second.height=600;
+        std::string error;
+        if(!peer->initialize(second,error)) throw std::runtime_error(error);
+        peer->game_->previewOrder("standard");
+        accept(peer->window_!=window_ && peer->game_->pending() &&
+               peer->game_->savePath()==game_->savePath() && peer->drawFrame(),
+               "第二个原生窗口从同一存档取得独立预览");
         injectKey(SDL_SCANCODE_F2);
     });
     acceptanceSteps_.push_back([this] {
@@ -40,9 +54,20 @@ void App::buildAcceptance() {
         screenshotStep("terminal-preview");
         injectKey(SDL_SCANCODE_C, SDL_KMOD_ALT);
     });
-    acceptanceSteps_.push_back([this] {
+    acceptanceSteps_.push_back([this,peer] {
         accept(!game_->pending() && game_->desk().cash == 112400 && game_->state().week == 1, "终端键盘确认后签单现金 112,400 元且不推进周次");
         std::string error;
+        const auto quote=peer->game_->pending();
+        accept(!peer->game_->commit(error) && error.find("重新加载")!=std::string::npos &&
+               peer->game_->pending()==quote && peer->game_->desk().cash==120000,
+               "另一个窗口拒绝过期提交，提示重新加载并保留原预览");
+        peer->capture("stale-window");
+        peer->drawFrame();
+        for(int i=0;i<int(peer->hotspots_.size());++i) {
+            if(peer->hotspots_[i].label=="重新加载") { peer->press(i);break; }
+        }
+        accept(!peer->game_->pending() && peer->game_->desk().cash==112400,
+               "重新加载后第二窗口只看见一次扣款");
         accept(!game_->commit(error) && game_->desk().cash == 112400 && game_->state().contracts.size() == 1, "重复确认被拒绝且不会重复扣款");
         dialog_ = Dialog::Settle;
         screenshotStep("settle-confirmation");
@@ -139,6 +164,44 @@ void App::buildAcceptance() {
     acceptanceSteps_.push_back([this] {
         game_->setTextScale(150);
         renderer_->setTextScale(150);
+        activateInput(Input::Founder,"旧名");
+        SDL_Event e{};
+        e.type=SDL_EVENT_TEXT_EDITING;
+        e.edit.windowID=SDL_GetWindowID(window_);
+        e.edit.text="pin";e.edit.start=2;
+        SDL_PushEvent(&e);
+        injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(editing_=="pin" && input_==Input::Founder && inputValue_=="旧名",
+               "模拟拼音组合时回车交给输入法，未提交名称");
+        screenshotStep("ime-composition");
+        SDL_Event e{};
+        e.type=SDL_EVENT_TEXT_INPUT;
+        e.text.windowID=SDL_GetWindowID(window_);
+        e.text.text="拼音 港";
+        SDL_PushEvent(&e);
+        injectKey(SDL_SCANCODE_LEFT);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(inputValue_=="拼音 港" && cursor_==std::string("拼音 ").size() && editing_.empty(),
+               "模拟中文上屏替换选区，左移按 UTF-8 字符边界定位");
+        screenshotStep("ime-committed");
+    });
+    acceptanceSteps_.push_back([this] {
+        // Check the area after the new text has actually been laid out and drawn.
+        SDL_Rect area{};int cursor=0;
+        float x=0,y=0;
+        const bool positioned=SDL_GetTextInputArea(window_,&area,&cursor) &&
+            SDL_RenderCoordinatesFromWindow(sdlRenderer_,float(area.x+cursor),float(area.y),&x,&y);
+        const auto expected=W()/2-329+24+14+renderer_->measure("拼音 ",18).width;
+        accept(positioned && area.h>0 && std::abs(x-expected)<2 && std::abs(y-(H()/2-18))<2,
+               "900×600，150% 字号下输入法矩形与可见光标坐标一致");
+        injectKey(SDL_SCANCODE_A,SDL_KMOD_GUI);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(selectAll_ && inputValue_=="拼音 港","Command+A 保留并选中中文文本");
+        cancelInput();
         activateInput(Input::Alias,"岚岫城市生活服务与跨境供应链控股集团有限公司总部");
         screenshotStep("company-rename");
         injectKey(SDL_SCANCODE_RETURN);
@@ -178,6 +241,8 @@ void App::buildAcceptance() {
     });
     acceptanceSteps_.push_back([this] {
         accept(focus_==1 && hotspots_[1].label=="结算本周","第二次 Tab 到达结算按钮");
+        injectKey(SDL_SCANCODE_RETURN);
+        injectKey(SDL_SCANCODE_RETURN,SDL_KMOD_NONE,true);
         injectKey(SDL_SCANCODE_RETURN);
     });
     acceptanceSteps_.push_back([this] {
@@ -221,8 +286,8 @@ void App::buildAcceptance() {
     acceptanceSteps_.push_back([this] {
         const std::string branch = "factory-branch-" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         std::string error;
-        comparisonPath_ = options_.outputDirectory + "/" + branch + ".sqlite3";
-        accept(game_->session().forkTo(comparisonPath_, error), "从同一周创建隔离的沙盒对照分支");
+        comparisonPath_ = game_->branchPath(branch);
+        accept(game_->forkTo(branch, error), "从同一周创建隔离的沙盒对照分支");
         comparisonSlot_ = branch;
         game_->page = Page::Sandbox;
         screenshotStep("sandbox-comparison");
@@ -316,7 +381,24 @@ void App::buildAcceptance() {
         screenshotStep("expansion");
         injectKey(SDL_SCANCODE_H);
     });
+    auto wheel=[this](SDL_MouseWheelDirection direction) {
+        SDL_Event event{};
+        event.type=SDL_EVENT_MOUSE_WHEEL;
+        event.wheel.windowID=SDL_GetWindowID(window_);
+        event.wheel.y=1;
+        event.wheel.direction=direction;
+        SDL_RenderCoordinatesToWindow(sdlRenderer_,W()/2,(top()+bottom())/2,
+                                      &event.wheel.mouse_x,&event.wheel.mouse_y);
+        SDL_PushEvent(&event);
+    };
+    acceptanceSteps_.push_back([wheel]{wheel(SDL_MOUSEWHEEL_NORMAL);});
+    acceptanceSteps_.push_back([this,wheel]{
+        accept(onMap() && std::abs(zoom_-1.15f)<.001f,"滚轮向上在指针处放大园区");
+        wheel(SDL_MOUSEWHEEL_FLIPPED);
+    });
     acceptanceSteps_.push_back([this]{
+        accept(std::abs(zoom_-1)<.001f,"反向滚动按 SDL 标志反转一次");
+        centerMap();
         injectKey(SDL_SCANCODE_EQUALS);
     });
     acceptanceSteps_.push_back([this]{
@@ -527,8 +609,10 @@ void App::buildAcceptance() {
     acceptanceSteps_.push_back([this] {
         accept(dialog_==Dialog::Settle && game_->state().week==1,"点击一次结算只打开确认框");
     });
-    acceptanceSteps_.push_back([click] { click("结算本周"); });
+    acceptanceSteps_.push_back([click] { click("结算本周");click("结算本周"); });
     acceptanceSteps_.push_back([this] {
+        settle(); // Simulate a delayed callback after the confirmation dialog has closed.
+        accept(game_->state().reports.size()==1,"双击及延迟到达的确认事件不能再次结算");
         accept(game_->state().week==2 && game_->desk().cash==125080,"园区鼠标操作完整结算零售首周");
         injectKey(SDL_SCANCODE_ESCAPE);
     });
@@ -548,7 +632,7 @@ void App::buildAcceptance() {
     });
     acceptanceSteps_.push_back([this]{
         std::string err;
-        const auto path=slotDir_+slotPath("regular-"+game_->slot());
+        const auto path=game_->branchPath("regular-"+game_->slot());
         accept(game_->session().forkTo(path,err),"通关后复制普通沙盒分支");
         play::Session regular;
         group::Command cmd;cmd.verb="sandbox";
@@ -660,22 +744,46 @@ void App::buildAcceptance() {
     acceptanceSteps_.push_back([this]{
         resize(1280,720);showDialog(Dialog::Settings);screenshotStep("display-options");
     });
+#ifdef __APPLE__
+    acceptanceSteps_.push_back([this]{
+        showDialog(Dialog::None);
+        injectKey(SDL_SCANCODE_COMMA,SDL_KMOD_GUI);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(dialog_==Dialog::Settings,"Command+逗号打开设置");
+        injectKey(SDL_SCANCODE_S,SDL_Keymod(SDL_KMOD_GUI|SDL_KMOD_SHIFT));
+    });
+    acceptanceSteps_.push_back([this]{
+        injectKey(SDL_SCANCODE_F11);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!screenshotPath_.empty(),"F11 已请求保存当前帧");
+    });
+    acceptanceSteps_.push_back([this]{
+        int count=0;
+        auto files=SDL_GlobDirectory(options_.outputDirectory.c_str(),"manual-screenshot-*.bmp",0,&count);
+        SDL_free(files);
+        accept(count==2,"Command+Shift+S 与 F11 输出两个独立截图");
+    });
+#endif
     acceptanceSteps_.push_back([this]{
         setScale();resize(1280,720);
         showDialog(Dialog::Help);screenshotStep("help");
     });
     acceptanceSteps_.push_back([this] {
         acceptanceReport_ += "渲染后端：" + backend_ + "\n零售与制造均使用 play::Session 真实存档。\n";
-        std::ofstream report(options_.outputDirectory + "/acceptance.txt", std::ios::binary | std::ios::trunc);
-        report << acceptanceReport_;
+        std::string error;
+        if(!storage::writeNewFile(joinPath(options_.outputDirectory,"acceptance.txt"),acceptanceReport_,error))
+            throw std::runtime_error(error);
         acceptanceDone_ = true;
     });
 }
 
 void App::runAcceptanceStep() {
     if (options_.acceptanceLimit > 0 && acceptanceStep_ >= options_.acceptanceLimit) {
-        std::ofstream report(options_.outputDirectory + "/acceptance-partial.txt", std::ios::binary | std::ios::trunc);
-        report << acceptanceReport_;
+        std::string error;
+        if(!storage::writeNewFile(joinPath(options_.outputDirectory,"acceptance-partial.txt"),acceptanceReport_,error))
+            throw std::runtime_error(error);
         acceptanceDone_ = true;
         return;
     }
@@ -683,7 +791,9 @@ void App::runAcceptanceStep() {
         acceptanceDone_ = true;
         return;
     }
-    acceptanceSteps_[static_cast<std::size_t>(acceptanceStep_++)]();
+    // Release any resources held by completed steps, including the second window.
+    auto step=std::move(acceptanceSteps_[static_cast<std::size_t>(acceptanceStep_++)]);
+    step();
 }
 
 } // namespace gui

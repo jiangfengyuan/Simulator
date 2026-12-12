@@ -7,12 +7,6 @@ namespace gui {
 using namespace theme;
 using std::to_string;
 namespace {
-std::string guiSlot(const std::string& name) {
-    if (name.size() <= 12 || name.compare(0, 4, "gui-") || name.compare(name.size()-8, 8, ".sqlite3")) return {};
-    const auto slot = name.substr(4, name.size()-12);
-    return validSlot(slot) ? slot : std::string{};
-}
-
 bool different(const play::Comparison& row) {
     if (!row.hasLeft || !row.hasRight) return false;
     const auto& a = row.left;
@@ -321,13 +315,13 @@ void App::branchControls(float x,float y,float w) {
 void App::branch() {
     if(!validSlot(branchSlot_)) {game_->notify("请先填写有效的槽名",true);return;}
     std::string error;
-    const auto path=slotDir_+slotPath(branchSlot_);
-    if(!game_->session().forkTo(path,error)) {
+    const auto path=game_->branchPath(branchSlot_);
+    if(!game_->forkTo(branchSlot_,error)) {
         game_->notify(error.empty()?"该槽名已使用，原档未改变":error,true);return;
     }
     comparisonSlot_=branchSlot_;comparisonPath_=path;
     game_->notify("分支 "+branchSlot_+" 已保存，仍在经营原档");
-    for(int i=2;exists(slotDir_+slotPath(branchSlot_));++i) branchSlot_="branch-"+to_string(i);
+    for(int i=2;exists(game_->branchPath(branchSlot_));++i) branchSlot_="branch-"+to_string(i);
 }
 
 void App::sandboxPage() {
@@ -372,7 +366,7 @@ void App::sandboxPage() {
         button("开发沙盒",a+lw*.52f,z+row(172),lw*.48f,row(47),[this]{previewCommand("developer");},Style::Dark,Icon::Lab,!win);
     }
     const std::string path=!comparisonPath_.empty()?comparisonPath_:
-            validSlot(comparisonSlot_)?slotDir_+slotPath(comparisonSlot_):std::string{};
+            validSlot(comparisonSlot_)?game_->branchPath(comparisonSlot_):std::string{};
     const bool available=!path.empty()&&exists(path)&&path!=game_->savePath();
     panel(b,y,rw,row(196));
     branchControls(bx,y+row(17),iw);

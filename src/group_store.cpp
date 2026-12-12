@@ -422,6 +422,7 @@ template<class F> bool result(string& err,F fn) {
 }
 void createNew(const string& path,const group::State& s) {
     Temp temp(path);
+    requireNoSidecars(temp.name);
     {
         DB d(temp.name,true); Tx tx(d,true); d.sql(schema); write(d,s); tx.commit();
         group::State verified; read(d,verified);
@@ -484,16 +485,17 @@ static bool copySnapshot(const string& source,const string& dest,string& err,lon
         pathOK(source);
         if(!branch) requireNoSidecars(source);
         Temp temp(dest);
+        requireNoSidecars(temp.name);
         {
             DB src(source,false), dst(temp.name,true);
             Tx tx(src,false); group::State snap; read(src,snap);
             require(expected<0 || snap.revision==expected,"源存档版本已变化，请重新加载。");
+            const auto parent=branch ? BranchOrigin{true,sourceBasename(src),snap.week,snap.revision} : readOrigin(src);
             sqlite3_backup* bk=sqlite3_backup_init(dst.h,"main",src.h,"main");
             if(!bk) throw Error(sqlite3_errmsg(dst.h));
             int step=sqlite3_backup_step(bk,-1); int done=sqlite3_backup_finish(bk);
             require(step==SQLITE_DONE && done==SQLITE_OK,"无法复制完整 SQLite 快照。");
             tx.commit();
-            const auto parent=branch ? BranchOrigin{true,sourceBasename(src),snap.week,snap.revision} : readOrigin(dst);
             if(branch) {
                 validateOrigin(parent);
                 // Replace only the private copy's immediate parent. The source was opened read-only.

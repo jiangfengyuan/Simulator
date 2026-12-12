@@ -62,7 +62,10 @@ void App::settingsDialog() {
     toggle("环境动效",game_->motion,x,a.y+244,w,[this]{game_->setMotion(!game_->motion);});
     toggle("常显地点名称     V",game_->labels,x,a.y+308,w,[this]{game_->setLabels(!game_->labels);});
     renderer_->label("渲染器    "+backend_+"     /     本地自动保存",x,a.y+371,w,13,Muted);
-    button("完成",x,a.y+416,w,52,[this]{showDialog(Dialog::None);},Style::Primary,Icon::Check);
+    button("保存截图",x,a.y+416,w*.48f,52,[this]{
+        showDialog(Dialog::None);capture("manual-screenshot");
+    },Style::Plain,Icon::Save);
+    button("完成",x+w*.52f,a.y+416,w*.48f,52,[this]{showDialog(Dialog::None);},Style::Primary,Icon::Check);
 }
 
 void App::helpDialog() {
@@ -112,13 +115,23 @@ void App::inputDialog() {
     const float x=a.x+24,y=a.y,w=a.w-48;
     r.label(hint,x,y+105,w,14,Muted);
     r.round(x,y+136,w,58,9,White);r.round(x,y+136,w,58,9,Teal,1.8f);
-    const std::string before=inputValue_.substr(0,cursor_)+editing_;
-    float cursor=float(r.measure(before,18).width);
+    const bool replacing=selectAll_ && !editing_.empty();
+    const auto prefix=replacing?std::string{}:inputValue_.substr(0,cursor_);
+    const auto suffix=replacing?std::string{}:inputValue_.substr(cursor_);
+    size_t mark=0;
+    if(compositionStart_<0) mark=editing_.size();
+    for(int n=0;n<compositionStart_ && mark<editing_.size();++n) {
+        ++mark;
+        while(mark<editing_.size() && (editing_[mark]&0xc0)==0x80) ++mark;
+    }
+    const float cursor=float(r.measure(prefix+editing_.substr(0,mark),18).width);
     const float start=x+14-std::max(0.f,cursor-w+32);
     r.clip({x+10,y+137,w-20,56});
     if(selectAll_ && editing_.empty()) r.rectangle(start,y+144,cursor+2,42,rgb(186,226,220));
-    r.text(before+inputValue_.substr(cursor_),start,y+165-r.measure("国",18).height/2,18,Ink);
-    if(!selectAll_) r.rectangle(start+cursor,y+149,2,32,Teal);
+    r.text(prefix+editing_+suffix,start,y+165-r.measure("国",18).height/2,18,Ink);
+    if(!editing_.empty()) r.rectangle(start+r.measure(prefix,18).width,y+183,r.measure(editing_,18).width,2,Teal);
+    if(!selectAll_ || replacing) r.rectangle(start+cursor,y+149,2,32,Teal);
+    positionIME(start+cursor,y+147,y+185);
     r.clearClip();
     r.label(inputError_,x,y+218,w,14,Warn);
     if(input_==Input::Alias) {
@@ -204,7 +217,8 @@ void App::pendingDialog() {
                        verbName(cmd)+"   /   操作预览",order?Icon::Folder:merge?Icon::Link:Icon::Briefcase,false);
     const float x=a.x+26,w=a.w-52,by=a.y+a.h-76,sy=a.y+78;
     const bool term=game_->view==View::Terminal;
-    badge(ok?"可确认":"需调整",x+w-103,a.y+35,103,ok?Teal:Warn,ok?Foam:Peach,ok?Icon::Check:Icon::Alert);
+    const bool ready=ok && !failed;
+    badge(failed?"未保存":ok?"可确认":"需调整",x+w-103,a.y+35,103,ready?Teal:Warn,ready?Foam:Peach,ready?Icon::Check:Icon::Alert);
     scrollArea(sy,by-15,modalScroll_);
     float y=sy+row(19);
     r.label(game_->companyName(cmd.company)+"    /    "+week(game_->state().week),x,y,w*.65f,15,Ink,Align::Left,true,true);
@@ -218,6 +232,14 @@ void App::pendingDialog() {
         r.icon(Icon::Alert,x+23,y+h/2,23,Warn);
         r.text(message,x+45,y+12,15,Warn,int(w-64));
         y+=h+12;
+        if(failed) {
+            button("重新加载",x,y,164,row(39),[this]{
+                std::string error;
+                if(game_->reopen(error)) afterLoad();
+            },Style::Plain,Icon::Refresh);
+            r.label("读取最新存档并放弃当前预览",x+178,y+row(20),w-178,14,Muted);
+            y+=row(49);
+        }
     }
     if(ok) {
         const float cw=w/3;
@@ -387,6 +409,10 @@ void App::settleDialog() {
         amount_=risk_.shortfall;
         navigate(Page::Finance);
     },Style::Primary,Icon::Wallet);
+    else if(game_->messageIsError()) button("重新加载",x+190,by,w-438,51,[this]{
+        std::string error;
+        if(game_->reopen(error)) afterLoad();
+    },Style::Plain,Icon::Refresh);
 }
 
 void App::resultDialog() {

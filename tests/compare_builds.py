@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import platform
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -42,7 +43,7 @@ def read_json(path):
 def info(exe):
     build = json.loads(subprocess.check_output([exe, "--build-info"], timeout=15))
     check(build["platform"] == platform.system(), "Run the native binary on its own host")
-    build["arch"] = platform.machine()
+    build["host_arch"] = platform.machine()
     build["executable_sha256"] = digest(exe)
     return build
 
@@ -158,10 +159,12 @@ def compare(left, right, cross=False):
         check(a[key] == b[key] == left["generator"][key], f"Mismatched {key} in exported builds")
     if cross:
         check({a["platform"], b["platform"]} == {"Darwin", "Windows"} and
-              left["generator"]["platform"] == a["platform"] and a["commit"] != "archive",
+              left["generator"]["platform"] == a["platform"] and
+              re.fullmatch("[a-f0-9]{40}|[a-f0-9]{64}", a["commit"]),
               "Need native originating and receiving OS results from the same commit, in that order")
         mac = a if a["platform"] == "Darwin" else b
-        check(mac["arch"].lower() in ("arm64", "aarch64"), "Expected an Apple silicon host")
+        check(mac["arch"] == "arm64" and mac["host_arch"].lower() in ("arm64", "aarch64"),
+              "Expected an arm64 client running on an Apple silicon host")
 
     def difference(table, pk, field, expected, actual, week=26):
         raise ValueError(json.dumps({"expected_build": a, "actual_build": b, "week": week,

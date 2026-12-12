@@ -1,0 +1,10 @@
+Simulator uses SDL3_ttf 3.2.2. Its release README identifies the following projects.
+Portions of this software are copyright © 2023 The FreeType Project (www.freetype.org).
+All rights reserved. See freetype.txt for the FreeType Project License.
+See harfbuzz.txt, plutosvg.txt and plutovg.txt for their notices and license terms.
+
+License sources from https://github.com/libsdl-org/SDL_ttf/tree/release-3.2.2/external
+https://github.com/libsdl-org/freetype/blob/9973564cfa63763a3e4ac67c09147899539b1e07/docs/FTL.TXT
+https://github.com/libsdl-org/harfbuzz/blob/564bf9818a18709776856533829c0c04950773d6/COPYING
+https://github.com/libsdl-org/plutosvg/blob/2983eb6919feea272d793bc386384e3f5b97b03c/LICENSE
+https://github.com/libsdl-org/plutovg/blob/3e6f922f453da1c9e7d1d7f66cac1d9724a18b47/LICENSE

@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace gui {
+struct FileSelection;
 using Money = group::Money;
 using Action = std::function<void()>;
 enum class Style { Plain, Primary, Dark, Gold, Ghost, Danger, Glass, Selected, Quiet };
@@ -22,8 +23,6 @@ std::string modeName(sim::Mode mode);
 std::string verbName(const group::Command& command);
 std::string resourceName(group::Resource resource);
 std::string week(int number);
-std::string fileName(const std::string& path);
-std::string directoryOf(const std::string& path);
 int sectorIndex(const std::string& id);
 bool exists(const std::string& path);
 
@@ -53,12 +52,17 @@ private:
     struct Region { float x,y,w,h; };
 
     void frame();
+    bool drawFrame();
+#ifdef __APPLE__
+    int benchmark();
+#endif
     void updateLayout(int width,int height);
     void resize(int width,int height);
     void events(bool& quit);
     void key(const SDL_KeyboardEvent& event);
     void press(int index);
     void activateInput(Input input,const std::string& value);
+    void positionIME(float x,float top,float bottom);
     void commitInput();
     void cancelInput();
     void editKey(const SDL_KeyboardEvent& event);
@@ -80,7 +84,7 @@ private:
     void createCompany();
     void branch();
     void capture(const std::string& name);
-    void injectKey(SDL_Scancode key,SDL_Keymod modifiers=SDL_KMOD_NONE);
+    void injectKey(SDL_Scancode key,SDL_Keymod modifiers=SDL_KMOD_NONE,bool repeat=false);
     void buildAcceptance();
     void runAcceptanceStep();
     void accept(bool condition,const std::string& description);
@@ -157,6 +161,8 @@ private:
     void resultDialog();
     void compareDialog();
     void slotDialog();
+    void chooseImport();
+    void finishImport();
     void selectionDialog();
     void contractDialog();
     void settingsDialog();
@@ -193,12 +199,15 @@ private:
     Input input_=Input::None;
     std::string inputValue_,editing_,inputError_;
     size_t cursor_=0;
+    int compositionStart_=-1;
+    SDL_Rect inputCaret_{};
     bool selectAll_=false;
     Dialog dialog_=Dialog::None;
     Uint64 noticeTime_=0,noticeId_=0;
     bool hand_=false;
     std::vector<Slot> slots_;
-    std::string slotDir_,newSlot_="main",founder_,slotError_;
+    std::shared_ptr<FileSelection> selection_;
+    std::string newSlot_="main",founder_,slotError_;
     std::string comparisonSlot_,comparisonPath_,branchSlot_="branch";
     std::string groupSector_="software";
     Money amount_=10000;

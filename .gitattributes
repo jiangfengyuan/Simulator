@@ -4,5 +4,7 @@ third_party/sqlite/sqlite3.h -text -whitespace
 # Keep upstream licenses byte-identical on Windows and macOS.
 frontend/assets/*-LICENSE.txt -text -whitespace
 frontend/assets/*-OFL.txt -text -whitespace
+frontend/assets/licenses/*.txt -text -whitespace
+frontend/macos/*.svg text eol=lf
 frontend/assets/source/*.svg text eol=lf
 frontend/assets/MANIFEST.txt text eol=lf
