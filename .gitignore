@@ -9,6 +9,9 @@
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+*.sqlite3.creating.*
+*.sqlite.creating.*
+*.db.creating.*
 *.db
 *.db-*
 simulator_gui.cfg

@@ -1,9 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 # Each test invocation uses private slots so retries and configurations never
 # touch a user's progress. Failure messages identify the saved transcript.
-string(RANDOM LENGTH 16 ALPHABET "abcdef0123456789" nonce)
-set(run_dir "${TEST_ROOT}/${nonce}")
-file(MAKE_DIRECTORY "${run_dir}")
+include("${CMAKE_CURRENT_LIST_DIR}/campaign_directory.cmake")
+new_campaign_directory(run_dir)
 
 function(play phase slot input)
   file(WRITE "${run_dir}/${phase}.in" "${input}")
@@ -34,6 +33,8 @@ endfunction()
 set(main_save "${run_dir}/simulator-main.sav")
 play(create main "retail\nquit\n" "限时挑战  |  第 1 周")
 file(SHA256 "${main_save}" initial)
+play(typo main "settle 10\nquit\n" "结算不接受额外参数")
+check_unchanged(main "${initial}")
 play(cancel main "1\nn\n7\ndesk\nquit\n"
   "方案预览" "已取消。" "账上现金 120000 元" "限时挑战  |  第 1 周")
 check_unchanged(main "${initial}")
@@ -61,3 +62,4 @@ play(reload_dev lab "market low\ny\nquit\n" "已恢复上次经营进度。"
   "开发沙盒市场条件：旺盛" "开发沙盒市场条件：低迷")
 check_unchanged(main "${won}")
 check_unchanged(normal "${normal}")
+remove_campaign_directory("${run_dir}")

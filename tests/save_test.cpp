@@ -92,7 +92,10 @@ int main() {
     assert(sim::tryAct(orig, "borrow", "10000", msg));
     assert(sim::tryAct(orig, "invest", sectors[1].id, msg));
     assert(sim::tryAct(orig, "order", "standard", msg));
-    assert(storage::save(orig, file, err) && err.empty());
+    assert(storage::create(orig, file, err) && err.empty());
+    const auto created = readBytes(file);
+    assert(!storage::create(initial, file, err) && !err.empty());
+    assert(readBytes(file) == created);
     assert(storage::load(read, file, err) && err.empty() && same(orig, read));
     assert(sim::settle(read) == sim::settle(orig) && same(orig, read));
     assert(storage::save(orig, file, err));
@@ -113,7 +116,8 @@ int main() {
     late.won = true;
     late.mode = sim::Mode::Developer;
     late.market = -1;
-    assert(storage::save(late, unicode, err));
+    assert(storage::create(late, unicode, err));
+    assert(!storage::create(initial, unicode, err) && !err.empty());
     assert(storage::load(read, unicode, err) && same(late, read));
     late.mode = sim::Mode::Sandbox;
     late.market = 0;

@@ -8,10 +8,19 @@
 namespace play {
 namespace {
 bool fail(std::string& error,const char* why) { error=why; return false; }
+group::State currentWeek(const group::State& source) {
+    auto trial=source.operationsOnly();
+    // Manager approval signatures live in this week's audit. Keep the entire
+    // suffix so rolling the audit window during a preview works as in a commit.
+    const auto first=std::find_if(source.audit.begin(),source.audit.end(),
+        [&](const group::Audit& entry){ return entry.week==source.week; });
+    trial.audit.assign(first,source.audit.end());
+    return trial;
+}
 Outlook forecast(const group::State& from) {
     Outlook out;
     if (from.ended) return out;
-    auto closing=from;
+    auto closing=currentWeek(from);
     std::string reason;
     if (group::settle(closing,reason) && closing.week==from.week+1 && !closing.reports.empty()) {
         out.available=true; out.report=closing.reports.back();
@@ -21,6 +30,7 @@ Outlook forecast(const group::State& from) {
 }
 void Session::attach(const std::string& path,group::State&& state) {
     path_=path; state_=std::move(state); identity_=std::make_shared<int>(0);
+    cache_.reset();
 }
 bool Session::create(const std::string& path,const std::string& sector,std::string& error) {
     error.clear();
@@ -52,10 +62,18 @@ Desk Session::query(int company) const {
     Desk desk;
     const auto* c=group::find(state_,company);
     if (!loaded() || !c) return desk;
+    if (!cache_) {
+        auto fresh=std::make_unique<DeskCache>();
+        fresh->outlook=forecast(state_);
+        fresh->proposals=group::proposals(state_);
+        cache_=std::move(fresh);
+    }
+    const auto prior=cache_->byCompany.find(company);
+    if (prior!=cache_->byCompany.end()) return prior->second;
     desk.found=true; desk.company=company; desk.week=state_.week; desk.revision=state_.revision;
     desk.challenge=group::challengeProgress(state_);
     desk.ownership=group::stake(state_,company); desk.cash=c->cash;
-    desk.wallet=group::usable(state_,company); desk.groupCash=group::groupCash(state_);
+    desk.wallet=group::usable(state_,company); desk.groupCash=desk.challenge.cash;
     desk.weeklyBudget=c->weeklyBudget; desk.spent=c->spent;
     desk.committed=group::committedCash(state_,company);
     desk.spendable=std::max<group::Money>(0,desk.wallet-desk.committed);
@@ -70,8 +88,9 @@ Desk Session::query(int company) const {
     }
     group::Command order; order.verb="order"; order.company=company; order.arg="standard";
     desk.standard=group::quote(state_,order); order.arg="rush"; desk.rush=group::quote(state_,order);
-    desk.thisWeek=forecast(state_);
-    for (auto& p:group::proposals(state_)) if (p.command.company==company) desk.proposals.push_back(p);
+    desk.thisWeek=cache_->outlook;
+    for (const auto& p:cache_->proposals) if (p.command.company==company) desk.proposals.push_back(p);
+    cache_->byCompany.emplace(company,desk);
     return desk;
 }
 Preview Session::preview(const group::Command& action) const {
@@ -84,7 +103,7 @@ Preview Session::preview(const group::Command& action) const {
         if(out.orderQuote.gross>0)
             out.cashShortfall=std::max<group::Money>(0,out.orderQuote.cost-out.orderQuote.advance-group::usable(state_,action.company));
     }
-    auto candidate=state_;
+    auto candidate=currentWeek(state_);
     if (!group::apply(candidate,action,out.reason)) return draft;
     out.allowed=true; out.after=group::groupCash(candidate); out.endOfWeek=forecast(candidate);
     for (const auto& c:candidate.companies) {
@@ -107,9 +126,7 @@ Preview Session::preview(const group::Command& action) const {
             d.budgetBefore=prior->weeklyBudget;d.spentBefore=prior->spent; }
         out.companies.push_back(d);
     }
-    auto offset=state_.ledgerBase+static_cast<long long>(state_.ledger.size())-candidate.ledgerBase;
-    if (offset>=0 && static_cast<size_t>(offset)<candidate.ledger.size())
-        out.postings.assign(candidate.ledger.begin()+static_cast<size_t>(offset),candidate.ledger.end());
+    out.postings=std::move(candidate.ledger);
     for (const auto& c:candidate.contracts) if (c.id>=state_.nextContract) out.signedContracts.push_back(c);
     for (const auto& p:candidate.payables) if (p.id>=state_.nextPayable) out.newBills.push_back(p);
     if(action.verb=="merge") {
@@ -128,7 +145,7 @@ bool Session::persist(group::State&& next,std::string& error) {
     if (state_.revision==std::numeric_limits<long long>::max()) return fail(error,"存档版本号超出范围。");
     next.revision=state_.revision+1;
     if (!groupstore::save(path_,next,state_.revision,error)) return false;
-    state_=std::move(next); error.clear(); return true;
+    state_=std::move(next); cache_.reset(); error.clear(); return true;
 }
 bool Session::commit(const Preview& draft,std::string& error) {
     if (!loaded() || draft.identity_.lock()!=identity_ || draft.revision_!=state_.revision)

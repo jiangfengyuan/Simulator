@@ -40,7 +40,7 @@ struct PrivateDir {
     }
     ~PrivateDir() {
         for(auto n:{"v1.sav","import.db","copy.db","nested.db","archive.db","invalid.db","bad.sav","discard.db","economy.db","signers.db",
-                    "old-v2.db","old-v2-fork.db","named-fork.db"})
+                    "old-v2.db","old-v2-fork.db","named-fork.db","broken-history.db"})
             std::remove((path+"/"+n).c_str());
 #ifdef _WIN32
         _wremove((std::wstring(path.begin(),path.end())+L"/模拟.db").c_str()); _rmdir(path.c_str());
@@ -191,6 +191,17 @@ void run() {
     bool linked=false;
     for (auto& entry:eco.ledger) if(entry.kind=="supplier_payment" && entry.payable==supplier.id) linked=true;
     CHECK(linked);
+    // Historical pages are read directly, even if the active state was loaded earlier.
+    corruption(economy,"UPDATE contract_archive SET advance=total+1 WHERE id=1;"
+                       "UPDATE payable_archive SET amount=-1;"
+                       "UPDATE audit SET actual=9223372036854775807 WHERE n=0;"
+                       "UPDATE ledger SET amount=-9223372036854775808 WHERE n=0");
+    CHECK(!groupstore::contract(economy,instant.id,archived,err) && archived.advance==instant.advance);
+    CHECK(!groupstore::payable(economy,supplier.id,invoice,unpaid,err) && !unpaid && invoice.amount==supplier.amount);
+    std::vector<group::Audit> notes(1); notes[0].week=42;
+    std::vector<group::Ledger> events(1); events[0].week=42;
+    CHECK(!groupstore::auditPage(economy,0,5,notes,err) && notes.size()==1 && notes[0].week==42);
+    CHECK(!groupstore::ledgerPage(economy,0,5,events,err) && events.size()==1 && events[0].week==42);
     // Roll the 104-report working window. Week 27 must remain accessible on disk.
     auto longGame=base; longGame.mode=sim::Mode::Sandbox; longGame.won=true; longGame.week=131;
     longGame.historyStart=27;
@@ -203,6 +214,20 @@ void run() {
     std::vector<group::Report> page;
     CHECK(groupstore::reports(archive,27,2,page,err) && page.size()==2 && page[0].week==27);
     CHECK(!groupstore::reports(archive,27,1001,page,err) && page[0].week==27);
+    CHECK(!groupstore::reports(archive,0,2,page,err) && page[0].week==27);
+    // Roll more than one report out of memory and damage a record before the window.
+    const auto broken=dir.path+"/broken-history.db";
+    CHECK(groupstore::fork(archive,broken,err));
+    auto forward=longGame;
+    CHECK(group::settle(forward,err)); ++forward.revision;
+    CHECK(groupstore::save(broken,forward,1,err) && forward.reportBase==2);
+    corruption(broken,"UPDATE reports SET closing=-9223372036854775808 WHERE n=0");
+    CHECK(!groupstore::reports(broken,27,2,page,err) && page.size()==2 && page[0].close==120000);
+    corruption(broken,"DELETE FROM reports WHERE n=0");
+    const auto priorWeek=check.week;
+    CHECK(!groupstore::load(broken,check,err) && check.week==priorWeek);
+    corruption(broken,"DELETE FROM reports; UPDATE meta SET report_base=0");
+    CHECK(!groupstore::load(broken,check,err) && check.week==priorWeek);
     std::vector<group::Audit> au; std::vector<group::Ledger> le;
     CHECK(groupstore::auditPage(file,0,1,au,err) && au.size()==1);
     CHECK(groupstore::ledgerPage(file,0,1,le,err) && le.size()==1);

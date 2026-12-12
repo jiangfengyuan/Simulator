@@ -2,7 +2,6 @@
 #include "sim.hpp"
 
 #include <algorithm>
-#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -88,9 +87,9 @@ void help() {
         "fork 槽名 复制实验起点并切换   new 槽名 另开新局   quit 保存退出\n"
         "行动先预览，输入 y 才执行。只有 3 或 settle 会推进时间。\n");
 }
-bool writeState(const State& s, const string& path) {
+bool writeState(const State& s, const string& path, bool newSlot = false) {
     string err;
-    if (storage::save(s, path, err)) return true;
+    if (newSlot ? storage::create(s, path, err) : storage::save(s, path, err)) return true;
     say("无法保存到 " + path + "。本次更改未生效。" + err + "\n");
     return false;
 }
@@ -108,7 +107,7 @@ bool createGame(State& s, const string& path) {
         string id = sectorId(choice);
         if (id.empty()) { say("请从列表中选择。\n"); continue; }
         State fresh = sim::start(id);
-        if (!writeState(fresh, path)) return false;
+        if (!writeState(fresh, path, true)) return false;
         s = fresh;
         return true;
     }
@@ -145,14 +144,16 @@ int run(string slot) {
             if (!slotOK(arg)) { say("请输入 1–32 位字母、数字、连字符或下划线作为新槽名。\n"); continue; }
             string dest = pathFor(arg);
             if (exists(dest)) { say("这个槽已存在，原档保留。请另选名称。\n"); continue; }
-            if (verb == "new" ? !createGame(s, dest) : !writeState(s, dest)) continue;
+            if (verb == "new" ? !createGame(s, dest) : !writeState(s, dest, true)) continue;
             path = dest;
             say("已切换存档到 " + path + "。\n");
             showDesk(s); continue;
         }
         if (verb == "3" || verb == "settle") {
+            if (!arg.empty()) { say("结算不接受额外参数。\n"); continue; }
             State next = s;
             string report = sim::settle(next);
+            if (next.week == s.week) { say(report + "\n"); continue; }
             if (writeState(next, path)) { s = next; say("\n" + report + "\n"); showDesk(s); }
             continue;
         }

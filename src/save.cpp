@@ -117,7 +117,7 @@ std::wstring wide(const std::string& path) {
     return out;
 }
 
-bool replaceFile(const std::string& path, const std::string& data, std::string& error) {
+bool publishFile(const std::string& path, const std::string& data, bool replace, std::string& error) {
     const auto dst = wide(path);
     if (dst.empty()) return fail(error, "路径不是有效的 UTF-8。");
     // CREATE_NEW prevents two processes or a stale temp file sharing a handle.
@@ -134,16 +134,16 @@ bool replaceFile(const std::string& path, const std::string& data, std::string& 
         bool ok = WriteFile(f, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
                   && written == data.size() && FlushFileBuffers(f);
         if (!CloseHandle(f)) ok = false;
-        if (ok && MoveFileExW(tmp.c_str(), dst.c_str(),
-                              MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            return true;
+        const DWORD flags = MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0);
+        if (ok && MoveFileExW(tmp.c_str(), dst.c_str(), flags)) return true;
         DeleteFileW(tmp.c_str());
+        if (!replace) return fail(error, "目标存档已存在或无法写入。");
         return fail(error, "写入或替换存档失败，请检查磁盘空间、权限和文件占用。");
     }
     return fail(error, "无法创建独立的临时存档。");
 }
 #else
-bool replaceFile(const std::string& path, const std::string& data, std::string& error) {
+bool publishFile(const std::string& path, const std::string& data, bool replace, std::string& error) {
     for (int attempt = 0; attempt < 32; ++attempt) {
         const auto tmp = path + ".tmp." + std::to_string(getpid()) + "." +
                          std::to_string(serial.fetch_add(1));
@@ -161,8 +161,12 @@ bool replaceFile(const std::string& path, const std::string& data, std::string& 
         }
         bool ok = written == data.size() && fsync(fd) == 0;
         if (close(fd) != 0) ok = false;
-        if (ok && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
+        if (ok && replace && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
+        // link publishes the complete file only when the new slot is still unused.
+        const bool created = ok && !replace && link(tmp.c_str(), path.c_str()) == 0;
         unlink(tmp.c_str());
+        if (created) return true;
+        if (!replace) return fail(error, "目标存档已存在或无法写入。");
         return fail(error, "写入或替换存档失败，请检查磁盘空间与权限。");
     }
     return fail(error, "无法创建独立的临时存档。");
@@ -194,10 +198,10 @@ bool writePreferences(const std::string& path,const std::string& settings,std::s
         if(!readable || (n && prefix.compare(0,5,"view=") && prefix.compare(0,10,"textScale=") && prefix.compare(0,6,"alias.")))
             return fail(error,"已有文件不是界面偏好，已保留原文件。");
     } else if(code!=ENOENT) return fail(error,"无法读取原偏好文件。");
-    return replaceFile(path,settings,error);
+    return publishFile(path,settings,true,error);
 }
 
-bool save(const sim::State& state, const std::string& path, std::string& error) {
+static bool writeSave(const sim::State& state, const std::string& path, bool replace, std::string& error) {
     error.clear();
     if (!usablePath(path)) return fail(error, "存档路径无效。");
     if (state.receipts.size() > receiptLimit || state.businesses.size() > sim::sectors().size() ||
@@ -206,7 +210,15 @@ bool save(const sim::State& state, const std::string& path, std::string& error) 
     const auto body = encode(state);
     const std::string data = header + checksum(body) + "\n" + body;
     if (data.size() > fileLimit) return fail(error, "存档超出大小限制。");
-    return replaceFile(path, data, error);
+    return publishFile(path, data, replace, error);
+}
+
+bool create(const sim::State& state, const std::string& path, std::string& error) {
+    return writeSave(state,path,false,error);
+}
+
+bool save(const sim::State& state, const std::string& path, std::string& error) {
+    return writeSave(state,path,true,error);
 }
 
 bool load(sim::State& state, const std::string& path, std::string& error) {

@@ -27,15 +27,19 @@ Money committedCash(const State& s, int unit) {
     return sum;
 }
 
+bool validRecord(const Payable& p) {
+    return p.id>=1 && p.id<idLimit && p.unit>0 && p.issuedWeek>=1 && p.issuedWeek<=sim::maxWeek &&
+           p.due==p.issuedWeek+supplierTerm && p.units>=1 && p.units<=10000 &&
+           p.amount>0 && p.amount<=maxInvoice;
+}
+
 bool validPayables(const State& s) {
     if (s.nextPayable < 1 || s.nextPayable > idLimit || s.payables.size() > billLimit) return false;
     std::set<int> seen;
     for (const auto& p : s.payables) {
-        if (p.id < 1 || p.id >= s.nextPayable || !seen.insert(p.id).second ||
+        if (!validRecord(p) || p.id >= s.nextPayable || !seen.insert(p.id).second ||
             !find(s,p.unit) || stake(s,p.unit) <= 50 || p.issuedWeek < s.historyStart ||
-            p.issuedWeek > s.week || p.due < s.week ||
-            static_cast<long long>(p.due) != static_cast<long long>(p.issuedWeek) + supplierTerm ||
-            p.units < 1 || p.units > 10000 || p.amount <= 0 || p.amount > maxInvoice)
+            p.issuedWeek > s.week || p.due < s.week)
             return false;
     }
     return true;
@@ -47,7 +51,7 @@ bool buyResourcesOnCredit(State& s,const Command& cmd,std::string& reason) {
     auto it=std::find_if(s.companies.begin(),s.companies.end(),[&](const Company& c){return c.id==cmd.company;});
     if (it==s.companies.end() || stake(s,it->id)<=50) return reject(reason,"缺少该业务的经营权。");
     if (s.payables.size()>=billLimit || s.nextPayable>=idLimit) return reject(reason,"未付票据或编号已达上限。");
-    if (s.week > 10000000 - supplierTerm) return reject(reason,"到期周超出模拟范围。");
+    if (s.week >= sim::maxWeek - supplierTerm) return reject(reason,"到期周超出可结算范围。");
 
     const auto data=sim::industryProfile(it->sector);
     const bool isStock=resourceType(it->sector)==Resource::Stock;

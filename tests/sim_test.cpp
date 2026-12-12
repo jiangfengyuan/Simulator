@@ -156,6 +156,12 @@ int main() {
     for (int n = 0; n < 5; ++n) {settle(low); settle(high);}
     CHECK(valid(low) && valid(high) && high.cash > low.cash);
 
+    auto finalWeek = start("retail");
+    finalWeek.week = maxWeek - 1; finalWeek.won = true; finalWeek.mode = Mode::Sandbox;
+    CHECK(!run(finalWeek,"order","rush") && finalWeek.cash == 120000 && finalWeek.receipts.empty());
+    CHECK(run(finalWeek,"order","standard"));
+    settle(finalWeek);
+    CHECK(finalWeek.week == maxWeek && finalWeek.completed == 1 && !run(finalWeek,"order","standard"));
     State broken = won; broken.cash = LLONG_MAX; CHECK(!valid(broken));
     broken = dev; broken.week = INT_MAX; CHECK(!valid(broken));
     broken = dev; broken.market = 2; CHECK(!valid(broken));

@@ -75,6 +75,7 @@ Offer offer(const State& s, const Industry& i, bool rush) {
             s.week + i.lag + (rush ? 1 : 0)};
 }
 std::string describe(const Offer& o) {
+    if (o.due >= maxWeek) return "收款周超出可结算范围";
     return "立即垫付 " + yuan(o.cost) + "，第 " + std::to_string(o.due) +
            " 周结算时收款 " + yuan(o.price);
 }
@@ -149,7 +150,7 @@ State start(const std::string& id) {
 bool challengeEnded(const State& s) { return s.won || s.ended; }
 bool challengeWon(const State& s) { return s.won; }
 bool valid(const State& s) {
-    if (s.week < 1 || s.week > 10000000 || !findIndustry(s.home) ||
+    if (s.week < 1 || s.week > maxWeek || !findIndustry(s.home) ||
         s.cash < -ceiling || s.cash > ceiling || s.debt < 0 || s.debt > 60000 ||
         s.completed < 0 || s.completed >= s.week ||
         s.businesses.empty() || s.businesses.size() > sectors().size() ||
@@ -255,6 +256,7 @@ static std::string applyAction(State& s, const std::string& verb, const std::str
         if (arg != "standard" && arg != "rush") return "请选择 standard 或 rush 订单。";
         if (s.ordered) return "本周已经签过订单。";
         const auto o = offer(s,*findIndustry(s.home),arg == "rush");
+        if (o.due >= maxWeek) return "收款周超出可结算范围。";
         if (s.cash < o.cost) return "垫付款不足，需要 " + yuan(o.cost) + "。";
         s.receipts.push_back({o.due,o.price});
         s.cash -= o.cost;
@@ -349,7 +351,7 @@ std::string act(State& s, const std::string& verb, const std::string& arg) {
 std::string settle(State& s) {
     if (!valid(s)) return "状态无效。";
     if (s.ended) return "挑战已结束。";
-    if (s.week >= 10000000) return "已到达模拟器可记录的周数上限。";
+    if (s.week >= maxWeek) return "已到达模拟器可记录的周数上限。";
     const auto& i = *findIndustry(s.home);
     const int week = s.week;
     const Money received = sumReceipts(s,week), fees = bills(s,i), loanCost = interest(s),

@@ -180,6 +180,10 @@ int run(int argc,char** argv) {
         std::istringstream in(line); string verb; in>>verb;
         const auto& s=session.query();
         if(verb.empty()) continue;
+        if(verb=="week" || verb=="yes" || verb=="cancel") {
+            string extra;
+            if(in>>extra) { say("该操作不接受额外参数。\n"); continue; }
+        }
         if(verb=="quit" || verb=="q") break;
         if(verb=="help" || verb=="?"){ help();continue; }
         if(verb=="desk"){desk(session,unit);continue;}
@@ -189,7 +193,7 @@ int run(int argc,char** argv) {
                 "%，现金 "+num(c.cash)+"，贷款 "+num(c.debt)+"，产能 "+num(c.used)+"/"+num(c.capacity)+"\n");
             continue;
         }
-        if(verb=="unit"){int id=0;if(in>>id && group::find(s,id)){unit=id;pending.reset();desk(session,unit);}else say("未知公司编号。\n");continue;}
+        if(verb=="unit"){int id=0;string extra;if(in>>id && !(in>>extra) && group::find(s,id)){unit=id;pending.reset();desk(session,unit);}else say("未知公司编号。\n");continue;}
         if(verb=="books"){
             for(const auto& r:s.contracts) say("合同 #"+num(r.id)+(r.legacy?" 历史来源未知":" 业务 #"+num(r.unit))+
                 " 未收 "+num(r.total-r.advance)+" W"+num(r.due)+" 到期\n");
@@ -202,11 +206,14 @@ int run(int argc,char** argv) {
         if(verb=="reports"){for(const auto& r:s.reports) say("W"+num(r.week)+" 期初 "+num(r.open)+"，回款 "+num(r.receipts)+
             "，费用 "+num(r.expenses)+"，供应商付款 "+num(r.payablesPaid)+"，利息 "+num(r.interest)+"，期末 "+num(r.close)+"\n");continue;}
         if(verb=="fork" || verb=="open" || verb=="compare"){
-            string other; in>>other;if(!slotOK(other)){say("请输入合法槽名。\n");continue;}
+            string other,extra; in>>other;
+            if(!slotOK(other) || (verb!="compare" && in>>extra)){say("请输入合法槽名。\n");continue;}
             if(verb=="fork"){say(session.forkTo(file(other),err)?"已复制，当前仍在原档。\n":err+"\n");}
             else if(verb=="open"){if(session.open(file(other),err)){slot=other;pending.reset();unit=1;desk(session,unit);}else say(err+"\n");}
             else{play::Session rhs;if(!rhs.open(file(other),err)){say(err+"\n");continue;}
-                int first=1;if(!(in>>first)) first=std::max(1,std::max(s.week,rhs.query().week)-26);
+                int first=std::max(1,std::max(s.week,rhs.query().week)-26);
+                in>>std::ws;
+                if(!in.eof() && (!(in>>first) || first<1 || in>>extra)) { say("请输入有效的对照起始周。\n");continue; }
                 group::State left,right;
                 if(!session.reports(first,26,left.reports,err)||!rhs.reports(first,26,right.reports,err)){say(err+"\n");continue;}
                 for(const auto& row:play::compareWeeks(left,right)) say("W"+num(row.week)+" 期末 "+

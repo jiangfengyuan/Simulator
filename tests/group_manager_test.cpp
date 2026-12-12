@@ -44,6 +44,24 @@ int main() {
     CHECK(!list.empty() && list.back().command.verb=="order" && !list.back().alternative.empty());
     const auto signature=planSignature(pending,1);
     CHECK(!signature.empty() && planSignature(pending,1)==signature && balance==groupCash(pending));
+    // Manager trials must keep existing approvals and append only the winning plan.
+    auto active=pooled();
+    active.companies[0].cash=120000;
+    active.companies[0].policy.approval=true;
+    active.companies[1].policy.approval=true;
+    CHECK(command(active,"credit-resource",2,1));
+    CHECK(command(active,"approve",1) && command(active,"approve",2));
+    const auto priorEntries=active.audit.size();
+    const auto priorLedger=active.ledger.size();
+    const auto plans=proposals(active);
+    CHECK(plans.size()==2 && active.audit.size()==priorEntries && active.ledger.size()==priorLedger);
+    runManagers(active);
+    CHECK(valid(active) && active.contracts.size()==2 && active.nextContract==3);
+    CHECK(active.payables.size()==1 && active.ledger.front().payable==1);
+    CHECK(active.audit.size()==priorEntries+2 && active.ledger.size()==priorLedger+2);
+    CHECK(active.audit[priorEntries-1].action=="approve");
+    CHECK(active.audit[priorEntries].unit==2 && active.audit.back().unit==1);
+    CHECK(active.contracts[0].unit==2 && active.contracts[1].unit==1);
     runManagers(pending);
     CHECK(!pending.companies[0].ordered && groupCash(pending)==balance &&
           manager(pending,1,"order","skipped"));

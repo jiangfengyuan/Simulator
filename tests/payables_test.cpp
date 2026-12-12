@@ -17,6 +17,11 @@ int postings(const State& s,int id,const std::string& kind,Money delta) {
 int main() {
     std::string reason;
     auto s=start("retail");
+    auto lastBill=s; lastBill.won=true; lastBill.mode=sim::Mode::Sandbox;
+    lastBill.week=sim::maxWeek-3;
+    CHECK(apply(lastBill,cmd("credit-resource",1,1),reason) && settle(lastBill,reason));
+    CHECK(!apply(lastBill,cmd("credit-resource",1,1),reason) && lastBill.payables.size()==1);
+    CHECK(settle(lastBill,reason) && settle(lastBill,reason) && lastBill.payables.empty());
     const Money unitPrice=sim::industryProfile("retail").outlay/4;
     CHECK(apply(s,cmd("budget",1,3*unitPrice),reason));
     Money startCash=groupCash(s);

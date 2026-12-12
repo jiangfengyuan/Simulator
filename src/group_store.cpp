@@ -193,12 +193,12 @@ CREATE INDEX audit_week ON audit(week);
 void identify(DB& d) {
     require(scalar(d,"PRAGMA application_id")==appId && scalar(d,"PRAGMA user_version")==2,
             "不是受支持的集团 SQLite 存档。");
+    require(!scalar(d,"SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type NOT IN ('table','index'))"),
+            "存档含有不支持的数据库对象。");
     require(scalar(d,"SELECT count(*) FROM rules WHERE id=1 AND name='group-1'")==1,"存档经营规则版本不受支持。");
     require(scalar(d,"SELECT count(*) FROM pragma_table_info('contracts') WHERE name='signer'")==1 &&
             scalar(d,"SELECT count(*) FROM pragma_table_info('contract_archive') WHERE name='signer'")==1,
             "这个开发期数据库没有保存签约法人，无法可靠还原，请保留原文件。");
-    require(!scalar(d,"SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type NOT IN ('table','index'))"),
-            "存档含有不支持的数据库对象。");
 }
 string sourceBasename(DB& src) {
     const char* resolved=sqlite3_db_filename(src.h,"main");
@@ -210,7 +210,7 @@ string sourceBasename(DB& src) {
 void validateOrigin(const groupstore::BranchOrigin& o) {
     require(!o.sourceName.empty() && o.sourceName!="." && o.sourceName!=".." &&
             o.sourceName.find_first_of("/\\")==string::npos &&
-            o.week>=1 && o.week<=10000000 && o.revision>=0 &&
+            o.week>=1 && o.week<=sim::maxWeek && o.revision>=0 &&
             o.revision<=9000000000000000000LL,"分支来源记录无效。");
 }
 groupstore::BranchOrigin readOrigin(DB& db) {
@@ -230,16 +230,23 @@ string insertSQL(const string& table,int fields) {
 }
 template<class V,class F> void readRows(DB& d,const char* name,V& dest,F fields,int cap,long long base=0) {
     require(base>=0 && base<=9000000000000000LL,"历史记录偏移无效。");
-    if(base>0) {
-        Stmt prior(d,string("SELECT n FROM ")+name+" WHERE n=?");
-        prior.bind(1,base-1); require(prior.next(),"存档缺少已经归档的历史。");
-    }
     Stmt q(d,string("SELECT * FROM ")+name+" WHERE n>=? ORDER BY n");
     q.bind(1,base);
     while(q.next()) {
         require(dest.size()<static_cast<std::size_t>(cap) && q.number(0)==base+static_cast<long long>(dest.size()),"存档行数或记录顺序无效。");
         typename V::value_type row{}; In in{q,1}; fields(in,row); dest.push_back(std::move(row));
     }
+    // n is the integer primary key. A contiguous tail plus this total also
+    // checks the archived prefix, including gaps well before the window.
+    const auto count=scalar(d,(string("SELECT count(*) FROM ")+name).c_str());
+    require(count==base+static_cast<long long>(dest.size()) &&
+            (!count || scalar(d,(string("SELECT min(n) FROM ")+name).c_str())==0),
+            "存档记录缺失或历史编号不连续。");
+}
+void validateSnapshot(const group::State& s) {
+    require(group::valid(s),"存档经营状态无效。");
+    require(s.reportBase+static_cast<long long>(s.reports.size())==s.week-s.historyStart,
+            "存档缺少已结算周的周报。");
 }
 void read(DB& d,group::State& s) {
     identify(d);
@@ -277,7 +284,7 @@ void read(DB& d,group::State& s) {
     readRows(d,"ledger",s.ledger,LedgerRow{},4096,s.ledgerBase);
     readRows(d,"audit",s.audit,AuditRow{},2048,s.auditBase);
     readRows(d,"reports",s.reports,ReportRow{},104,s.reportBase);
-    require(s.revision>=0 && s.historyStart>=1 && s.historyStart<=s.week && group::valid(s),"存档经营状态无效。");
+    validateSnapshot(s);
 }
 template<class V,class F> void writeRows(DB& d,const char* name,const V& rows,F fields,int columns,bool history=false,long long base=0) {
     require(rows.size()<=maxRows,"存档记录超出本版本数目上限。");
@@ -301,7 +308,7 @@ template<class V,class F> void writeRows(DB& d,const char* name,const V& rows,F 
     }
 }
 void write(DB& d,const group::State& s) {
-    require(s.revision>=0 && s.historyStart>=1 && s.historyStart<=s.week && group::valid(s),"拒绝写入无效集团状态。");
+    validateSnapshot(s);
     d.sql("DELETE FROM meta; DELETE FROM holdings; DELETE FROM payables; DELETE FROM contracts; DELETE FROM last_closed; DELETE FROM companies;");
     Stmt q(d,insertSQL("meta",15)); Out out{q,0}; out(0); Meta{}(out,s); q.done();
     writeRows(d,"companies",s.companies,CompanyRow{true},22);
@@ -410,7 +417,9 @@ template<class V,class F> bool getPage(const string& path,const char* sql,long l
         DB d(path,false); Tx tx(d,false); identify(d); Stmt q(d,sql);
         q.bind(1,from); q.bind(2,static_cast<long long>(limit)); V next;
         while(q.next()) {
-            typename V::value_type row{}; In in{q,1}; fields(in,row); next.push_back(std::move(row));
+            typename V::value_type row{}; In in{q,1}; fields(in,row);
+            require(group::validRecord(row),"历史记录的日期、编号或金额无效。");
+            next.push_back(std::move(row));
         }
         tx.commit(); page=std::move(next);
     });
@@ -508,6 +517,7 @@ bool importLegacy(const string& oldPath,const string& newPath,string& err) {
     });
 }
 bool reports(const string& path,int week,std::size_t limit,std::vector<group::Report>& page,string& err) {
+    if(week<1) { err="起始周须从 1 开始。"; return false; }
     return getPage(path,"SELECT * FROM reports WHERE week>=? ORDER BY week LIMIT ?",week,limit,page,err,ReportRow{});
 }
 bool ledgerPage(const string& path,long long offset,std::size_t limit,std::vector<group::Ledger>& page,string& err) {
@@ -521,7 +531,7 @@ bool contract(const string& path,int id,group::Contract& out,string& err) {
         DB d(path,false); Tx tx(d,false); identify(d);
         Stmt row(d,"SELECT * FROM contract_archive WHERE id=?"); row.bind(1,id);
         require(row.next(),"合同编号不存在。"); group::Contract c; In in{row,1};
-        ContractRow{}(in,c); require(c.id==id,"合同记录有误。");
+        ContractRow{}(in,c); require(c.id==id && group::validRecord(c),"合同记录有误。");
         tx.commit(); out=std::move(c);
     });
 }
@@ -531,7 +541,8 @@ bool payable(const string& path,int id,group::Payable& out,bool& outstanding,str
         Stmt row(d,"SELECT a.*,EXISTS(SELECT 1 FROM payables p WHERE p.id=a.id) FROM payable_archive a WHERE a.id=?");
         row.bind(1,id); require(row.next(),"供应商账单编号不存在。");
         In in{row,1}; group::Payable p; bool unpaid=false; PayableRow{}(in,p); in(unpaid);
-        require(p.id==id,"供应商账单记录有误。"); tx.commit(); out=p; outstanding=unpaid;
+        require(p.id==id && group::validRecord(p),"供应商账单记录有误。");
+        tx.commit(); out=p; outstanding=unpaid;
     });
 }
 } // namespace groupstore

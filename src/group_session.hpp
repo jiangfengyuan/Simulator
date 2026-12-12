@@ -1,5 +1,6 @@
 #pragma once
 #include "group.hpp"
+#include <map>
 #include <memory>
 
 // UI, CLI and headless automation use the same transaction boundary.
@@ -101,5 +102,13 @@ private:
     group::State state_;
     std::string path_;
     std::shared_ptr<int> identity_;
+    // Derived solely from state_. Discard on attach even if the new slot
+    // happens to have the same revision as the previous one.
+    struct DeskCache {
+        Outlook outlook;
+        std::vector<group::Proposal> proposals;
+        std::map<int, Desk> byCompany;
+    };
+    mutable std::unique_ptr<DeskCache> cache_;
 };
 }

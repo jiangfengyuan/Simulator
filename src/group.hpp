@@ -59,7 +59,8 @@ struct Report {
     Money open = 0, close = 0, receipts = 0, expenses = 0, interest = 0;
     Money payablesPaid = 0; // cash paid to suppliers, excludes operating overhead in expenses
 };
-struct State {
+// Trial calculations only need the active business data and applicable approvals.
+struct Operations {
     long long revision = 0; // session increments once at successful persistent commit
     int week = 1, nextCompany = 2, nextContract = 1, completed = 0, market = 0;
     int nextPayable = 1;
@@ -72,10 +73,18 @@ struct State {
     std::vector<Holding> holdings;
     std::vector<Payable> payables; // outstanding only, archived cash movements remain in ledger
     std::vector<Contract> contracts;
+};
+struct State : Operations {
     std::vector<Contract> lastClosed; // most recently settled contracts, including same-week manager orders
     std::vector<Ledger> ledger;
     std::vector<Audit> audit;
     std::vector<Report> reports;
+
+    State operationsOnly() const {
+        State trial;
+        static_cast<Operations&>(trial) = *this;
+        return trial;
+    }
 };
 struct Command {
     std::string verb, arg; // examples: order / rush, expand / retail, market / low
@@ -109,6 +118,12 @@ ChallengeProgress challengeProgress(const State&);
 
 State start(const std::string& sector);
 bool valid(const State&);
+// Per-record bounds also apply to archived records read outside the state window.
+bool validRecord(const Contract&);
+bool validRecord(const Payable&);
+bool validRecord(const Ledger&);
+bool validRecord(const Audit&);
+bool validRecord(const Report&);
 const Company* find(const State&,int unit);
 int stake(const State&,int unit);
 Resource resourceType(const std::string& sector);

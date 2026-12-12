@@ -1,11 +1,22 @@
 #include "group.hpp"
 #include <algorithm>
+#include <iterator>
 #include <locale>
 #include <sstream>
 #include <utility>
 
 namespace group {
 namespace {
+void commitTrial(State& state, State&& trial) {
+    // Only borrow, resource and order can run here. Their ledger and audit
+    // entries are appended in order, leaving earlier approvals intact.
+    static_cast<Operations&>(state) = std::move(trial);
+    state.ledger.insert(state.ledger.end(), std::make_move_iterator(trial.ledger.begin()),
+                        std::make_move_iterator(trial.ledger.end()));
+    state.audit.insert(state.audit.end(), std::make_move_iterator(trial.audit.begin()),
+                       std::make_move_iterator(trial.audit.end()));
+}
+
 struct Plan {
     std::vector<Proposal> steps;
     std::string signature, reason, alternative;
@@ -59,7 +70,7 @@ Plan orderPlan(const State& s, const Company& u, bool rush) {
     // Purchased inventory reduces the later contract outlay. Price the final
     // resource configuration via the same engine before sizing the credit line.
     if (shortfall) {
-        State supplied = s;
+        State supplied = s.operationsOnly();
         for (auto& cu : supplied.companies) if (cu.id == u.id) {
             if (q.resource == Resource::Stock) cu.stock += shortfall;
             else cu.capacity += shortfall;
@@ -73,7 +84,7 @@ Plan orderPlan(const State& s, const Company& u, bool rush) {
     const Money loan = std::max<Money>(0,required - usable(s,u.id));
     if (loan && !u.policy.finance) return declined("签约后不能保留要求的现金，且未授权借款。");
 
-    State trial = s;
+    State trial = s.operationsOnly();
     Plan p;
     p.excess=std::max<Money>(0,std::max(purchase+q.cost,loan)-u.policy.limit);
     auto add = [&](const Command& c, const std::string& reason, std::string& rejection) -> bool {
@@ -117,7 +128,7 @@ Plan restockPlan(const State& s, const Company& u) {
     // Try the full shortfall, then buy the largest smaller lot the company
     // can fund after open supplier invoices and the manager's cash reserve.
     for (int quantity=missing;quantity>=1;--quantity) {
-        State trial=s;
+        State trial=s.operationsOnly();
         const auto c=action(u.id,"resource",quantity);
         if (!managerApply(trial,c,rejection)) continue; // includes the hard weekly budget
         const Money after=usable(trial,u.id);
@@ -192,7 +203,7 @@ void runManagers(State& s) {
         if (u.dismissed) { log(s,id,"hold","dismissed","玩家已驳回本周提案。","本周保留资金和资源。"); continue; }
         Plan p = plan(s,id); // prior units may already have used shared cash
         if (p.steps.empty()) { log(s,id,"hold","skipped",p.reason,p.alternative); continue; }
-        const Audit* a = approval(s,id);
+        const Audit* a = u.approved && p.steps.front().needsApproval ? approval(s,id) : nullptr;
         if (p.steps.front().needsApproval && (!u.approved || !a || a->alternative != p.signature)) {
             const bool changed = u.approved && a && a->alternative != p.signature;
             for (const auto& decision : p.steps)
@@ -201,7 +212,7 @@ void runManagers(State& s) {
                     decision.alternative,decision.expected);
             continue;
         }
-        State candidate = s;
+        State candidate = s.operationsOnly();
         bool committed = true;
         for (const auto& step : p.steps) {
             const Money before = usable(candidate,id);
@@ -215,7 +226,7 @@ void runManagers(State& s) {
                 usable(candidate,id)-before);
             if (step.command.verb=="order") candidate.audit.back().contract=candidate.contracts.back().id;
         }
-        if (committed) s = std::move(candidate);
+        if (committed) commitTrial(s,std::move(candidate));
     }
 }
 } // namespace group

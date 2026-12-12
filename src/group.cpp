@@ -6,7 +6,7 @@
 namespace group {
 namespace {
 const Money maxCash = 1000000000000000LL;
-const int maxWeek = 10000000;
+using sim::maxWeek;
 bool bounded(Money x, Money max = maxCash) { return x >= -max && x <= max; }
 // Validate the entire string; byte truncation could leave half of a CJK character.
 bool validName(const std::string& name) {
@@ -134,6 +134,32 @@ State start(const std::string& sector) {
     State s; Company c; c.id=1; c.sector=sector; c.cash=120000;
     s.companies.push_back(c); return s;
 }
+bool validRecord(const Contract& c) {
+    if(c.id<1 || c.id>=1000000000 || c.total<=0 || c.total>maxCash || c.cost<0 || c.cost>maxCash ||
+       c.due<1 || c.due>maxWeek+16 || !goodTerms(c.terms)) return false;
+    if(c.legacy) return !c.unit && !c.signer && !c.signedWeek && !c.deliverWeek && c.delivered &&
+        !c.resourceUnit && !c.reserved && !c.advance && !c.cost && !c.managerSigned;
+    return c.unit>0 && c.resourceUnit>0 && (c.signer==c.unit || c.signer==1) &&
+           c.signedWeek>=1 && c.signedWeek<=maxWeek && c.deliverWeek==c.signedWeek+c.terms.delivery &&
+           c.due>=c.deliverWeek && c.due<=c.deliverWeek+4 && c.advance==c.total*c.terms.advance/100 &&
+           (!c.reserved || c.reserved==c.terms.units*(c.rush?2:1));
+}
+bool validRecord(const Ledger& e) {
+    return e.week>=1 && e.week<=maxWeek && e.unit>0 && e.other>=0 && e.contract>=0 && e.payable>=0 &&
+           !e.kind.empty() && e.kind.size()<=64 && bounded(e.amount,2*maxCash);
+}
+bool validRecord(const Audit& a) {
+    return a.week>=1 && a.week<=maxWeek && a.unit>0 && a.contract>=0 &&
+           a.actor.size()<=128 && a.action.size()<=128 && a.status.size()<=128 &&
+           a.reason.size()<=4096 && a.alternative.size()<=4096 &&
+           bounded(a.actual,128*maxCash) && bounded(a.expected,128*maxCash);
+}
+bool validRecord(const Report& r) {
+    return r.week>=1 && r.week<maxWeek && r.collected>=0 && r.collected<=1024 &&
+           bounded(r.open,64*maxCash) && bounded(r.close,64*maxCash) &&
+           r.receipts>=0 && r.receipts<=64*maxCash && r.expenses>=0 && r.expenses<=64*maxCash &&
+           r.interest>=0 && r.interest<=64*maxCash && r.payablesPaid>=0 && r.payablesPaid<=64*maxCash;
+}
 bool valid(const State& s) {
     if(s.week<1 || s.week>maxWeek || s.historyStart<1 || s.historyStart>s.week ||
        s.nextCompany<2 || s.nextCompany>1000000000 || s.nextContract<1 || s.nextContract>1000000000 ||
@@ -164,55 +190,51 @@ bool valid(const State& s) {
     for(const auto& h:s.holdings)
         if(!ids.count(h.unit) || h.unit==1 || !stakes.insert(h.unit).second || h.percent<1 ||
            h.percent>100) return false;
-    for(const auto& c:s.contracts) {
-        if(c.id<1 || c.id>=s.nextContract || !contracts.insert(c.id).second || c.total<=0 ||
-           c.total>maxCash || c.cost<0 || c.cost>maxCash || c.advance<0 || c.advance>c.total ||
-           c.due<s.week || c.due>s.week+16 || !goodTerms(c.terms) || !validSigner(s,c)) return false;
-        if(c.legacy) {
-            if(c.unit || c.signedWeek || c.deliverWeek || !c.delivered || c.resourceUnit || c.reserved) return false;
-        } else if(!ids.count(c.unit) || stake(s,c.unit)<=50 || c.signedWeek<1 ||
-             c.signedWeek>s.week || c.deliverWeek<c.signedWeek || c.deliverWeek>c.due ||
-             c.delivered!=(c.deliverWeek<s.week) || !ids.count(c.resourceUnit)) return false;
-        if(!c.legacy) {
-            const auto type=resourceType(find(s,c.unit)->sector);
-            if(resourceType(find(s,c.resourceUnit)->sector)!=type ||
-               c.reserved!=(type==Resource::Stock?0:c.terms.units*(c.rush?2:1))) return false;
-        }
-    }
-    for(const auto& x:s.lastClosed) {
-        if(x.id<1 || x.id>=s.nextContract || !contracts.insert(x.id).second || x.due!=s.week-1 ||
-           !x.delivered || !goodTerms(x.terms) || !validSigner(s,x) || x.total<=0 || x.total>maxCash ||
-           x.advance<0 || x.advance>x.total || x.cost<0 || x.cost>maxCash ||
-           (x.legacy && (x.unit || x.resourceUnit || x.signedWeek || x.deliverWeek || x.reserved)) ||
-           (!x.legacy && (!ids.count(x.unit) || !ids.count(x.resourceUnit) || x.signedWeek<1 ||
-             x.deliverWeek<x.signedWeek || x.deliverWeek>x.due || x.reserved<0 || x.reserved>20)))
-            return false;
-    }
+    std::set<std::pair<int,int>> signings;
+    auto validContract=[&](const Contract& c) {
+        if(!validRecord(c) || c.id>=s.nextContract || !contracts.insert(c.id).second ||
+           c.due<s.historyStart || c.due>s.week+16 || !validSigner(s,c)) return false;
+        if(c.legacy) return true;
+        const auto* unit=find(s,c.unit);
+        const auto* source=find(s,c.resourceUnit);
+        if(!unit || !source || stake(s,c.unit)<=50 || c.signedWeek<s.historyStart ||
+           c.signedWeek>s.week || !signings.emplace(c.signedWeek,c.unit).second ||
+           (c.signedWeek==s.week && !unit->ordered) ||
+           c.delivered!=(c.deliverWeek<s.week) ||
+           c.due!=c.deliverWeek+sim::industryProfile(unit->sector).lag+(c.rush?1:0)) return false;
+        // The original supplier can leave the pool after signing, but the
+        // reservation and the kind of resource must still match the contract.
+        const auto type=resourceType(unit->sector);
+        return resourceType(source->sector)==type &&
+               c.reserved==(type==Resource::Stock?0:c.terms.units*(c.rush?2:1));
+    };
+    for(const auto& c:s.contracts) if(c.due<s.week || !validContract(c)) return false;
+    for(const auto& c:s.lastClosed) if(c.due!=s.week-1 || !c.delivered || !validContract(c)) return false;
     for(const auto& u:s.companies) {
         int active=0;
         for(const auto& x:s.contracts) if(!x.delivered && x.resourceUnit==u.id) active+=x.reserved;
         if(u.used!=active) return false;
     }
     for(const auto& e:s.ledger)
-        if(e.week<s.historyStart || e.week>s.week || !ids.count(e.unit) ||
-           (e.other && !ids.count(e.other)) || e.contract<0 || e.contract>=s.nextContract ||
-           e.kind.empty() || e.kind.size()>64 || !bounded(e.amount,2*maxCash) ||
-           e.payable<0 || e.payable>=s.nextPayable) return false;
+        if(!validRecord(e) || e.week<s.historyStart || e.week>s.week || !ids.count(e.unit) ||
+           (e.other && !ids.count(e.other)) || e.contract>=s.nextContract || e.payable>=s.nextPayable) return false;
     for(const auto& a:s.audit)
-        if(a.week<s.historyStart || a.week>s.week || !ids.count(a.unit) ||
-           a.contract<0 || a.contract>=s.nextContract ||
-           a.actor.size()>128 || a.action.size()>128 || a.status.size()>128 ||
-           a.reason.size()>4096 || a.alternative.size()>4096 ||
-           !bounded(a.actual,128*maxCash) || !bounded(a.expected,128*maxCash)) return false;
-    int last=0;
+        if(!validRecord(a) || a.week<s.historyStart || a.week>s.week || !ids.count(a.unit) ||
+           a.contract>=s.nextContract) return false;
+    const Report* last=nullptr;
     for(const auto& r:s.reports) {
-        if(r.week<s.historyStart || r.week>=s.week || r.week<=last || r.collected<0 ||
-           r.collected>1024 || !bounded(r.open,64*maxCash) || !bounded(r.close,64*maxCash) ||
-           !bounded(r.receipts,64*maxCash) || !bounded(r.expenses,64*maxCash) ||
-           !bounded(r.interest,64*maxCash) || r.payablesPaid<0 || !bounded(r.payablesPaid,64*maxCash)) return false;
-        last=r.week;
+        if(!validRecord(r) || r.week<s.historyStart || r.week>=s.week ||
+           (last && (r.week!=last->week+1 || r.open!=last->close))) return false;
+        last=&r;
     }
-    return validPayables(s);
+    if(last && (last->week!=s.week-1 || last->close!=s.weekOpening)) return false;
+    if(!validPayables(s)) return false;
+    if(s.mode==sim::Mode::Challenge) {
+        const auto progress=challengeProgress(s);
+        if(s.week==progress.deadline+1) return s.won==progress.targetsMet();
+        if(s.ended!=(progress.distressedUnit!=0)) return false;
+    }
+    return true;
 }
 
 Quote quote(const State& s,const Command& cmd) {
@@ -244,6 +266,8 @@ Quote quote(const State& s,const Command& cmd) {
     const int acceptable=110+(rush?3:0)+(t.units>1?2:0)-t.advance/5-t.delivery*3+4*s.market;
     if(stake(s,c->id)<=50) q.reason="该业务未获多数经营权";
     else if(s.ended) q.reason="挑战已结束";
+    else if(q.due>=maxWeek) q.reason="收款周超出可结算范围";
+    else if(s.nextContract>=1000000000 || s.contracts.size()>=1024) q.reason="待收合同或编号已达上限";
     else if(usable(s,c->id)<0) q.reason="该经营钱包存在欠款，须先注资或融资";
     else if(c->ordered) q.reason="本周已签约";
     else if(t.price>acceptable) q.reason="客户还价：按当前预付和交期，报价最高为基准的 "+

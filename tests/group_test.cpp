@@ -30,12 +30,28 @@ int main() {
         CHECK(!tick(s) && !act(s,order)); won=s;
     }
     auto retail=start("retail"); auto order=cmd("order",1,0,"standard");
+    auto finalWeek=retail;
+    finalWeek.week=sim::maxWeek-1; finalWeek.won=true; finalWeek.mode=sim::Mode::Sandbox;
+    const auto rush=cmd("order",1,0,"rush");
+    CHECK(!quote(finalWeek,rush).accepted && !act(finalWeek,rush) && groupCash(finalWeek)==120000);
+    CHECK(act(finalWeek,order) && tick(finalWeek) && finalWeek.completed==1);
+    CHECK(finalWeek.week==sim::maxWeek && !act(finalWeek,order));
+    auto exhausted=retail; exhausted.nextContract=1000000000;
+    CHECK(!quote(exhausted,order).accepted && !act(exhausted,order));
     CHECK(act(retail,order) && groupCash(retail)==112400);
     CHECK(tick(retail) && groupCash(retail)==125080 && retail.lastClosed.size()==1);
     CHECK(retail.lastClosed[0].delivered && retail.lastClosed[0].id==1);
     auto factory=start("manufacturing");
     CHECK(act(factory,order) && groupCash(factory)==105000 && tick(factory) && groupCash(factory)==100700);
     CHECK(tick(factory) && tick(factory) && factory.reports.back().receipts==25608 && factory.completed==1);
+    auto damaged=factory;
+    damaged.lastClosed[0].reserved=2; CHECK(!valid(damaged));
+    damaged=factory; damaged.reports[1].open++; CHECK(!valid(damaged));
+    damaged=factory; damaged.reports[0].expenses=-1; CHECK(!valid(damaged));
+    damaged=factory; damaged.weekOpening++; CHECK(!valid(damaged));
+    damaged=won; damaged.completed=0; CHECK(!valid(damaged));
+    damaged=won; damaged.companies[0].debt=1; CHECK(!valid(damaged));
+    damaged=retail; damaged.ended=true; CHECK(!valid(damaged));
 
     auto r=start("retail"); auto large=order; large.terms={3,120,60,1};
     CHECK(!quote(r,large).accepted && !act(r,large) && !r.companies[0].ordered);
@@ -44,6 +60,12 @@ int main() {
     CHECK(act(r,cmd("resource",1,2)) && r.companies[0].stock==2);
     const auto terms=quote(r,large); CHECK(terms.accepted && terms.advance>0);
     CHECK(act(r,large) && r.companies[0].stock==0 && r.contracts[0].advance==terms.advance);
+    damaged=r; damaged.contracts[0].advance++; CHECK(!valid(damaged));
+    damaged=r; damaged.contracts[0].deliverWeek--; CHECK(!valid(damaged));
+    damaged=r; damaged.contracts[0].due++; CHECK(!valid(damaged));
+    damaged=r; damaged.companies[0].ordered=false; CHECK(!valid(damaged));
+    damaged=r; damaged.contracts.push_back(r.contracts[0]);
+    damaged.contracts.back().id=damaged.nextContract++; CHECK(!valid(damaged));
     const Money atSigning=groupCash(r);
     CHECK(tick(r) && groupCash(r)==atSigning-2400 && r.completed==0);
     CHECK(tick(r) && r.completed==1 && r.reports.back().receipts==terms.gross-terms.advance);
