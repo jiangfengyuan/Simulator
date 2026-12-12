@@ -93,7 +93,8 @@ bool writeState(const State& s, const string& path, const State* expected = null
     say("无法保存到 " + path + "。本次更改未生效。" + err + "\n");
     return false;
 }
-bool createGame(State& s, const string& path) {
+enum class Creation { Ready, Cancelled, Failed };
+Creation createGame(State& s, const string& path) {
     say("\n选择主营行业。起步后仍可跨行业经营。\n");
     listSectors();
     string choice;
@@ -107,11 +108,11 @@ bool createGame(State& s, const string& path) {
         string id = sectorId(choice);
         if (id.empty()) { say("请从列表中选择。\n"); continue; }
         State fresh = sim::start(id);
-        if (!writeState(fresh, path)) return false;
+        if (!writeState(fresh, path)) return Creation::Failed;
         s = fresh;
-        return true;
+        return Creation::Ready;
     }
-    return false;
+    return Creation::Cancelled;
 }
 int run(string slot) {
     string path = pathFor(slot), err;
@@ -120,7 +121,10 @@ int run(string slot) {
     if (exists(path)) {
         if (!storage::load(s, path, err)) { say("读档失败，原文件已保留。" + err + "\n可用 --slot 新名称另开存档。\n"); return 1; }
         say("已恢复上次经营进度。\n");
-    } else if (!createGame(s, path)) return 0;
+    } else {
+        const auto created = createGame(s, path);
+        if (created != Creation::Ready) return created == Creation::Cancelled ? 0 : 1;
+    }
     showDesk(s);
     help();
     string line;
@@ -144,7 +148,7 @@ int run(string slot) {
             if (!slotOK(arg)) { say("请输入 1–32 位字母、数字、连字符或下划线作为新槽名。\n"); continue; }
             string dest = pathFor(arg);
             if (exists(dest)) { say("这个槽已存在，原档保留。请另选名称。\n"); continue; }
-            if (verb == "new" ? !createGame(s, dest) : !writeState(s, dest)) continue;
+            if (verb == "new" ? createGame(s, dest) != Creation::Ready : !writeState(s, dest)) continue;
             path = dest;
             say("已切换存档到 " + path + "。\n");
             showDesk(s); continue;

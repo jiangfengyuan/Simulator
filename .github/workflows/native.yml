@@ -48,6 +48,7 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             test "$(lipo -archs build/mac-arm64/simulator)" = arm64
             test "$(lipo -archs ${{ matrix.cli }})" = arm64
+            python3 tests/macos_publish.py build/mac-arm64
           fi
       - name: Generate a closed test database and a native reference run
         run: |
