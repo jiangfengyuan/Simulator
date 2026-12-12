@@ -57,10 +57,19 @@ def prepare_assets(cache, offline):
 
 
 def extract(image, name, destination):
+    # Newer macOS releases provide the image commands in diskutil. Probe the
+    # actual tool rather than assuming an OS version or changing the SDK.
+    help_text = subprocess.run(["diskutil", "image", "attach", "--help"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
+    modern = all(flag in help_text for flag in (b"--readOnly", b"--nobrowse", b"--mountPoint"))
+    attach = (["diskutil", "image", "attach", "--readOnly", "--nobrowse", "--mountPoint"] if modern
+              else ["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint"])
+    detach = ["diskutil", "eject"] if modern else ["hdiutil", "detach"]
     with tempfile.TemporaryDirectory() as tmp:
         mount = Path(tmp) / "volume"
-        subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen",
-                        "-mountpoint", mount, image], check=True)
+        subprocess.run([*attach, mount, image], check=True)
+        if not mount.is_mount():
+            raise ValueError(f"Expected an independent mount point for {image}")
         try:
             xc = mount / (name + ".xcframework")
             metadata = plistlib.loads((xc / "Info.plist").read_bytes())
@@ -78,7 +87,7 @@ def extract(image, name, destination):
                 inspect(copy, name)
                 copy.rename(destination)
         finally:
-            subprocess.run(["hdiutil", "detach", mount], check=True)
+            subprocess.run([*detach, mount], check=True)
 
 
 def inspect(framework, name):

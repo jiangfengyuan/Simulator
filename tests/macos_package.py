@@ -63,6 +63,12 @@ def main():
         license_file.write_bytes(b"changed")
         verify("Asset mismatch")
         license_file.write_bytes(old)
+        font = contents / "Resources/assets/NotoSansCJKsc-Regular.otf"
+        original_font = root / font.name
+        font.rename(original_font)
+        font.write_bytes(b"truncated")
+        verify("Missing or changed CJK font")
+        original_font.replace(font)
         verify()
 
         # A foreign absolute load path must fail the dependency audit itself,
