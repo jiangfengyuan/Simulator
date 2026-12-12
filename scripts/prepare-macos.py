@@ -67,6 +67,9 @@ def extract(image, name, destination):
     detach = ["diskutil", "eject"] if modern else ["hdiutil", "detach"]
     with tempfile.TemporaryDirectory() as tmp:
         mount = Path(tmp) / "volume"
+        # macOS 15 diskutil needs an existing empty directory. Newer
+        # versions accept this as well, but can also create it themselves.
+        mount.mkdir()
         subprocess.run([*attach, mount, image], check=True)
         if not mount.is_mount():
             raise ValueError(f"Expected an independent mount point for {image}")
