@@ -99,7 +99,9 @@ struct Nvidia {
     SL_FUN_DECL(slIsFeatureSupported);SL_FUN_DECL(slSetConstants);SL_FUN_DECL(slGetFeatureFunction);
     SL_FUN_DECL(slDLSSGetOptimalSettings);SL_FUN_DECL(slDLSSSetOptions);
     SL_FUN_DECL(slReflexSetOptions);SL_FUN_DECL(slReflexSleep);SL_FUN_DECL(slPCLSetMarker);
-    SL_FUN_DECL(slDLSSDSetOptions);
+    SL_FUN_DECL(slDLSSDSetOptions);SL_FUN_DECL(slDLSSDGetOptimalSettings);
+    int lastW=0,lastH=0,lastMode=0,renderW=0,renderH=0;
+    bool lastRR=false,lowLatency=true;
     SL_FUN_DECL(slDLSSGGetState);SL_FUN_DECL(slDLSSGSetOptions);
     Nvidia() {
         // Streamline must see every Present. Never load it when a test
@@ -149,7 +151,7 @@ struct Nvidia {
         caps.filters[2]=slIsFeatureSupported(sl::kFeatureDLSS,adapter)==ok &&
             FEATURE(kFeatureDLSS,slDLSSGetOptimalSettings) && FEATURE(kFeatureDLSS,slDLSSSetOptions);
         caps.reconstruction=caps.filters[2] && slIsFeatureSupported(sl::kFeatureDLSS_RR,adapter)==ok &&
-            FEATURE(kFeatureDLSS_RR,slDLSSDSetOptions);
+            FEATURE(kFeatureDLSS_RR,slDLSSDSetOptions) && FEATURE(kFeatureDLSS_RR,slDLSSDGetOptimalSettings);
         if(slIsFeatureSupported(sl::kFeatureReflex,adapter)==ok &&
             FEATURE(kFeatureReflex,slReflexSetOptions) && FEATURE(kFeatureReflex,slReflexSleep)
             && FEATURE(kFeaturePCL,slPCLSetMarker)) {
@@ -176,7 +178,7 @@ struct Nvidia {
             std::cout<<"DLSS-G minimum="<<minDimension<<" maxExtra="<<state.numFramesToGenerateMax<<std::endl;
         }
         const auto& p=f.options;
-        bool use=scene.active && p.frameGen!=1 && !p.vsync &&
+        bool use=scene.active && lowLatency && p.frameGen!=1 && !p.vsync &&
             (p.frameGen==2 || (p.priority==2 && t.gpuTime>(generation?4.8f:7.8f)));
         if(use && uint(std::min(m.outW,m.outH))<minDimension) {
             t.notes+="帧生成需要沙盘短边至少 "+std::to_string(minDimension)+" 像素。";use=false;
@@ -232,24 +234,56 @@ struct Nvidia {
         ++serial;
         if(slGetNewFrameToken(token,&serial)!=ok) {token=nullptr;return;}
         if(reflex) {
-            slReflexSleep(*token);
+            if(lowLatency) slReflexSleep(*token);
             marker(sl::PCLMarker::eSimulationStart);
         }
     }
     void marker(sl::PCLMarker m) {if(reflex && token) slPCLSetMarker(m,*token);}
     void plan(Scene& s,Telemetry& t) {
         auto& m=s.mode;
-        const float ratio=m.width/float(m.outW);
-        options.mode=ratio>=.999f?sl::DLSSMode::eDLAA:ratio>.65f?sl::DLSSMode::eMaxQuality:
-                     ratio>.56f?sl::DLSSMode::eBalanced:sl::DLSSMode::eMaxPerformance;
+        const sl::DLSSMode modes[]={sl::DLSSMode::eOff,sl::DLSSMode::eUltraPerformance,
+            sl::DLSSMode::eMaxPerformance,sl::DLSSMode::eBalanced,sl::DLSSMode::eMaxQuality,sl::DLSSMode::eDLAA};
+        options.mode=modes[m.upscale];
         options.outputWidth=m.outW;options.outputHeight=m.outH;
         options.useAutoExposure=sl::Boolean::eTrue;
-        sl::DLSSOptimalSettings settings{};
-        auto result=slDLSSGetOptimalSettings(options,settings);
-        if(result!=ok || !settings.optimalRenderWidth || !settings.optimalRenderHeight) {
-            fallback(s,t,int(result));return;
+        if(lastW==m.outW && lastH==m.outH && lastMode==m.upscale && lastRR==m.guided) {
+            m.width=renderW;m.height=renderH;return;
         }
-        m.width=int(settings.optimalRenderWidth);m.height=int(settings.optimalRenderHeight);
+        uint w=0,h=0;
+        if(m.guided) {
+            sl::DLSSDOptions rr{};
+            rr.mode=options.mode;rr.outputWidth=m.outW;rr.outputHeight=m.outH;
+            rr.normalRoughnessMode=sl::DLSSDNormalRoughnessMode::ePacked;
+            sl::DLSSDOptimalSettings chosen{};
+            if(slDLSSDGetOptimalSettings && slDLSSDGetOptimalSettings(rr,chosen)==ok &&
+                chosen.optimalRenderWidth && chosen.optimalRenderHeight) {
+                w=chosen.optimalRenderWidth;h=chosen.optimalRenderHeight;
+            } else {
+                m.guided=false;t.notes+="本次尺寸不支持光线重建，已保留 DLSS 档位。";
+            }
+        }
+        if(!m.guided) {
+            sl::DLSSOptimalSettings settings{};
+            if(slDLSSGetOptimalSettings(options,settings)==ok) {
+                w=settings.optimalRenderWidth;h=settings.optimalRenderHeight;
+            }
+        }
+        if(!w || !h || w>uint(m.outW) || h>uint(m.outH) ||
+            (m.upscale==5 && (w!=uint(m.outW) || h!=uint(m.outH)))) {
+            t.notes+="DLSS 未返回可用的渲染尺寸，本次采用原生 TAA。";
+            m.guided=false;m.filter=1;m.upscale=5;m.width=m.outW;m.height=m.outH;return;
+        }
+        lastW=m.outW;lastH=m.outH;lastMode=m.upscale;lastRR=m.guided;
+        renderW=m.width=int(w);renderH=m.height=int(h);
+    }
+    void latency(const Scene& scene,Telemetry& t) {
+        if(!reflex) return;
+        const bool enable=scene.resolved.latency!=1 || scene.resolved.frameGen==2;
+        if(enable==lowLatency) return;
+        sl::ReflexOptions settings{};
+        settings.mode=enable?sl::ReflexMode::eLowLatency:sl::ReflexMode::eOff;
+        if(slReflexSetOptions(settings)==ok) lowLatency=enable;
+        else t.notes+="Reflex 设置未生效。";
     }
     int configure(Scene& s,Telemetry& stats) {
         Result code=slDLSSSetOptions(view,options);
@@ -377,11 +411,10 @@ struct Intel {
     ~Intel() {if(context) destroy(context);}
     void plan(Scene& s,Telemetry& t) {
         auto& m=s.mode;
-        const float ratio=float(m.width)/m.outW;
         settings.outputResolution={UINT(m.outW),UINT(m.outH)};
-        settings.qualitySetting=ratio>=.999f?XESS_QUALITY_SETTING_AA:ratio>.8f?XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS:
-            ratio>.70f?XESS_QUALITY_SETTING_ULTRA_QUALITY:ratio>.60f?XESS_QUALITY_SETTING_QUALITY:
-            ratio>.55f?XESS_QUALITY_SETTING_BALANCED:XESS_QUALITY_SETTING_PERFORMANCE;
+        const xess_quality_settings_t qualities[]={XESS_QUALITY_SETTING_AA,XESS_QUALITY_SETTING_ULTRA_PERFORMANCE,
+            XESS_QUALITY_SETTING_PERFORMANCE,XESS_QUALITY_SETTING_BALANCED,XESS_QUALITY_SETTING_QUALITY,XESS_QUALITY_SETTING_AA};
+        settings.qualitySetting=qualities[m.upscale];
         settings.initFlags=XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE;
         xess_2d_t size{};
         auto result=resolution(context,&settings.outputResolution,settings.qualitySetting,&size);
@@ -563,6 +596,7 @@ void Vendor::plan(Scene& scene,Telemetry& stats) {
     if(!scene.active) return;
     (void)stats;
 #ifdef MIMI_NV
+    impl->nv.latency(scene,stats);
     if(scene.mode.filter==2) impl->nv.plan(scene,stats);
 #endif
 #ifdef MIMI_INTEL

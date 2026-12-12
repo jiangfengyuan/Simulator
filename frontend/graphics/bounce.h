@@ -23,7 +23,7 @@ float3 integrate(float3 origin,float3 dir,float2 pixel,int bounces,out float hit
     float3 value=0,throughput=1;
     [loop] for(int i=0;i<bounces;++i) {
         RayDesc ray;
-        ray.Origin=origin;ray.TMin=.061;ray.TMax=1430;ray.Direction=dir;
+        ray.Origin=origin;ray.TMin=.061;ray.TMax=d.trace.w<1.5?280:(d.trace.w<2.5?850:1800);ray.Direction=dir;
         RayQuery<RAY_FLAG_FORCE_OPAQUE> q;
         q.TraceRayInline(scene,RAY_FLAG_NONE,255,ray);
         while(q.Proceed()) {}
@@ -41,11 +41,12 @@ float3 integrate(float3 origin,float3 dir,float2 pixel,int bounces,out float hit
         float3 hit=origin+dir*q.CommittedRayT();
         float3 local=hit+n*.157;
         float nl=saturate(dot(n,d.sun.xyz));
-        float sun=nl>0?1-blocked(local,d.sun.xyz,1170):0;
+        float sun=nl>0 && d.sun.w>.001?1-blocked(local,d.sun.xyz,1170):0;
         float light=(packed>>24)==10u?2.2:((packed>>24)==15u?1.5:0);
         float3 next=colour*(light+sunColour(d)*(nl*sun*d.sun.w*1.33)+.082*d.sky.xyz);
         value+=throughput*next;
         throughput*=colour*.72;
+        if(max(throughput.r,max(throughput.g,throughput.b))<.023) break;
         origin=local;
         dir=cosineRay(n,randomPair(pixel+43.1,i+6.0));
     }
@@ -60,17 +61,17 @@ void traceLighting(Finish m,float3 p,float2 pixel,inout float sun,out float3 ind
     float3 view=eyeDirection();
     float2 a=randomPair(pixel,1);
     float3 shadowDir=normalize(d.sun.xyz+cosineRay(d.sun.xyz,a)*(path?.036:.009));
-    if(dot(n,d.sun.xyz)>0)
+    if(d.sun.w>.001 && d.lighting.x>1.5 && dot(n,d.sun.xyz)>0)
         sun=min(sun+.17,1-blocked(origin,shadowDir,1490));
     float3 bounce=cosineRay(n,randomPair(pixel,2));
     if(path)
-        indirect=integrate(origin,bounce,pixel,3,diffuseHit)*.43-.135*d.sky.xyz;
+        indirect=integrate(origin,bounce,pixel,int(d.samples.y),diffuseHit)*.43-.135*d.sky.xyz;
     else
-        indirect=-.178*d.sky.xyz*blocked(origin,bounce,23);
+        indirect=d.lighting.y<1.5?0:-.178*d.sky.xyz*blocked(origin,bounce,d.lighting.y>2.5?23:12);
     reflection=0;
-    if(m.rough<.5 && d.quality.y>.5) {
+    if(m.rough<(.16+.17*d.trace.z) && d.quality.y>.5) {
         float3 glossy=reflect(-view,n);
         glossy=normalize(lerp(glossy,cosineRay(glossy,randomPair(pixel,4)),m.rough*m.rough));
-        reflection=integrate(origin,glossy,pixel+18.3,path?2:1,hitDistance)-environment(glossy,d);
+        reflection=integrate(origin,glossy,pixel+18.3,path && d.trace.y>1.5?3:path?2:1,hitDistance)-environment(glossy,d);
     }
 }

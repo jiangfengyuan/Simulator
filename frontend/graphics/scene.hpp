@@ -1,15 +1,18 @@
 #pragma once
 #include "model.hpp"
+#include "quality.hpp"
 
 namespace gui { namespace gfx {
 
 // Kept in float4 units to give C++, MSL and HLSL an identical layout.
 struct Uniforms {
     V4 camera,oldCamera,sun,sky,world,quality,size,player,layout,temporal,passInfo;
+    V4 trace,samples,lighting,surface,grade,lens,historyInfo;
 };
-static_assert(sizeof(V4)==16 && sizeof(Uniforms)==176,"shader constants");
+static_assert(sizeof(V4)==16 && sizeof(Uniforms)==288,"shader constants");
 struct Technique {
     int width=0,height=0,outW=0,outH=0,shadow=0,light=1,filter=1;
+    int upscale=0;
     bool guided=false;
     bool operator!=(const Technique& b) const;
 };
@@ -17,6 +20,7 @@ class Scene {
 public:
     Uniforms u{};
     Mesh mesh;
+    ResolvedGraphicsSettings resolved{};
     Technique mode{};
     SDL_Rect viewport{};
     bool active=false,changed=false,reset=true,reallocate=false;
@@ -28,9 +32,8 @@ public:
 private:
     Technique previous;
     bool valid=false;
-    int profile=-1,options=-1,samples=0;
-    float gpuMean=0;
-    int scaleLevel=0;
+    QualityController controller;
     float lastTime=0;
+    int still=0;
 };
 }} // namespace gui::gfx

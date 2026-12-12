@@ -40,7 +40,7 @@ int main() {
         assert(!s.changed && key==s.mesh.key && !s.reset);
     };
     check(4);
-    auto another=buildMesh(f.view,f.options,1);
+    auto another=buildMesh(f.view,s.resolved,1);
     assert(s.mesh.indices==another.indices && s.mesh.vertices.size()==another.vertices.size());
     assert(!std::memcmp(s.mesh.vertices.data(),another.vertices.data(),another.vertices.size()*sizeof(Vertex)));
     auto& map=f.view.map;
@@ -48,7 +48,7 @@ int main() {
     for(int j=0;j<8;++j) {map.region=j;check(6);}
     const auto& cpu=processor();
     assert(cpu.workers>=1 && cpu.workers<=cpu.physical);
-    auto city=buildMesh(f.view,f.options,1);
+    auto city=buildMesh(f.view,s.resolved,1);
     assert(s.mesh.indices==city.indices && s.mesh.vertices.size()==city.vertices.size());
     assert(!std::memcmp(s.mesh.vertices.data(),city.vertices.data(),city.vertices.size()*sizeof(Vertex)));
     std::cout<<"workers="<<cpu.workers<<" L3="<<cpu.largestL3<<"MiB city="<<city.vertices.size()
@@ -63,7 +63,7 @@ int main() {
     map.where=Place::Desk;check(0);
     f.options.light=3;
     s.plan(f,t);assert(s.mode.light==1);
-    t.caps.ray=true;
+    t.caps.ray=true;t.caps.recommended=4;
     s.plan(f,t);assert(s.mode.light==3 && s.mode.width==1790);
     f.options.priority=2;
     s.plan(f,t);assert(s.mode.width<1790);
@@ -112,7 +112,46 @@ int main() {
     s.plan(f,t);s.prepare(f,t);
     assert(s.active && s.reset && s.u.passInfo.x==1);
     s.prepare(f,t);assert(!s.reset);
+    f.view.area.w*=1.025f;f.view.area.h*=1.025f;
+    s.plan(f,t);s.prepare(f,t);assert(!s.reset && s.u.lens.w==1);
     f.options.weather=4;
     s.prepare(f,t);assert(s.reset && s.u.world.w==4);
+    // The same request is resolved independently of the current card. Locked
+    // values survive every performance step, a profile switch and a fallback.
+    Preferences requested;
+    requested.light=3;requested.pt=2;requested.dlss=5;requested.filter=2;
+    requested.shadow=4;requested.detail=3;requested.rr=1;
+    t.caps.ray=true;t.caps.filters[2]=true;t.caps.reconstruction=true;
+    for(int profile=0;profile<3;++profile) {
+        requested.priority=profile;
+        for(int step=0;step<=3;++step) {
+            const auto q=resolveGraphics(requested,t,step);
+            assert(q.light==3 && q.pt==2 && q.upscale==5 && !q.guided);
+            assert(q.filter==2 && q.shadow==4 && q.detail==3 && q.sampling==3);
+        }
+    }
+    requested.fullPath=1;
+    t.caps.ray=false;t.caps.filters[2]=false;
+    const auto fallback=resolveGraphics(requested,t,2);
+    assert(fallback.light==1 && fallback.filter==1 && fallback.fullPath==0);
+    assert(requested.light==3 && requested.filter==2 && requested.fullPath==1);
+    requested.resetQuality(5);requested.priority=0;t.caps.ray=true;t.caps.filters[2]=true;
+    for(int n=1;n<=5;++n) {
+        requested.dlss=n;requested.filter=2;
+        const auto q=resolveGraphics(requested,t,3);
+        assert(q.light==3 && q.pt==2 && q.sampling==3 && q.upscale==n && !q.fullPath);
+    }
+    Preferences autoQuality;
+    autoQuality.priority=1;
+    Telemetry other;
+    other.caps.gpu="RTX 2060";other.caps.memoryMiB=6144;other.caps.ray=true;
+    assert(resolveGraphics(autoQuality,other,0).light==2);
+    autoQuality.device=deviceCode(other.caps);autoQuality.measured=2;
+    assert(resolveGraphics(autoQuality,other,0).light==1);
+    other.caps.gpu="RTX 3080";
+    assert(!measuredGrade(autoQuality,other.caps));
+    assert(storage::DisplayConfig::valid("device","999999999"));
+    assert(!storage::DisplayConfig::valid("device","1000000000"));
+    assert(!storage::DisplayConfig::valid("light","003"));
     std::cout<<"MimiEnterprise scene invariants OK\n";
 }

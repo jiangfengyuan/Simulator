@@ -1,6 +1,7 @@
 #include "materials.h"
 
 cbuffer Globals : register(b0) {Uniforms d;}
+Texture2D<float4> proof : register(t10);
 Texture2D<float> glyph : register(t0);
 Texture2D<float> shadowMap : register(t1);
 Texture2D<float4> radiance : register(t2);
@@ -21,6 +22,7 @@ Overlay hudVS(TextInput a) {
     return o;
 }
 float4 hudPS(Overlay a) : SV_TARGET {
+    if(a.uv.x>1.5) return float4(proof.SampleLevel(linearClamp,a.uv-float2(2,0),0).rgb,1);
     if(a.uv.x>0) a.c.a*=glyph.SampleLevel(linearClamp,a.uv,0);
     return a.c;
 }
@@ -58,9 +60,10 @@ float visibility(float3 p,float3 n) {
     float4 at=sunPos(p+n*d.player.z*texel*2.05,d);
     if(any(abs(at.xy)>.998)) return 1;
     float2 uv=at.xy*float2(.5,-.5)+.5;
+    if(d.lighting.x<1.5) return shadowMap.SampleCmpLevelZero(shadowSample,uv,at.z-.000084);
     float sum=0;
     [unroll] for(int i=-1;i<=1;++i) [unroll] for(int j=-1;j<=1;++j)
-        sum+=shadowMap.SampleCmpLevelZero(shadowSample,uv+float2(i,j)*texel*1.18,at.z-.000084);
+        sum+=shadowMap.SampleCmpLevelZero(shadowSample,uv+float2(i,j)*texel*(d.lighting.x>2.5?1.18:.71),at.z-.000084);
     return sum/9;
 }
 
@@ -115,7 +118,7 @@ float contact(float2 uv,float z) {
         float delta=(z-other)*7200.0;
         sum+=smoothstep(.4,5.0,delta)*(1.0-smoothstep(12.0,41.0,delta));
     }
-    return saturate(1.0-sum*.054);
+    return saturate(1.0-sum*(d.lighting.z>2.5?.054:.032));
 }
 
 float4 resolvePS(Corner f):SV_TARGET {
@@ -127,7 +130,7 @@ float4 resolvePS(Corner f):SV_TARGET {
     float2 velocity=vectors.SampleLevel(nearest,at,0);
     float2 last=uv+velocity/d.size.xy;
     float4 old=previous.SampleLevel(linearClamp,last,0);
-    float occlusion=contact(at,depth);
+    float occlusion=d.lighting.z<1.5?1:contact(at,depth);
     float3 lo=c,hi=c;
     [unroll] for(int i=0;i<4;++i) {
         float2 dir=i<2?float2(i*2-1,0):float2(0,i*2-5);
@@ -137,19 +140,46 @@ float4 resolvePS(Corner f):SV_TARGET {
     float3 margin=(hi-lo)*.15+.015;
     if(d.quality.z>2.5) margin+=.13;
     float3 history=clamp(old.rgb,lo*occlusion-margin,hi*occlusion+margin);
-    float weight=d.quality.z>2.5?.91:.83;
-    if(length(velocity)>.4) weight=.48;
-    if(d.passInfo.x>.5 || any(last<=0) || any(last>=1) || abs(old.w-depth)>.0024) weight=0;
+    float weight=historyWeight(velocity,abs(old.w-depth),d);
+    if(any(last<=0) || any(last>=1)) weight=0;
     if(weight==0) return float4(c*occlusion,depth);
     return float4(lerp(c*occlusion,history,weight),depth);
 }
 float4 finishPS(Corner f):SV_TARGET {
-    float3 c=resolved.SampleLevel(linearClamp,f.uv,0).rgb;
-    float3 nearC=0;
-    [unroll] for(int k=0;k<4;++k) {
-        float2 a=k<2?float2(k*2-1,0):float2(0,k*2-5);
-        nearC+=resolved.SampleLevel(linearClamp,f.uv+a/d.size.zw,0).rgb;
+#define fetchColour(coord) resolved.SampleLevel(linearClamp,coord,0).rgb
+#define fetchVelocity(coord) vectors.SampleLevel(nearest,coord,0).xy
+    float2 uv=f.uv;
+    float3 c=fetchColour(uv);
+    if(d.grade.w>0) {
+        float3 nearC=float3(0,0,0);
+        for(int i=0;i<4;++i) {
+            float2 dir=i<2?float2(i*2-1,0):float2(0,i*2-5);
+            nearC+=fetchColour(uv+dir/d.size.zw);
+        }
+        c+=clamp(c-.25*nearC,float3(-.23,-.23,-.23),float3(.23,.23,.23))*d.grade.w;
     }
-    float3 sharp=max(.0,c+(c-.25*nearC)*.16);
-    return float4(postColour(f.uv,sharp,d),1);
+    if(d.grade.z>.5 || d.lens.y>.5) {
+        float3 soft=float3(0,0,0),glow=float3(0,0,0);
+        float dist=smoothstep(.16f,.52f,abs(uv.y-.53f));
+        float spread=max(1.0f,d.size.w/900.0f);
+        for(int i=0;i<8;++i) {
+            float a=i*2.39996;
+            float2 dir=float2(cos(a),sin(a))*(.37+i*.13);
+            if(d.lens.y>.5) soft+=fetchColour(uv+dir*spread*d.lens.y*2.4*dist/d.size.zw);
+            if(d.grade.z>.5) {
+                float3 tap=fetchColour(uv+dir*spread*4.3/d.size.zw);
+                glow+=max(float3(0,0,0),tap-1.08);
+            }
+        }
+        if(d.lens.y>.5) c=blend(c,soft*.125,dist*.82);
+        c+=glow*(.013*d.grade.z);
+    }
+    if(d.lens.z>.5) {
+        float2 speed=fetchVelocity(uv)/d.size.xy;
+        speed*=min(.28*d.lens.z,.014/(length(speed)+.00001));
+        c=c*.42+(fetchColour(uv+speed*.5)+fetchColour(uv-speed*.5))*.29;
+    }
+    return float4(postColour(uv,c,d),1);
 }
+#undef fetchColour
+#undef fetchVelocity

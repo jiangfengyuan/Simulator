@@ -54,6 +54,7 @@ struct Builder {
     Mesh& mesh;
     MapView map;
     int season,detail,activity;
+    int vegetation=3,lod=3;
     uint seed=101,tag=0;
     Pose pose;
     float random() {seed=seed*1664525u+1013904223u;return float(seed>>8)/16777216.f;}

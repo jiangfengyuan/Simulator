@@ -32,6 +32,13 @@ struct View {
     float time;
     int week;
 };
+// Two immutable RGBA captures stacked vertically. The divider only changes
+// the UVs of two quads. Neither scene is rendered again while inspecting.
+struct Comparison {
+    int w=0,h=0,stride=0;
+    std::vector<unsigned char> rgba;
+    bool store(SDL_Surface*,SDL_Rect crop,int index);
+};
 struct Frame {
     int w=1,h=1,outW=1,outH=1;
     float zoom=1,x=0,y=0;
@@ -42,6 +49,7 @@ struct Frame {
     std::vector<int> indices;
     std::vector<Draw> batches;
     Board atlas;
+    std::shared_ptr<Comparison> comparison;
     SDL_Rect physical(SDL_Rect r) const;
 };
 inline SDL_Rect Frame::physical(SDL_Rect r) const {
@@ -81,6 +89,9 @@ public:
     void text(const Image&,SDL_Color,SDL_FRect);
     void fill(SDL_FRect,SDL_Color);
     void geometry(const SDL_Vertex*,int,const int*,int);
+    const View& lastView() const {return f_.view;}
+    SDL_Rect pixels(SDL_FRect r) const {return f_.physical({int(r.x),int(r.y),int(std::ceil(r.w)),int(std::ceil(r.h))});}
+    void compare(const std::shared_ptr<Comparison>& images,SDL_FRect area,float split,float zoom,float cx,float cy);
     SDL_Surface* read();
     void present();
 private:

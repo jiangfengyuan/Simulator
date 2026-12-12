@@ -63,6 +63,15 @@ def validate(directory, required=(), backend=None):
         if name in required and name.startswith("scaler-"):
             wanted = {"2": "DLSS", "3": "FSR", "4": "XeSS", "5": "MetalFX"}[name[-1]]
             check(wanted in row["scaler"], name, "unexpected reconstruction fallback")
+        if name.startswith("dlss-"):
+            label = ("超级性能", "性能", "平衡", "质量", "DLAA")[int(name[-1])-1]
+            check(row["scaler"] == "DLSS · " + label, name, "wrong DLSS mode")
+            if name == "dlss-5":
+                native = next(r for r in rows if r["scenario"] == "01-raster")
+                check(all(row[k] == native[k] for k in ("internal_w", "internal_h")), name,
+                      "DLAA is not using native pixels")
+                widths = [int(r["internal_w"]) for r in rows if r["scenario"].startswith("dlss-")]
+                check(len(widths) == 5 and sorted(set(widths)) == widths, name, "incorrect DLSS resolutions")
         if name == "03-path":
             check(row["lighting"] == "路径追踪", name, "unexpected lighting fallback")
         stages = [row["gpu_" + key + "_ms"] for key in ("setup", "shadow", "shading", "resolve", "compose", "fg_input")]

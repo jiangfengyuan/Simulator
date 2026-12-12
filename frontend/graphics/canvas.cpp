@@ -143,6 +143,7 @@ void Canvas::begin(const Preferences& p,int week,SDL_Color color) {
     }
     if(recycle()) f_.atlas.clear();
     f_.batches.clear();f_.vertices.clear();f_.indices.clear();
+    f_.comparison.reset();
     f_.clear=color;f_.options=p;
     f_.view={};
     f_.view.week=week;
@@ -205,6 +206,33 @@ void Canvas::geometry(const SDL_Vertex* v,int n,const int* ids,int count) {
     auto at=f_.indices.size();
     f_.indices.resize(at+count);
     for(int i=0;i<count;++i) f_.indices[at+i]=base+(ids?ids[i]:i);
+}
+bool Comparison::store(SDL_Surface* s,SDL_Rect crop,int index) {
+    if(!s || index<0 || index>1 || crop.x<0 || crop.y<0 || crop.w<=0 || crop.h<=0 ||
+        crop.x+crop.w>s->w || crop.y+crop.h>s->h || crop.w>8192 || crop.h>4096) return false;
+    if(index==0) {
+        w=crop.w;h=crop.h;stride=(w*4+255)&~255;
+        rgba.resize(std::size_t(stride)*h*2);
+    }
+    if(w!=crop.w || h!=crop.h) return false;
+    auto* src=static_cast<unsigned char*>(s->pixels)+crop.y*s->pitch+crop.x*4;
+    return SDL_ConvertPixels(w,h,s->format,src,s->pitch,SDL_PIXELFORMAT_RGBA32,
+                             rgba.data()+index*h*stride,stride);
+}
+void Canvas::compare(const std::shared_ptr<Comparison>& images,SDL_FRect r,float split,float zoom,float cx,float cy) {
+    if(!device_ || !images || images->rgba.empty()) return;
+    f_.comparison=images;
+    for(int i=0;i<2;++i) {
+        const float l=i?split:0.f,u=i?1.f:split;
+        const float x=r.x+r.w*l,y=r.y,a=r.x+r.w*u,b=r.y+r.h;
+        const float s=2+cx+(l-.5f)/zoom,e=2+cx+(u-.5f)/zoom;
+        const float v=(i+cy-.5f/zoom)*.5f,t=(i+cy+.5f/zoom)*.5f;
+        const SDL_FColor white{1,1,1,1};
+        const SDL_Vertex quad[]={{{x,y},white,{s,v}},{{a,y},white,{e,v}},
+                                  {{a,b},white,{e,t}},{{x,b},white,{s,t}}};
+        static const int ids[]={0,1,2,0,2,3};
+        geometry(quad,4,ids,6);
+    }
 }
 SDL_Surface* Canvas::read() {
     if(fallback_) return SDL_RenderReadPixels(fallback_,nullptr);

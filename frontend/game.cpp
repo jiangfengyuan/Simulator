@@ -82,6 +82,7 @@ void Game::loadPreferences() {
         return;
     }
     std::istringstream input(settings);
+    bool hasCustom=false;
     std::string line;
     while (std::getline(input, line)) {
         const std::size_t split = line.find('=');
@@ -97,6 +98,7 @@ void Game::loadPreferences() {
             if (parseInteger(value,scale) && scale >= 100 && scale <= 200 && scale%25==0)
                 textScale = int(scale);
         } else if(key.compare(0,4,"gfx.")==0) {
+            if(key=="gfx.custom") hasCustom=true;
             long long n;
             if(parseInteger(value,n))
                 graphics.fields([&](const char* k,int& field,int lo,int hi) {
@@ -109,6 +111,9 @@ void Game::loadPreferences() {
                 legacyAliases_[static_cast<int>(id)] = value;
         }
     }
+    // Preserve manually chosen pre-template settings on migration.
+    if(!hasCustom && (graphics.detail!=5 || graphics.shadow!=5 || graphics.reflections!=2 ||
+        graphics.activity!=3 || graphics.light || graphics.filter || !graphics.neural)) graphics.custom=1;
 }
 
 void Game::savePreferences() {

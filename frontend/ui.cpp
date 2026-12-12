@@ -319,7 +319,9 @@ void App::frame() {
         }
     }
     drawingModal_=false;
-    if(home_) harbor();
+    if(dialog_==Dialog::Settings && editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
+        r.rectangle(0,0,W(),H(),Night);
+    } else if(home_) harbor();
     else if(startup) industryPage();
     else {
         const bool room=game_->page==Page::Dashboard && game_->view==View::Office;

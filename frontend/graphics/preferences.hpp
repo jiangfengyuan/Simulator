@@ -12,11 +12,32 @@ namespace gfx {
 // Configuration belongs to the local player. Nothing here is written to a campaign.
 enum class Priority { Resolution, Lighting, Speed };
 enum class Light { Auto, Raster, Rays, Path };
+enum class UpscaleMode { Automatic, UltraPerformance, Performance, Balanced, Quality, Native };
 enum class Filter { Auto, Native, DLSS, FSR, XeSS, MetalFX };
 struct Preferences : storage::DisplayConfig {
+    bool inspection=false,restart=false; // transient, never persisted
     int target() const {
-        constexpr int hz[]={0,30,60,90,120,144};
+        constexpr int hz[]={0,30,60,90,120,144,45,0};
         return cap ? hz[cap] : priority==int(Priority::Speed)?120:60;
+    }
+    int budget(int lighting) const {
+        if(cap && target()) return target();
+        return priority==int(Priority::Speed)?120:lighting==3?45:60;
+    }
+    void resetQuality(int level) {
+        // Deliberately choosing a template replaces quality overrides only.
+        preset=level;custom=0;
+        light=filter=rt=pt=dlss=rr=scale=fullPath=0;
+        detail=shadow=5;activity=3;reflections=2;
+        sampling=bounces=accumulation=rayRange=soft=contact=local=0;
+        materials=vegetation=lod=texture=ao=reflectQuality=0;
+        sharpen=bloom=tone=focus=vignette=blur=0;exposure=2;neural=1;
+    }
+    unsigned qualityKey() const {
+        unsigned h=2166136261u;
+        auto copy=*this;
+        copy.fields([&](const char*,int v,int,int){h=(h^unsigned(v))*16777619u;});
+        return h;
     }
 };
 
@@ -42,11 +63,12 @@ inline const char* skyName(int sky) {
 }
 struct GraphicsCapabilities {
     std::string gpu,cpu,driver,api,reason;
-    bool native=false,ray=false,uma=false,hdr=false,reflex=false,reconstruction=false;
+    bool native=false,ray=false,fastRay=false,fullPath=false,uma=false,hdr=false,reflex=false,reconstruction=false;
     std::array<bool,6> filters{{true,true,false,false,false,false}};
     std::array<bool,6> generators{};
     float memoryMiB=0,usedMiB=-1;
     int preferredFilter=1,maxMultiplier=2;
+    int recommended=0;
     unsigned physical=0,logical=0,workers=0,largestL3=0;
 };
 struct Telemetry {
@@ -61,6 +83,7 @@ struct Telemetry {
     bool phaseTimesValid=false;
     std::array<float,100> graph{};
     int head=0;
+    int quality=0,rtLevel=0,ptLevel=0,upscale=0,autoStep=0,lightingMode=0;
     bool hdr=false;
     int presented=1;
     bool warming=false;

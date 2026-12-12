@@ -11,6 +11,7 @@
 #endif
 struct Uniforms {
     float4 camera,oldCamera,sun,sky,world,quality,size,player,layout,temporal,passInfo;
+    float4 trace,samples,lighting,surface,grade,lens,historyInfo;
 };
 struct Finish {
     float3 base;
@@ -84,7 +85,13 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
     float2 k=floor(uv*.1);
     float weather=d.world.w,season=d.world.z;
     float night=1-d.sky.w;
-    float patina=noise2(uv*.21),grain=hash1(floor(uv*3.8));
+    // Procedural surfaces have no mip chain. Integrate their high frequency
+    // grain over the projected footprint before applying the normal perturbation.
+    float patina=d.surface.x>1.5?noise2(uv*.21):.5;
+    float grain=d.surface.x>2.5?hash1(floor(uv*3.8)):.5;
+    float fade=d.surface.y<1.5?1.0:saturate(1.7-footprint*(d.surface.y>2.5?2.1:1.3));
+    grain=blend(.5,grain,fade);
+    if(d.surface.y>2.5) footprint=max(.032,footprint*1.22);
     float fine=(grain-.5)*saturate(1.65-footprint*.47);
     float rough=.68,metal=0,ao=1;
     float3 emit=float3(0,0,0);
@@ -230,15 +237,15 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     float room=d.player.y>=3.0?1.0:0.0;
     float3 fill=d.sky.xyz*(.42+.28*m.n.z+.10*m.n.x)+float3(.079,.058,.04);
     fill+=float3(.15,.092,.048)*(1-nl)*shadow*d.sky.w;
-    fill+=room*float3(.32,.244,.167)*(1.42-d.sky.w*.67);
+    fill+=room*float3(.32,.244,.167)*(1.42-d.sky.w*.67)*(d.lighting.w<1.5?.31:1.0);
     // Warm pools of light under the lamps and the plaza's shop fronts.
-    if(room==0.0 && d.player.y>.5) {
+    if(d.lighting.w>1.5 && room==0.0 && d.player.y>.5) {
         float2 gap=abs(abs(p.xy)-float2(233,233));
         float2 along=abs(fract01(p.yx/62.0+.5)-.5)*62;
         float2 range=gap*gap+along*along;
         fill+=float3(1.9,1.02,.37)*exp(-min(range.x,range.y)*.0031)*(1-d.sky.w);
     }
-    float3 bounce=m.base*(fill+indirect)*m.ao*(1-m.metal*.66);
+    float3 bounce=m.base*(fill+indirect)*(d.lighting.y<1.5?1.0:m.ao)*(1-m.metal*.66);
     float3 R=reflect(-v,m.n);
     float3 env=environment(R,d);
     float nv=saturate(dot(v,m.n));
@@ -250,6 +257,18 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     if(d.world.w==2.0) fog+=saturate(.16-dot(p,v)/d.player.z*.13);
     if(room>.5) fog*=.12;
     return blend(max(float3(0,0,0),key+bounce+m.emit),d.sky.xyz*.94,fog);
+}
+float historyWeight(float2 motion,float depthError,CONST d) {
+    if(d.passInfo.x>.5 || depthError>.0018) return 0;
+    float speed=length(motion);
+    float trust=1-smoothstep(.00022f,.0018f,depthError);
+    float w=d.quality.z>2.5?.90:.83;
+    if(d.quality.z>2.5 && d.samples.z>1.5 && speed<.08 && d.lens.w<.5)
+        w=1-1/min(d.samples.z,d.historyInfo.x+1);
+    if(d.quality.z>2.5 && d.samples.z<1.5) w=0;
+    // The previous projection handles uniform zoom just like a pan. Reduce
+    // history on moving surfaces rather than discarding the whole frame.
+    return trust*w*(1-.52*smoothstep(.35f,10.0f,speed));
 }
 float3 background(float2 uv,CONST d) {
     return float3(.073,.091,.077)+d.sky.xyz*(.72-.53*uv.y);
@@ -270,10 +289,15 @@ float3 postColour(float2 uv,float3 colour,CONST d) {
         }
     }
     float2 edge=abs(uv-.5)*2;
-    float vignette=1-.175*dot(edge*edge,edge*edge);
-    colour=colour*vignette*1.11;
+    float vignette=1-.105*d.lens.x*dot(edge*edge,edge*edge);
+    colour=max(float3(0,0,0),colour*vignette*1.11*d.grade.x);
     // Filmic shoulder with a little halation in the highlights.
     float3 mapped=colour*(2.51*colour+.03)/(colour*(2.43*colour+.59)+.14);
+    if(d.grade.y>.5 && d.grade.y<1.5) {
+        mapped=saturate((mapped-.35)*1.11+.35);
+        mapped*=float3(1.018,.992,.932);
+    }
+    if(d.grade.y>=1.5) mapped=colour/(colour+.58);
     float3 gamma=sqrt(saturate(mapped));
     return saturate(gamma+float3(.009,.002,-.012)+((hash1(uv*d.size.zw)-.5)/255.0));
 }

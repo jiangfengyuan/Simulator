@@ -171,6 +171,8 @@ struct Direct final : Device {
     bool tearing=false,sync=true,atlasReady=false,begun=false;
     Heap colours,depths;
     Resource clean,overlay,guides[4];
+    std::weak_ptr<Comparison> lastProof;
+    Resource proof;
     Resource atlas,shadow,depth,raw,motion,history[2],vb,ib,blas,tlas;
     D3D12_VERTEX_BUFFER_VIEW modelVertices{};
     D3D12_INDEX_BUFFER_VIEW modelIndices{};
@@ -307,7 +309,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     for(auto& slot:flight) {
         checked(gpu->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&slot.allocator)),
                "创建每帧分配器");
-        slot.descriptors.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,10);
+        slot.descriptors.create(gpu.Get(),D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,11);
         if(timer) slot.sampling=buffer(gpu.Get(),sampleBytes,D3D12_HEAP_TYPE_READBACK,copyIn);
     }
     checked(gpu->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,flight[0].allocator.Get(),nullptr,
@@ -335,7 +337,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
 }
 
 void Direct::pipelines() {
-    D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,10,0,0,0};
+    D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,11,0,0,0};
     D3D12_ROOT_PARAMETER params[2]{};
     params[0].ParameterType=D3D12_ROOT_PARAMETER_TYPE_CBV;
     params[0].Descriptor.ShaderRegister=0;
@@ -603,6 +605,7 @@ void Direct::describe(Flight& slot) {
         gpu->CreateShaderResourceView(r.Get(),&desc,heap.at(i));
     };
     srv(0,atlas,DXGI_FORMAT_R8_UNORM);
+    srv(10,proof,DXGI_FORMAT_R8G8B8A8_UNORM);
     srv(1,shadow,DXGI_FORMAT_R32_FLOAT);srv(2,raw,half4);
     srv(3,depth,DXGI_FORMAT_R32_FLOAT);srv(4,motion,half2);
     srv(5,history[destination^1],half4);srv(6,history[destination],half4);
@@ -839,6 +842,22 @@ SDL_Surface* Direct::render(Frame& f,Telemetry& t,bool capture) {
     begin(f,t);
     auto& slot=flight[current];
     copyAtlas(f.atlas,slot);
+    if(!f.comparison && proof) {
+        slot.retained.push_back(proof);proof.Reset();lastProof.reset();
+    }
+    if(f.comparison && f.comparison!=lastProof.lock()) {
+        if(proof) slot.retained.push_back(proof);
+        const auto& a=*f.comparison;
+        proof=texture(DXGI_FORMAT_R8G8B8A8_UNORM,a.w,2*a.h,copyIn);
+        Upload staging;staging.set(gpu.Get(),a.rgba.data(),a.rgba.size());
+        D3D12_TEXTURE_COPY_LOCATION dst{},src{};
+        dst.pResource=proof.Get();dst.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        src.pResource=staging.memory.Get();src.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        src.PlacedFootprint.Footprint={DXGI_FORMAT_R8G8B8A8_UNORM,UINT(a.w),UINT(a.h*2),1,UINT(a.stride)};
+        list->CopyTextureRegion(&dst,0,0,0,&src,nullptr);
+        transition(list.Get(),proof.Get(),copyIn,sampled);
+        slot.retained.push_back(staging.memory);lastProof=f.comparison;
+    }
     if(scene.active) {
         if(scene.changed || !vb) uploadMesh(slot);
         if(scene.mode.light>=2 && !tlas) buildAcceleration(slot);
@@ -927,6 +946,7 @@ std::unique_ptr<Device> createDevice(SDL_Window* window,Telemetry& telemetry) {
     auto driver=std::make_unique<Direct>();
     driver->init(window,telemetry);
     telemetry.caps.ray=bool(driver->tracing);
+    telemetry.caps.fastRay=telemetry.caps.ray && telemetry.caps.memoryMiB>=8500;
     return driver;
 }
 }} // namespace gui::gfx

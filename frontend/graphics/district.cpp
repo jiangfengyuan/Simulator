@@ -14,20 +14,21 @@ void Builder::tree(float x,float y,float z,float h,bool shrub) {
     const int col=int(random()*4);
     if(!shrub) tube({0,0,0},{.02f,-.01f,.66f},.044f,{0x60402e,Wood},6,.55f);
     const bool bare=season==3 && !shrub && col>1;
-    const int crowns=shrub?3:detail*3+3;
+    const int density=std::max(0,std::min(2,vegetation-1));
+    const int crowns=shrub?1+density:density*3+3;
     for(int k=0;k<crowns;++k) {
         float a=k*2.4f;
         float extent=k?vary(.09f,.212f):.02f;
         float u=extent*std::cos(a),v=extent*std::sin(a);
         float z1=shrub?.28f:k?vary(.515f,.798f):.836f;
-        if(k && !shrub && (bare || detail>0))
+        if(k && !shrub && (bare || density>0))
             tube({0,0,.26f},{u,v,z1},.018f,{0x5b4030,Wood},4,.22f);
         if(bare) {
             tube({u*.64f,v*.64f,z1*.8f},{u*1.6f,v*.4f,z1+.12f},.011f,timber,4,.2f);
             continue;
         }
         const float r=shrub?.26f:k?vary(.13f,.198f):.224f;
-        oval(u,v,z1,r,r*.94f,r*1.12f,{hues[season][k && k%3==0?(col+3)%4:col],Leaves},3+detail,5+detail,.22f);
+        oval(u,v,z1,r,r*.94f,r*1.12f,{hues[season][k && k%3==0?(col+3)%4:col],Leaves},3+density,5+density,.22f);
     }
 }
 void Builder::lamp(float x,float y,float z,float h) {
@@ -140,7 +141,7 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
         Group local(pose,{0,0,0},side*pi/2);
         const float length=side%2?d:w,outer=(side%2?w:d)*.5f;
         box(0,outer-.2f,roof+1.4f,length+2,1.8f,2.45f,frame);
-        if((side==1 || side==2) && !hero && detail<2) continue;
+        if((side==1 || side==2) && !hero && lod<3) continue;
         const int bays=std::max(3,int(length/(modern?12:15)));
         const float wide=(length-4)/bays;
         for(int i=0;i<floors;++i) {
@@ -150,7 +151,7 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
                 box(0,outer+.5f,level+1,length-2,1.26f,step-3.1f,
                     {modern?0x40616bu:0x324451u,Glass});
             }
-            if(!hero && (detail<2 || side==1 || side==2)) continue;
+            if(!hero && (lod<3 || side==1 || side==2)) continue;
             for(int j=0;j<bays;++j) {
                 const float u=(j+.5f-bays*.5f)*wide;
                 if(!modern) {
@@ -158,7 +159,7 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
                     box(u,outer+1,level+3.2f,wide*.78f,2,1,limestone);
                 }
                 if(detail || !modern) box(u,outer+1.21f,level+3.6f,.36f,.48f,10.4f,iron);
-                if(detail==2 && random()<.32f)
+                if(detail>=2 && random()<.32f)
                     box(u,outer+1.29f,level+11.15f,wide*.57f,.41f,1.43f,{0xa99f82,Fabric});
             }
         }
@@ -307,7 +308,7 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
     }
     box(-w*.22f,-d*.21f,roof+1.75f,w*.33f,d*.27f,8,frame);
     box(-w*.22f,-d*.21f,roof+9.75f,w*.34f,d*.28f,.68f,rails);
-    if(!hero && detail<1) return;
+    if(!hero && lod<2) return;
     for(int i=0;i<(hero?3:1);++i) {
         float u=w*.26f,v=(i-1)*d*.21f;
         box(u,v,roof+1.75f,12,11,4.15f,rails);

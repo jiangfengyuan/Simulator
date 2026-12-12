@@ -54,6 +54,8 @@ struct Metal final : Device {
     id temporal=nil;
     Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,resolve=nil,finalPass=nil;
     Buf world=nil,ids=nil;
+    std::weak_ptr<Comparison> lastProof;
+    Tex proof=nil;
     Tex glyph=nil,shadows=nil,raw=nil,motion=nil,depth=nil,history[2]={nil,nil};
     Slot frames[3];
     unsigned next=0;
@@ -132,6 +134,9 @@ Metal::Metal(SDL_Window* window,Telemetry& meter) {
         c.api="Metal";c.gpu=gpu.name.UTF8String;
         c.memoryMiB=float(gpu.recommendedMaxWorkingSetSize)/1048576.f;
         c.uma=gpu.hasUnifiedMemory;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+        if(@available(macOS 14.0,*)) c.fastRay=[gpu supportsFamily:MTLGPUFamilyApple9];
+#endif
         c.driver=NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String;
         char brand[256]={};size_t size=sizeof(brand)-1;
         c.cpu=sysctlbyname("machdep.cpu.brand_string",brand,&size,nullptr,0)==0?brand:"Apple Silicon";
@@ -309,6 +314,17 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
 void Metal::upload(Slot& slot,Cmd cmd,Frame& f) {
     uploadBytes(slot.vertices,f.vertices.data(),f.vertices.size()*sizeof(SDL_Vertex));
     uploadBytes(slot.indices,f.indices.data(),f.indices.size()*sizeof(int));
+    if(!f.comparison) {proof=nil;lastProof.reset();}
+    else if(f.comparison!=lastProof.lock()) {
+        const auto& pair=*f.comparison;
+        proof=texture(MTLPixelFormatRGBA8Unorm,pair.w,pair.h*2);
+        Buf source=nil;uploadBytes(source,pair.rgba.data(),pair.rgba.size());
+        auto copy=[cmd blitCommandEncoder];
+        [copy copyFromBuffer:source sourceOffset:0 sourceBytesPerRow:pair.stride
+          sourceBytesPerImage:pair.stride*pair.h*2 sourceSize:MTLSizeMake(pair.w,pair.h*2,1)
+                    toTexture:proof destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        [copy endEncoding];lastProof=f.comparison;
+    }
     auto& a=f.atlas;
     if(a.dirtyEnd<=a.dirtyBegin) return;
     const int rows=a.dirtyEnd-a.dirtyBegin;
@@ -331,6 +347,7 @@ void Metal::compose(Slot& slot,Cmd cmd,Tex dst,const Frame& f,Telemetry& t) {
     [e setVertexBytes:&u length:sizeof(u) atIndex:1];
     [e setFragmentBytes:&u length:sizeof(u) atIndex:1];
     [e setFragmentTexture:glyph atIndex:0];
+    [e setFragmentTexture:(proof?proof:glyph) atIndex:10];
     const MTLViewport full={0,0,double(f.outW),double(f.outH),0,1};
     for(const auto& draw:f.batches) {
         if(draw.view && !scene.active) continue;
@@ -343,6 +360,7 @@ void Metal::compose(Slot& slot,Cmd cmd,Tex dst,const Frame& f,Telemetry& t) {
             [e setViewport:vp];
             [e setRenderPipelineState:finalPass];
             [e setFragmentTexture:history[scene.counter&1] atIndex:6];
+            [e setFragmentTexture:motion atIndex:4];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e setViewport:full];
         } else {

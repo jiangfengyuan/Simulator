@@ -20,6 +20,27 @@ int App::graphicsCheck() {
     p={};p.clock=2;p.weather=1;p.vsync=0;p.filter=1;p.frameGen=1;
     game_->view=View::Office;game_->page=Page::Dashboard;
     if(options_.studyFrames) return graphicsStudy();
+    if(options_.calibrate) {
+        const auto revision=game_->state().revision;
+        p.filter=1;p.light=perf_.caps.ray?3:1;p.pt=1;
+        const auto initial=p.qualityKey();
+        place(Place::Campus);drawFrame();showDialog(Dialog::Settings);
+        startInspection(true);
+        while(editor_.running()) {
+            SDL_PumpEvents();surface_->beforeInput();drawFrame();
+        }
+        if(editor_.stage!=gfx::DisplayEditor::Stage::Results || !editor_.recommend ||
+           editor_.recommend>4 || initial!=p.qualityKey() || game_->state().revision!=revision)
+            throw std::runtime_error("设备检测未保持原始设置和游戏进度");
+        for(const auto& leg:editor_.stats) {
+            if(leg.fps<=0 || leg.p95<=0 || leg.width<=0) throw std::runtime_error("检测帧不完整");
+            std::cout<<"Calibration "<<leg.lighting<<" / "<<leg.scaler<<" "<<leg.fps
+                     <<" fps, p95 "<<leg.p95<<" ms, GPU "<<leg.ms<<" ms"<<std::endl;
+        }
+        capture("device-analysis");drawFrame();
+        cancelEditorStep();showDialog(Dialog::None);
+        return 0;
+    }
     std::ostringstream out;
     out<<std::fixed<<std::setprecision(2)
        <<"scenario,backend,output_w,output_h,internal_w,internal_h,lighting,scaler,framegen,"
@@ -91,6 +112,16 @@ int App::graphicsCheck() {
         for(int i=0;i<3;++i) {
             p.priority=i;sample("profile-"+std::to_string(i),Place::Campus,240,true);
         }
+        if(t.caps.filters[2]) {
+            p.light=1;p.filter=2;
+            for(int i=1;i<=5;++i) {
+                p.dlss=i;
+                sample("dlss-"+std::to_string(i),Place::Campus,48);
+                if(t.upscale!=i || t.scaler.find("DLSS")==std::string::npos)
+                    throw std::runtime_error("DLSS 档位与实际渲染不一致");
+            }
+            p.dlss=0;p.light=0;
+        }
         p.priority=1;
         for(int i=2;i<6;++i) if(t.caps.filters[i]) {
             p.filter=i;
@@ -137,6 +168,30 @@ int App::graphicsCheck() {
         sample("office",Place::Desk,24);
         graphicTab_=3;showDialog(Dialog::Settings);
         capture("device");drawFrame();showDialog(Dialog::None);
+        p.light=1;p.filter=1;p.frameGen=1;p.weather=3;p.clock=3;
+        place(Place::Campus);drawFrame();
+        graphicTab_=0;showDialog(Dialog::Settings);
+        capture("quality");drawFrame();
+        graphicTab_=9;capture("upscale");drawFrame();
+        graphicTab_=8;capture("paths");drawFrame();
+        if(t.caps.ray) {
+            editor_.warn=true;capture("path-warning");drawFrame();
+            cancelEditorStep();
+            editor_.draft.light=3;editor_.draft.pt=1;
+            const auto origin=p.qualityKey();
+            startInspection(false);
+            for(int n=0;n<180 && editor_.running();++n) {surface_->beforeInput();drawFrame();}
+            if(editor_.stage!=gfx::DisplayEditor::Stage::Inspect || !editor_.proof ||
+               editor_.stats[0].lighting==editor_.stats[1].lighting ||
+               editor_.stats[0].fps<=0 || editor_.stats[1].fps<=0 || p.qualityKey()!=origin)
+                throw std::runtime_error("冻结对比失败或更改了玩家设置");
+            capture("quality-pair");drawFrame();
+            editor_.split=.27f;editor_.zoom=2;capture("quality-zoom");drawFrame();
+            cancelEditorStep();
+            if(p.qualityKey()!=origin || game_->state().revision!=original)
+                throw std::runtime_error("取消对比意外修改当前配置或经营进度");
+        }
+        showDialog(Dialog::None);
     } else sample("compat",Place::Campus);
     std::string error;
     if(!storage::writeNewFile(joinPath(options_.outputDirectory,"graphics.csv"),out.str(),error))
@@ -170,7 +225,9 @@ int App::graphicsStudy() {
     };
     map_.building=Facility::Headquarters;map_.room=Room::Director;
     for(int run=1;run<=runs;++run) for(int light=1;light<=(t.caps.ray?3:1);++light) {
+        p.preset=4;p.detail=2;p.activity=2;p.shadow=4;p.reflections=1;
         p.light=light;p.priority=0;p.filter=1;p.vsync=0;p.frameGen=1;
+        p.rt=2;p.pt=1;p.sampling=2;p.inspection=true;
         for(const auto& shot:shots) {
             const std::string name=std::string(light==1?"base-":light==2?"rt-":"pt-")+shot.name;
             p.clock=shot.hour;p.weather=shot.weather;

@@ -156,6 +156,10 @@ bool App::initialize(const Options& options, std::string& error) {
     } else if (!options.start.empty()) {
         if(!game_->create(options.start, error)) return false;
     }
+    if(!options.acceptance && !options.graphicsCheck && !options.benchmarkSeconds && !options.quitAfterFrames &&
+       !options.compatibility && (game_->graphics.screen || game_->graphics.windowMode || game_->graphics.resolution)) {
+        if(!setWindowMode(game_->graphics)) game_->notify("已跳过不可用的显示模式。",true);
+    }
     if (options.acceptance) {
         acceptance_ = true;
         buildAcceptance();
@@ -239,6 +243,8 @@ void App::injectKey(SDL_Scancode key, SDL_Keymod modifiers,bool repeat) {
 }
 
 void App::waitForInput() const {
+    if(editor_.running()) return;
+    if(editor_.expires) {SDL_WaitEventTimeout(nullptr,100);return;}
     // A null event leaves the queue intact for events(). Keep advancing
     // animations and incremental archive searches even without user input.
     const bool animated=game_->motion && !lastLayer_ &&
@@ -252,6 +258,7 @@ void App::waitForInput() const {
         if(elapsed<=duration) timeout=std::min(timeout,int(duration-elapsed+1));
     }
     if((animated || perf_.warming) && timeout==12 && frameStart_) {
+        if(!game_->graphics.target()) return;
         const auto dt=double(SDL_GetTicksNS()-frameStart_)/1e6;
         timeout=std::max(0,int(1000.0/game_->graphics.target()-dt+.45));
     }
@@ -264,6 +271,8 @@ bool App::drawFrame() {
         SDL_WaitEventTimeout(nullptr,150);
         return false;
     }
+    if(editor_.expires && SDL_GetTicks()>=editor_.expires) restoreWindow();
+    if(editor_.running()) return inspectionFrame();
     if(selection_) finishImport();
     if (acceptance_ && !acceptanceDone_) runAcceptanceStep();
 #ifdef __APPLE__
@@ -360,6 +369,13 @@ void App::setScale() {
     scroll_=modalScroll_=0; focus_=-1;
 }
 void App::showDialog(Dialog which) {
+    if(dialog_==Dialog::Settings && which!=Dialog::Settings) {
+        if(editor_.expires) restoreWindow();
+        editor_.end();
+    }
+    if(which==Dialog::Settings && dialog_!=which) {
+        editor_={};editor_.draft=game_->graphics;
+    }
     dialog_=which; modalScroll_=0; focus_=-1;
     if(which==Dialog::Slots) scanSlots();
 }
@@ -443,6 +459,9 @@ void App::events(bool& quit) {
             int w=0,h=0;
             SDL_GetWindowSize(window_,&w,&h);
             updateLayout(w,h);
+            if(editor_.running()) {editor_.end();editor_.message="窗口尺寸有变，请重新采样。";}
+        } else if(editor_.running()) {
+            if(e.type==SDL_EVENT_KEY_DOWN && e.key.scancode==SDL_SCANCODE_ESCAPE) cancelEditorStep();
         } else if(options_.benchmarkSeconds) {
             if(e.type==SDL_EVENT_KEY_DOWN && e.key.scancode==SDL_SCANCODE_ESCAPE) quit=true;
         } else if(e.type==SDL_EVENT_KEY_DOWN && (!e.key.repeat || input_!=Input::None)) {
@@ -468,6 +487,7 @@ void App::events(bool& quit) {
             compositionStart_=e.edit.start;
         } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST || e.type==SDL_EVENT_WINDOW_MINIMIZED ||
                   e.type==SDL_EVENT_WILL_ENTER_BACKGROUND) {
+            editor_.drag=false;
             resizingBook_=panning_=dragged_=false;
             pressedName_.clear();
             focus_=-1;
@@ -481,6 +501,11 @@ void App::events(bool& quit) {
             if(!SDL_TextInputActive(window_) && !SDL_StartTextInput(window_)) inputError_=SDL_GetError();
         } else if(e.type==SDL_EVENT_MOUSE_MOTION) {
             if(!surface_->convert(&e)) continue;
+            if(editor_.drag) {
+                const auto box=editor_.image;
+                editor_.split=std::max(.01f,std::min(.99f,(e.motion.x-box.x)/box.w));
+                mouseX_=e.motion.x;mouseY_=e.motion.y;continue;
+            }
             if(resizingBook_ && onMap()) {resizeBook(e.motion.x);continue;}
             if(panning_ && onMap()) {
                 if(std::hypot(e.motion.x-downX_,e.motion.y-downY_)>5) dragged_=true;
@@ -490,6 +515,14 @@ void App::events(bool& quit) {
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button==SDL_BUTTON_LEFT) {
             if(!surface_->convert(&e)) continue;
             mouseX_=e.button.x; mouseY_=e.button.y;
+            if(editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
+                const Point p{mouseX_,mouseY_};
+                if(SDL_PointInRectFloat(&p,&editor_.image)) {
+                    editor_.drag=true;
+                    editor_.split=std::max(.01f,std::min(.99f,(mouseX_-editor_.image.x)/editor_.image.w));
+                    continue;
+                }
+            }
             int hit=controlAtMouse();
             if(onMap() && bookWidth() && std::abs(mouseX_-mapWidth())<8 && mouseY_>=top() && mouseY_<bottom()) {
                 resizingBook_=true;
@@ -499,6 +532,8 @@ void App::events(bool& quit) {
                 downX_=mouseX_;downY_=mouseY_;panning_=true;dragged_=false;
                 pressedName_=hit<0?std::string{}:hotspots_[hit].label;
             } else press(hit);
+        } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && editor_.drag) {
+            editor_.drag=false;
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && (panning_ || resizingBook_)) {
             if(resizingBook_) {resizingBook_=false;game_->storeDisplay();continue;}
             panning_=false;
@@ -510,6 +545,9 @@ void App::events(bool& quit) {
             leavePlace();hotspots_.clear();
         } else if(e.type==SDL_EVENT_MOUSE_WHEEL) {
             const float delta=e.wheel.y*(e.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?-1:1);
+            if(editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
+                changeZoom(delta>0?1.5f:1.f/1.5f);continue;
+            }
             if(onMap()) {
                 float x=0,y=0;
                 if(!surface_->fromWindow(e.wheel.mouse_x,e.wheel.mouse_y,&x,&y)) continue;
@@ -534,6 +572,17 @@ void App::key(const SDL_KeyboardEvent& e) {
 #endif
     if(k==SDL_SCANCODE_F11 && (e.mod&SDL_KMOD_CTRL)) {stats_=!stats_;return;}
     if(k==SDL_SCANCODE_F11) {capture("manual-screenshot");return;}
+    if(dialog_==Dialog::Settings) {
+        if(k==SDL_SCANCODE_ESCAPE && (editor_.stage!=gfx::DisplayEditor::Stage::Idle ||
+           editor_.warn || editor_.replacing || editor_.expires)) {cancelEditorStep();return;}
+        if(editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
+            if(k==SDL_SCANCODE_LEFT || k==SDL_SCANCODE_RIGHT) {
+                editor_.split=std::min(.99f,std::max(.01f,editor_.split+(k==SDL_SCANCODE_LEFT?-.05f:.05f)));return;
+            }
+            if(k==SDL_SCANCODE_MINUS || k==SDL_SCANCODE_EQUALS) {changeZoom(k==SDL_SCANCODE_MINUS?.5f:2);return;}
+        }
+        if(editor_.expires && alt) return;
+    }
     if(alt && k==SDL_SCANCODE_RETURN) {
         SDL_SetWindowFullscreen(window_,!(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN));return;
     }

@@ -2,6 +2,7 @@
 
 #include "game.hpp"
 #include "renderer.hpp"
+#include "graphics/lab.hpp"
 
 #include <functional>
 #include <memory>
@@ -145,6 +146,16 @@ private:
     bool resizingBook_=false,stats_=false;
     bool haveSpace_=true;
     int graphicTab_=0;
+    gfx::DisplayEditor editor_;
+    void startInspection(bool detection);
+    bool inspectionFrame();
+    void comparisonDialog();
+    void detectionDialog();
+    void cancelEditorStep();
+    void changeZoom(float factor);
+    void applyDisplay();
+    void restoreWindow();
+    bool setWindowMode(const gfx::Preferences&);
     float inspectionTime_=0;
     Uint64 lastFrame_=0,frameStart_=0;
     gfx::Telemetry perf_;

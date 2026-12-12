@@ -68,7 +68,7 @@ std::uint64_t sceneKey(const View& v,const Preferences& p) {
     const auto& m=v.map;
     std::uint64_t id=std::uint64_t(m.where)+1;
     auto add=[&](int n){id=id*1099511628211ull+unsigned(n);};
-    add(seasonOf(v.week));add(p.detail);add(p.activity);
+    add(seasonOf(v.week));add(p.detail);add(p.activity);add(p.vegetation);add(p.lod);
     switch(m.where) {
         case Place::City: add(m.region);add(std::min(5,m.sites));break;
         case Place::Campus:add(std::min(5,m.sites));add(m.signedOrder);break;
@@ -101,7 +101,7 @@ void assemble(Mesh& m,const View& v,const Preferences& p,unsigned workers) {
             auto& part=parts[job];
             const unsigned reserve=city?26000:108000;
             part.vertices.reserve(reserve);part.indices.reserve(reserve*2);
-            Builder b{part,v.map,seasonOf(v.week),p.detail,p.activity};
+            Builder b{part,v.map,seasonOf(v.week),p.detail,p.activity,p.vegetation,p.lod};
             b.seed=101u+job*382003u+(city?unsigned(v.map.region)*10033u:0u);
             if(city) {
                 if(!job) b.city();
@@ -139,7 +139,7 @@ void assemble(Mesh& m,const View& v,const Preferences& p,unsigned workers) {
 Mesh buildMesh(const View& v,const Preferences& p,unsigned workers) {
     Mesh m;
     m.key=sceneKey(v,p);
-    Builder b{m,v.map,seasonOf(v.week),p.detail,p.activity};
+    Builder b{m,v.map,seasonOf(v.week),p.detail,p.activity,p.vegetation,p.lod};
     switch(v.map.where) {
         case Place::City:
         case Place::Campus: assemble(m,v,p,workers);break;

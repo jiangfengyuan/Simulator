@@ -18,6 +18,7 @@ add_executable(simulator_gui
     journal.cpp
     display.cpp
     graphics_check.cpp
+    graphics_lab.cpp
     acceptance.cpp
     game.cpp
     files.cpp

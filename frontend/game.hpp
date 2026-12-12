@@ -34,7 +34,7 @@ struct Options {
     bool checkCash = false;
     int benchmarkSeconds = 0;
     bool compatibility = false;
-    bool graphicsCheck = false;
+    bool graphicsCheck = false, calibrate = false;
     int studyFrames = 0,studyRuns = 0;
     bool acceptance = false;
     bool direct = false;

@@ -16,7 +16,7 @@ void Builder::houseplant(float x,float y,float z,float scale) {
     tube({0,0,1.4f},{0,0,13.8f},6.6f,glaze,16,1.26f);
     tube({0,0,12.35f},{0,0,13.55f},8.5f,glaze,16);
     tube({0,0,13.8f},{0,0,13.9f},7.21f,soil,16);
-    for(int j=0;j<(detail?17:9);++j) {
+    for(int j=0;j<(vegetation==3?17:vegetation==2?12:7);++j) {
         Group turn(pose,{},j*2.39996f);
         float a=j/17.f;
         const V3 start{1+a,0,13.86f},mid{5-2*a,0,19+20*a},stem{8-4*a,0,22+20*a};
@@ -35,7 +35,7 @@ void Builder::houseplant(float x,float y,float z,float scale) {
             face(rib,edge,shoulder,stem,leaf);
             face(tip,end,edge,rib,leaf);
         }
-        if(detail==2) tube(stem,rib,.091f,{0x82955c,Leaves},4,.4f);
+        if(detail>=2) tube(stem,rib,.091f,{0x82955c,Leaves},4,.4f);
     }
 }
 void Builder::chair(float x,float y,float z,float angle) {
