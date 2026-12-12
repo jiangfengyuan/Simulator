@@ -20,6 +20,7 @@
 #include "hudVS.h"
 #include "hudPS.h"
 #include "visibilityPS.h"
+#include "opaquePS.h"
 #include "primaryPS.h"
 #include "tracedPS.h"
 #include "guidedPS.h"
@@ -209,7 +210,7 @@ struct Direct final : Device {
     std::deque<Geometry> recent;
     D3D12_INDEX_BUFFER_VIEW guiIndices{};
     D3D12_VERTEX_BUFFER_VIEW guiVertices{};
-    Pipeline standard,visible,primary,tracing,guided,occluders,ui,finalPass,resolve;
+    Pipeline standard,opaque,visible,primary,tracing,guided,occluders,ui,finalPass,resolve;
     Scene scene;
     Telemetry* meter=nullptr;
     int destination=0;
@@ -432,26 +433,33 @@ void Direct::pipelines() {
     pso.VS={buildingVS,sizeof(buildingVS)};pso.PS={buildingPS,sizeof(buildingPS)};
     checked(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&standard)),"编译立体沙盘光栅管线");
     const auto raster=pso;
-    if(rt) {
-        pso.NumRenderTargets=1;
-        pso.RTVFormats[0]=DXGI_FORMAT_R32G32_UINT;
-        pso.RTVFormats[1]=DXGI_FORMAT_UNKNOWN;
-        pso.PS={visibilityPS,sizeof(visibilityPS)};
-        if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&visible)))) rt.Reset();
-    }
+    // The opaque-only shader needs only SM 6.0, so a non-DXR adapter
+    // also skips hidden pixel shading. Keep the forward path for low VRAM.
+    pso.NumRenderTargets=1;
+    pso.RTVFormats[0]=DXGI_FORMAT_R32G32_UINT;
+    pso.RTVFormats[1]=DXGI_FORMAT_UNKNOWN;
+    pso.PS={visibilityPS,sizeof(visibilityPS)};
+    if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&visible)))) rt.Reset();
     if(visible) {
         pso.InputLayout={nullptr,0};
         pso.VS={planeVS,sizeof(planeVS)};
-        pso.PS={primaryPS,sizeof(primaryPS)};
-        gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&primary));
+        if(rt) {
+            pso.PS={primaryPS,sizeof(primaryPS)};
+            gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&primary));
+        }
         pso=raster;
         pso.InputLayout={nullptr,0};
         pso.DepthStencilState.DepthEnable=FALSE;
         pso.DepthStencilState.DepthWriteMask=D3D12_DEPTH_WRITE_MASK_ZERO;
         pso.DSVFormat=DXGI_FORMAT_UNKNOWN;
         pso.VS={planeVS,sizeof(planeVS)};
-        pso.PS={tracedPS,sizeof(tracedPS)};
-        if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&tracing)))) rt.Reset();
+        pso.PS={opaquePS,sizeof(opaquePS)};
+        if(!SDL_GetHintBoolean("MIMI_FORWARD_RASTER",false))
+            gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&opaque));
+        if(rt) {
+            pso.PS={tracedPS,sizeof(tracedPS)};
+            if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&tracing)))) rt.Reset();
+        }
     }
     if(tracing) {
         pso.NumRenderTargets=6;
@@ -567,7 +575,11 @@ bool Direct::sceneTargets() {
         clean.Reset();overlay.Reset();
         destination=0;
     }
-    if(m.light>=2 && !visibility)
+    // Avoid a new 8-byte visibility attachment on a constrained device.
+    const float extraMiB=float(UINT64(m.width)*m.height*8)/(1024*1024);
+    const bool budget=caps.memoryMiB>=3000 && caps.usedMiB+extraMiB<caps.memoryMiB*.82f;
+    if(m.light<2 && (!opaque || !budget)) keep(visibility);
+    if((m.light>=2 || (opaque && budget)) && !visibility)
         visibility=texture(DXGI_FORMAT_R32G32_UINT,m.width,m.height,sampled,frameCount+10);
     allocated=m;
     return configure;
@@ -809,7 +821,7 @@ void Direct::drawScene(Telemetry& telemetry) {
     cl->IASetVertexBuffers(0,1,&geometry.modelVertices);cl->IASetIndexBuffer(&geometry.modelIndices);
     // A traced key light needs no simultaneous shadow map. At night no
     // direct sunlight reaches the model, independent of the chosen mode.
-    if(!scene.resolved.fullPath && scene.u.sun.w>.001f && (m.light<2 || scene.u.lighting.x<1.5f)) {
+    if(scene.updateShadow()) {
         Marker pass(cl,L"MimiEnterprise / Solar shadow map");
         transition(cl,shadow.Get(),sampled,depthWrite);
         view({0,0,m.shadow,m.shadow});
@@ -832,7 +844,7 @@ void Direct::drawScene(Telemetry& telemetry) {
     auto rtvs=colours.at(frameCount);
     const float zero[4]={0,0,0,0};
     cl->ClearDepthStencilView(dsv,D3D12_CLEAR_FLAG_DEPTH,1,0,0,nullptr);
-    if(m.light>=2) {
+    if(m.light>=2 || (opaque && visibility)) {
         {
             Marker pass(cl,L"MimiEnterprise / Primary visibility");
             transition(cl,visibility.Get(),sampled,target);
@@ -858,7 +870,7 @@ void Direct::drawScene(Telemetry& telemetry) {
             for(auto& guide:guides) transition(cl,guide.Get(),sampled,target);
             cl->OMSetRenderTargets(6,outputs,FALSE,nullptr);
         } else cl->OMSetRenderTargets(2,&rtvs,TRUE,nullptr);
-        cl->SetPipelineState(m.guided?guided.Get():tracing.Get());
+        cl->SetPipelineState(m.light<2?opaque.Get():m.guided?guided.Get():tracing.Get());
         cl->DrawInstanced(3,1,0,0);
     } else {
         cl->OMSetRenderTargets(2,&rtvs,TRUE,&dsv);

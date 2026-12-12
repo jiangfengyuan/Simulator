@@ -329,7 +329,7 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     scene.report(f,t);
     const auto& u=scene.u;
     const bool rays=scene.mode.light>1;
-    if(!scene.resolved.fullPath && u.sun.w>.001f && (!rays || u.lighting.x<1.5f)) {
+    if(scene.updateShadow()) {
         auto shadowPass=[MTLRenderPassDescriptor renderPassDescriptor];
         setDepth(shadowPass,shadows);
         Pass e=[cmd renderCommandEncoderWithDescriptor:shadowPass];

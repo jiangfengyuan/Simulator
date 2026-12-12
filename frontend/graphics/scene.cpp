@@ -147,6 +147,19 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
     counter=counter==1048575?1024:counter+1;
     report(f,t);
 }
+bool Scene::updateShadow() {
+    // A light-space depth pass is independent of camera jitter, pan, zoom,
+    // exposure and the book width. Only reuse the exact same projection.
+    if(!active || resolved.fullPath || u.sun.w<=.001f || (mode.light>=2 && u.lighting.x>=1.5f)) {
+        shadowKey=0;
+        return false;
+    }
+    const float motion=mesh.moving.empty()?0:u.world.x;
+    if(shadowKey==mesh.key && shadowSize==mode.shadow && actorTime==motion &&
+       shadowSun.x==u.sun.x && shadowSun.y==u.sun.y && shadowSun.z==u.sun.z) return false;
+    shadowKey=mesh.key;shadowSize=mode.shadow;actorTime=motion;shadowSun=u.sun;
+    return true;
+}
 void Scene::report(const Frame&,Telemetry& t) {
     t.internalW=mode.width;t.internalH=mode.height;
     const char* names[]={"自动","时域抗锯齿","DLSS","FSR","XeSS","MetalFX"};

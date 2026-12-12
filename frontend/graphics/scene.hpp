@@ -29,7 +29,8 @@ public:
     int counter=0;
     void plan(const Frame&,Telemetry&);
     void prepare(const Frame&,Telemetry&);
-    void invalidate() {valid=false;}
+    void invalidate() {valid=false;shadowKey=0;}
+    bool updateShadow();
     void report(const Frame&,Telemetry&);
 private:
     Technique previous;
@@ -37,6 +38,10 @@ private:
     void loadMesh(const View&,const Preferences&,const GraphicsCapabilities&);
     bool valid=false;
     QualityController controller;
+    std::uint64_t shadowKey=0;
+    V4 shadowSun{};
+    int shadowSize=0;
+    float actorTime=-1;
     float lastTime=0;
     int still=0;
 };

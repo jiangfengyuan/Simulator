@@ -74,10 +74,10 @@ float visibility(float3 p,float3 n) {
     return sum/9;
 }
 
-#ifdef RAY_QUERY
-RaytracingAccelerationStructure scene : register(t7);
 ByteAddressBuffer vertices : register(t8);
 ByteAddressBuffer indices : register(t9);
+#ifdef RAY_QUERY
+RaytracingAccelerationStructure scene : register(t7);
 #include "transport.h"
 #include "bounce.h"
 struct Primary {
@@ -103,7 +103,7 @@ struct Pixel {
     float distance:SV_TARGET5;
 #endif
 };
-#ifndef RAY_QUERY
+#if !defined(RAY_QUERY) && !defined(OPAQUE_ONLY)
 Pixel buildingPS(Fragment f) {
     float3 n=normalize(f.n);
     Finish m=materialAt(f.w,n,f.colour,f.tag,1/(d.camera.z*d.size.x),d);
@@ -122,13 +122,21 @@ Pixel tracePS(Corner f) {
     // Do not issue a single ray for a quad completely outside the model.
     uint key=sampleID.x;
     Pixel o=(Pixel)0;
+#ifdef OPAQUE_ONLY
+    if(!key) return o;
+#else
     if((key|QuadReadAcrossX(key)|QuadReadAcrossY(key)|QuadReadAcrossDiagonal(key))==0) return o;
+#endif
     uint index=indices.Load((max(1u,key)-1)*12);
     uint2 data=vertices.Load2(index*32+24);
     float3 world=cameraPoint(f.uv,z,d);
     float3 n=decodeNormal(sampleID.y);
     float footprint=1/(d.camera.z*d.size.x);
     Finish m=materialAt(world,n,data.x,data.y,footprint,d);
+#ifdef OPAQUE_ONLY
+    float sun=d.sun.w>.001?visibility(world,m.n):0;
+    o.colour=float4(litSurface(m,world,sun,0,0,d),1);
+#else
     bool active=key!=0;
     float hitDistance=0;
     if(d.samples.w>.5) {
@@ -143,6 +151,7 @@ Pixel tracePS(Corner f) {
         if(d.historyInfo.w>.5) rgb+=localLight(m,world,eyeDirection(),randomPair(f.p.xy,15,d));
         o.colour=float4(rgb,1);hitDistance=light.hitDistance;
     }
+#endif
     float3 old=world;
     if((data.y&0xff00u)!=0) old+=motionAt(0,data.y,d.world.y)-motionAt(0,data.y,d.world.x);
     o.motion=(projectUV(old,d.oldCamera)-projectUV(world,d.camera))*d.size.xy;
