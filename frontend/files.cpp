@@ -12,7 +12,7 @@ std::string uniqueTag() {
 }
 
 bool resolvePaths(Options& options, std::string& error) {
-    const bool testing=options.acceptance || options.benchmarkSeconds;
+    const bool testing=options.acceptance || options.benchmarkSeconds || options.graphicsCheck;
 #ifdef __APPLE__
     if((testing && options.outputDirectory.empty()) ||
        (!testing && (options.savePath.empty() || options.preferencePath.empty() || options.outputDirectory.empty()))) {
@@ -68,7 +68,7 @@ void SDLCALL selected(void* userdata,const char* const* files,int) {
 
 void App::chooseImport() {
     if(selection_) return;
-    static const SDL_DialogFileFilter filters[]={{"Simulator","sav;db;sqlite;sqlite3"}};
+    static const SDL_DialogFileFilter filters[]={{"MimiEnterprise","sav;db;sqlite;sqlite3"}};
     selection_=std::make_shared<FileSelection>();
     SDL_ShowOpenFileDialog(selected,new std::shared_ptr<FileSelection>(selection_),window_,filters,1,nullptr,false);
 }

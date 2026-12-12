@@ -166,7 +166,8 @@ void factory(Drawing& d) {
     for(int i=0;i<15;++i) d.oval(51+i*21.f,160,8,8,0x829695);
     d.stroke(320,138,277,65,28,0xbb632b);d.stroke(320,134,277,61,21,0xffb341);
     d.stroke(277,65,214,92,25,0xe58c37);d.stroke(277,61,214,89,13,0xffca5e);
-    for(auto p:std::initializer_list<Point>{{320,132},{277,65},{214,92}}) {
+    static constexpr Point joints[]={{320,132},{277,65},{214,92}};
+    for(auto p:joints) {
         d.oval(p.x,p.y,17,17,0x432e2e);d.oval(p.x,p.y,12,12,0xffab41);d.oval(p.x,p.y,7,7,0x24404c);
     }
     d.box(210,99,8,22,0x203945);d.box(199,110,30,6,0x203945);
@@ -255,12 +256,12 @@ void Renderer::sectorArt(int id,Rect target,float radius) {
         round(target.x,target.y,target.w,target.h,radius,
             rgb(Uint8(c>>16),Uint8(c>>8),Uint8(c)));
         target.y+=offsetY_;
-        Drawing d(renderer_,target,64,64,360);
+        Drawing d(renderer_,sceneGeometry_,target,64,64,360);
         mark(d,id);
         return;
     }
     target.y+=offsetY_;
-    Drawing d(renderer_,target,480,200,2500);
+    Drawing d(renderer_,sceneGeometry_,target,480,200,2500);
     d.grad(0,0,480,200,0x355866,0xd5c08c);
     d.grad(0,139,480,61,0xa48968,0xeec991);
     if(id==7 || id==6 || id==8) warehouse(d);

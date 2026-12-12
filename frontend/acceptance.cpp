@@ -198,7 +198,7 @@ void App::buildAcceptance() {
         SDL_Rect area{};int cursor=0;
         float x=0,y=0;
         const bool positioned=SDL_GetTextInputArea(window_,&area,&cursor) &&
-            SDL_RenderCoordinatesFromWindow(sdlRenderer_,float(area.x+cursor),float(area.y),&x,&y);
+            surface_->fromWindow(float(area.x+cursor),float(area.y),&x,&y);
         const auto expected=W()/2-329+24+14+renderer_->measure("拼音 ",18).width;
         accept(positioned && area.h>0 && std::abs(x-expected)<2 && std::abs(y-(H()/2-18))<2,
                "900×600，150% 字号下输入法矩形与可见光标坐标一致");
@@ -301,7 +301,6 @@ void App::buildAcceptance() {
         factory.start = "manufacturing";
         const auto tag = std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         factory.savePath = options_.outputDirectory + "/manufacturing-" + tag + ".sqlite3";
-        manufacturingPath_ = factory.savePath;
         replaceGame(factory);
         std::string error;
         accept(game_->create("manufacturing", error) && game_->desk().cash == 120000, "制造真实开局现金 120,000 元");
@@ -337,6 +336,8 @@ void App::buildAcceptance() {
         screenshotStep("sandbox-comparison");
     });
     acceptanceSteps_.push_back([this] {
+        accept(comparisonHistory_.error.empty() && !comparisonHistory_.recent.empty() &&
+               !comparisonHistory_.divergence.week,"同周新分支显示相同周报");
         Options startup = options_;
         startup.start.clear();
         startup.savePath = options_.outputDirectory + "/startup-no-save.sqlite3";
@@ -363,7 +364,7 @@ void App::buildAcceptance() {
     });
     acceptanceSteps_.push_back([this] {
         createCompany();
-        accept(game_->loaded() && game_->state().week==1 && game_->companyName(1)==founder_,
+        accept(game_->loaded() && game_->state().week==1 && game_->state().revision==0 && game_->companyName(1)==founder_,
             "从创办页建立独立零售存档并保存中文公司名");
         place(Place::Campus);
         screenshotStep("campus");
@@ -373,7 +374,7 @@ void App::buildAcceptance() {
             const auto& a=object?spot.linked:spot.rect;
             if(a.w<=0 || a.h<=0) throw std::runtime_error("缺少可点击的场景对象 "+name);
             float x=0,y=0;
-            SDL_RenderCoordinatesToWindow(sdlRenderer_,a.x+a.w/2,a.y+a.h/2,&x,&y);
+            surface_->toWindow(a.x+a.w/2,a.y+a.h/2,&x,&y);
             for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
                 SDL_Event e{};
                 e.type=type;e.button.windowID=SDL_GetWindowID(window_);
@@ -385,6 +386,91 @@ void App::buildAcceptance() {
         }
         throw std::runtime_error("验收找不到可点击控件 "+name);
     };
+    // The book, the terminal and the rooms share a single live game session.
+    // Exercise window coordinates instead of calling the button callbacks.
+    acceptanceSteps_.push_back([this,click]{
+        accept(bookWidth()>318 && haveSpace_,"宽屏中管理簿与沙盘并排");
+        click("比较普通单");
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->pending() && game_->pending()->effects().after==112400 &&
+               game_->state().revision==0,"管理簿使用经营内核预览普通单，不扣款");
+        injectKey(SDL_SCANCODE_F2);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->view==View::Terminal && game_->pending() &&
+               game_->pending()->effects().endOfWeek.report.close==125080,
+               "终端保留管理簿中的同一份期末预测");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!game_->pending() && game_->desk().cash==120000,"跨视图取消不改变资金");
+        injectKey(SDL_SCANCODE_F1);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(onMap() && bookWidth()>0,"切回园区时恢复管理簿");
+        injectKey(SDL_SCANCODE_B);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(bookWidth()==0 && mapWidth()==W(),"B 收起管理簿并释放画幅");
+        injectKey(SDL_SCANCODE_B);
+    });
+    auto resizeLedger=[this](float fraction){
+        float x=0,y=0,tx=0,ty=0;
+        const float h=(top()+bottom())*.5f;
+        surface_->toWindow(mapWidth(),h,&x,&y);
+        surface_->toWindow((1-fraction)*W(),h,&tx,&ty);
+        SDL_Event press{},move{};
+        press.type=SDL_EVENT_MOUSE_BUTTON_DOWN;
+        press.button.windowID=SDL_GetWindowID(window_);press.button.button=SDL_BUTTON_LEFT;
+        press.button.x=x;press.button.y=y;press.button.down=true;SDL_PushEvent(&press);
+        move.type=SDL_EVENT_MOUSE_MOTION;
+        move.motion.windowID=SDL_GetWindowID(window_);move.motion.x=tx;move.motion.y=ty;
+        move.motion.state=SDL_BUTTON_LMASK;SDL_PushEvent(&move);
+        press.type=SDL_EVENT_MOUSE_BUTTON_UP;
+        press.button.x=tx;press.button.y=ty;press.button.down=false;SDL_PushEvent(&press);
+    };
+    acceptanceSteps_.push_back([this,resizeLedger]{
+        accept(bookWidth()>0,"B 重新展开管理簿");resizeLedger(.52f);
+    });
+    acceptanceSteps_.push_back([this,resizeLedger]{
+        accept(game_->graphics.book==42 && !resizingBook_,"拖动装订线受宽度上限约束");
+        resizeLedger(.30f);
+    });
+    acceptanceSteps_.push_back([this]{
+        // Dragging invalidates the previous frame's hit rectangles.
+        accept(game_->graphics.book==30 && game_->state().revision==0,"装订线可拖回初始宽度，经营状态不变");
+    });
+    acceptanceSteps_.push_back([click]{click("显示设置");});
+    acceptanceSteps_.push_back([this]{
+        accept(dialog_==Dialog::Settings,"仪表栏进入显示与性能设置");
+    });
+    acceptanceSteps_.push_back([click]{click("环境");});
+    acceptanceSteps_.push_back([this]{accept(graphicTab_==1,"切换到环境页");});
+    acceptanceSteps_.push_back([click]{click("夜晚");});
+    acceptanceSteps_.push_back([this]{accept(sunHour()==22,"环境设置可固定夜晚");});
+    acceptanceSteps_.push_back([click]{click("降雪");});
+    acceptanceSteps_.push_back([this]{
+        accept(sunHour()==22 && game_->graphics.weather==4,"切换天气保留固定时段");
+    });
+    acceptanceSteps_.push_back([click]{click("完成");});
+    acceptanceSteps_.push_back([this]{
+        accept(onMap() && game_->state().week==1 && game_->state().revision==0 &&
+               game_->desk().cash==120000,"环境和镜头不结算经营周");
+        screenshotStep("campus-winter-night");
+        injectKey(SDL_SCANCODE_F11,SDL_KMOD_CTRL);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(stats_,"性能图表可用 Ctrl+F11 唤出");
+        screenshotStep("render-timing");
+        injectKey(SDL_SCANCODE_F11,SDL_KMOD_CTRL);
+    });
+    acceptanceSteps_.push_back([this]{
+        game_->graphics.clock=game_->graphics.weather=0;
+        graphicTab_=0;
+        game_->storeDisplay();
+        accept(!stats_ && game_->graphics.panels,"关闭图表后保留常驻管理簿");
+    });
     acceptanceSteps_.push_back([click]{click("总部大楼");});
     acceptanceSteps_.push_back([this,click]{
         accept(map_.where==Place::Building && map_.building==Facility::Headquarters,"鼠标进入总部楼层");
@@ -431,7 +517,7 @@ void App::buildAcceptance() {
         event.wheel.windowID=SDL_GetWindowID(window_);
         event.wheel.y=1;
         event.wheel.direction=direction;
-        SDL_RenderCoordinatesToWindow(sdlRenderer_,W()/2,(top()+bottom())/2,
+        surface_->toWindow(W()/2,(top()+bottom())/2,
                                       &event.wheel.mouse_x,&event.wheel.mouse_y);
         SDL_PushEvent(&event);
     };
@@ -453,8 +539,8 @@ void App::buildAcceptance() {
         accept(q.overObject(start) && !q.overObject({body.x+1,body.y+1}) &&
                q.overObject({start.x,body.y+3}),"园区楼顶和墙面可选，菱形轮廓外的空白处不可选");
         float x=0,y=0,tx=0,ty=0;
-        SDL_RenderCoordinatesToWindow(sdlRenderer_,start.x,start.y,&x,&y);
-        SDL_RenderCoordinatesToWindow(sdlRenderer_,start.x+42,start.y-28,&tx,&ty);
+        surface_->toWindow(start.x,start.y,&x,&y);
+        surface_->toWindow(start.x+42,start.y-28,&tx,&ty);
         SDL_Event e{};
         e.type=SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.windowID=SDL_GetWindowID(window_);
         e.button.down=true;e.button.button=SDL_BUTTON_LEFT;e.button.x=x;e.button.y=y;
@@ -649,6 +735,25 @@ void App::buildAcceptance() {
     acceptanceSteps_.push_back([this] {
         accept(game_->desk().cash==112400 && orderTab_==1 && game_->state().contracts.size()==1,"通过销售部签单并转到履约进度");
     });
+    acceptanceSteps_.push_back([click] { click("排序所属业务"); });
+    acceptanceSteps_.push_back([this] {
+        accept(sortColumn_==1 && contractOrder_.empty(),"切换排序条件后丢弃旧行序");
+    });
+    acceptanceSteps_.push_back([this,click] {
+        accept(sortColumn_==1 && contractOrder_.size()==1,"按业务排序后保留履约合同");
+        click("查看合同 #1");
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(dialog_==Dialog::Contract && selectedContract_==1,"点击合同打开详情窗口");
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(dialog_==Dialog::Contract && contractDetail_.id==1 && contractDetail_.unit==1,
+               "打开排序后的合同显示对应签约业务");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(dialog_==Dialog::None && orderTab_==1,"关闭详情回到履约合同列表");
+    });
     acceptanceSteps_.push_back([click] { click("结算本周"); });
     acceptanceSteps_.push_back([this] {
         accept(dialog_==Dialog::Settle && game_->state().week==1,"点击一次结算只打开确认框");
@@ -661,6 +766,7 @@ void App::buildAcceptance() {
         injectKey(SDL_SCANCODE_ESCAPE);
     });
     acceptanceSteps_.push_back([this] {
+        accept(contractOrder_.empty() && !contractDetail_.id,"结算后清除上一周的合同排序和详情");
         accept(onMap() && map_.where==Place::Department && map_.room==Room::Sales,
                "离开周报仍停留在原销售部");
         std::string err;
@@ -699,6 +805,9 @@ void App::buildAcceptance() {
         screenshotStep("developer");
     });
     acceptanceSteps_.push_back([this]{
+        const auto& diff=comparisonHistory_.divergence;
+        accept(diff.week==27 && diff.left.close-diff.right.close==30000,
+               "切换存档后对照页刷新到当前分支的周报差额");
         navigate(Page::Finance,2);screenshotStep("ledger");
     });
     acceptanceSteps_.push_back([this]{
@@ -786,6 +895,18 @@ void App::buildAcceptance() {
         });
     }
     acceptanceSteps_.push_back([this]{
+        resize(720,480);
+        place(Place::Campus);
+        injectKey(SDL_SCANCODE_B);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!haveSpace_ && dialog_==Dialog::Journal && bookWidth()==0,
+               "窄窗口通过 B 临时翻开管理簿");
+        screenshotStep("narrow-journal");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(dialog_==Dialog::None && onMap(),"窄窗口关闭管理簿后回到沙盘");
         resize(1280,720);showDialog(Dialog::Settings);screenshotStep("display-options");
     });
 #ifdef __APPLE__

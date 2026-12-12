@@ -1,4 +1,5 @@
 #include "save.hpp"
+#include "display_config.hpp"
 
 #include <atomic>
 #include <cerrno>
@@ -174,6 +175,43 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
     return fail(error, "无法创建独立的临时存档。");
 }
 #endif
+
+// A shared prefix such as "view=" is not enough to identify a file we may replace.
+bool validPreferences(const std::string& data) {
+    if (data.size()>fileLimit || data.find('\0')!=std::string::npos) return false;
+    std::istringstream lines(data);
+    std::string line;
+    while (std::getline(lines,line)) {
+        if (!line.empty() && line.back()=='\r') line.pop_back();
+        if (line.empty()) continue;
+        const auto split=line.find('=');
+        if (split==std::string::npos) return false;
+        const auto key=line.substr(0,split), value=line.substr(split+1);
+        if (key=="view") {
+            if (value!="office" && value!="terminal") return false;
+        } else if (key=="motion" || key=="labels") {
+            if (value!="0" && value!="1") return false;
+        } else if (key=="textScale") {
+            if (value.size()!=3 || value.find_first_not_of("0123456789")!=std::string::npos ||
+                value<"100" || value>"200") return false;
+        } else if (key.compare(0,4,"gfx.")==0) {
+            if(!storage::DisplayConfig::valid(key.substr(4),value)) return false;
+        } else if (key=="lastSlot") {
+            if (value.empty() || value.size()>48 ||
+                value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)
+                return false;
+        } else if (key.compare(0,6,"alias.")==0) {
+            int id=0;
+            for (std::size_t i=6;i<key.size();++i) {
+                const int digit=key[i]-'0';
+                if (digit<0 || digit>9 || id>(INT_MAX-digit)/10) return false;
+                id=id*10+digit;
+            }
+            if (!id || value.size()>384) return false;
+        } else return false;
+    }
+    return true;
+}
 }
 
 namespace storage {
@@ -205,15 +243,14 @@ bool readPreferences(const std::string& path,std::string& settings,std::string& 
     const bool readable=!std::ferror(input);
     std::fclose(input);
     data.resize(n);
-    if(!readable || n>fileLimit || data.find('\0')!=std::string::npos ||
-       (n && data.compare(0,5,"view=") && data.compare(0,10,"textScale=") && data.compare(0,6,"alias.")))
+    if(!readable || !validPreferences(data))
         return fail(error,"已有文件不是界面偏好，已保留原文件。");
     settings=std::move(data);
     return true;
 }
 
 bool writePreferences(const std::string& path,const std::string& settings,std::string& error) {
-    if(settings.size()>fileLimit || settings.compare(0,5,"view="))
+    if(settings.compare(0,5,"view=") || !validPreferences(settings))
         return fail(error,"界面偏好格式无效。");
     std::string previous;
     const bool exists=readPreferences(path,previous,error);

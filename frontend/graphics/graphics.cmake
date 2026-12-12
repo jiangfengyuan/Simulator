@@ -1,0 +1,83 @@
+# The renderer may use C++20 without changing the language or ABI of the
+# C++14 campaign, save reader or the UI exposed through canvas.hpp.
+add_library(mimi_graphics STATIC graphics/canvas.cpp)
+target_link_libraries(mimi_graphics PUBLIC SDL3::SDL3)
+target_include_directories(mimi_graphics PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+set(mimi_native_default OFF)
+if((WIN32 OR APPLE) AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(mimi_native_default ON)
+endif()
+option(MIMI_NATIVE "Use a native 3D device if supported (64-bit only)" ${mimi_native_default})
+if(NOT MIMI_NATIVE OR NOT mimi_native_default)
+    target_sources(mimi_graphics PRIVATE geography.cpp)
+    return()
+endif()
+
+set(gfx "${CMAKE_CURRENT_SOURCE_DIR}/graphics")
+set(generated "${CMAKE_CURRENT_BINARY_DIR}/graphics")
+file(MAKE_DIRECTORY "${generated}")
+target_include_directories(mimi_graphics PRIVATE "${generated}")
+target_compile_features(mimi_graphics PRIVATE cxx_std_20)
+add_library(mimi_model STATIC geography.cpp graphics/model.cpp graphics/processor.cpp graphics/district.cpp graphics/boulevard.cpp
+    graphics/offices.cpp graphics/atlas.cpp graphics/scene.cpp)
+target_link_libraries(mimi_model PUBLIC SDL3::SDL3)
+target_include_directories(mimi_model PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(mimi_graphics PUBLIC mimi_model)
+target_compile_definitions(mimi_graphics PRIVATE MIMI_NATIVE=1 NOMINMAX WIN32_LEAN_AND_MEAN)
+if(WIN32)
+    # Run a compiler for the build host, even when cross-compiling for ARM64.
+    set(mimi_dxc_hosts x64)
+    if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+        list(PREPEND mimi_dxc_hosts arm64)
+    endif()
+    set(mimi_dxc_hints)
+    foreach(host IN LISTS mimi_dxc_hosts)
+        list(APPEND mimi_dxc_hints
+            "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]/bin/${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}/${host}"
+            "$ENV{WindowsSdkDir}/bin/${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}/${host}"
+            "C:/Program Files (x86)/Windows Kits/10/bin/${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}/${host}")
+    endforeach()
+    find_program(MIMI_DXC dxc.exe HINTS ${mimi_dxc_hints} REQUIRED)
+    function(mimi_shader entry point profile)
+        set(out "${generated}/${entry}.h")
+        add_custom_command(OUTPUT "${out}"
+            COMMAND "${MIMI_DXC}" -E "${point}" -T "${profile}" -O3 -WX -Ges
+                    -Fh "${out}" -Vn "${entry}" ${ARGN} "${gfx}/diorama.hlsl"
+            DEPENDS "${gfx}/diorama.hlsl" "${gfx}/materials.h" "${gfx}/bounce.h"
+            VERBATIM)
+        target_sources(mimi_graphics PRIVATE "${out}")
+    endfunction()
+    foreach(point IN ITEMS hudVS planeVS buildingVS shadowVS)
+        mimi_shader(${point} ${point} vs_6_0)
+    endforeach()
+    foreach(point IN ITEMS hudPS buildingPS resolvePS finishPS)
+        mimi_shader(${point} ${point} ps_6_0)
+    endforeach()
+    mimi_shader(tracedPS buildingPS ps_6_5 -DRAY_QUERY=1)
+    mimi_shader(guidedPS buildingPS ps_6_5 -DRAY_QUERY=1 -DGUIDES=1)
+    target_sources(mimi_graphics PRIVATE graphics/direct.cpp)
+    include(graphics/vendor.cmake)
+    target_link_libraries(mimi_graphics PRIVATE d3d12 dxgi dxguid advapi32)
+elseif(APPLE)
+    enable_language(OBJCXX)
+    file(READ "${gfx}/materials.h" shared_math)
+    file(READ "${gfx}/diorama.metal" metal_program)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gfx}/materials.h" "${gfx}/diorama.metal")
+    configure_file("${gfx}/library.h.in" "${generated}/library.h" @ONLY)
+    set_property(TARGET mimi_graphics PROPERTY OBJCXX_STANDARD 20)
+    set_source_files_properties(graphics/metal.mm PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-fobjc-arc")
+    target_sources(mimi_graphics PRIVATE graphics/metal.mm)
+    target_link_libraries(mimi_graphics PRIVATE "-framework Metal" "-framework QuartzCore"
+      "-framework Foundation" "-weak_framework MetalFX")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(model_test ../tests/model_test.cpp)
+    target_link_libraries(model_test PRIVATE mimi_model)
+    add_test(NAME model_test COMMAND model_test)
+    if(APPLE)
+        add_test(NAME metal_shaders COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/metal_shaders.py"
+            "${generated}/library.h")
+        set_tests_properties(metal_shaders PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endif()

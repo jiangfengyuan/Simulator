@@ -162,6 +162,18 @@ void run() {
     // Simulate an existing v2 database without the optional metadata extension.
     corruption(nested,"DROP TABLE branch_origin");
     CHECK(groupstore::branchOrigin(nested,origin,err) && !origin.known);
+    // Structurally valid SQLite pages can still disagree about the last settlement.
+    check.revision=42;
+    const auto preserved=check.revision;
+    corruption(nested,"UPDATE reports SET receipts=receipts+1");
+    CHECK(!groupstore::load(nested,check,err) && check.revision==preserved);
+    corruption(nested,"UPDATE reports SET receipts=receipts-1; UPDATE meta SET completed=0");
+    CHECK(!groupstore::load(nested,check,err) && check.revision==preserved);
+    corruption(nested,"UPDATE meta SET completed=1; DELETE FROM last_closed");
+    CHECK(!groupstore::load(nested,check,err) && check.revision==preserved);
+    CHECK(!groupstore::fork(nested,dir.path+"/discard.db",err));
+    corruption(nested,"ALTER TABLE meta DROP COLUMN next_payable");
+    CHECK(!groupstore::load(nested,check,err) && err=="存档缺少必要字段。" && check.revision==preserved);
     // A manager may sign and collect in one settlement, with no intermediate save.
     // Also preserve the supplier bill, cash budget and paid-bill ledger reference.
     auto eco=group::start("retail"); auto& boss=eco.companies[0];

@@ -1,4 +1,4 @@
-"""Opt-in desktop regression for a locally built, trusted Simulator.app or its ZIP.
+"""Opt-in desktop regression for a locally built, trusted MimiEnterprise.app or its ZIP.
 
 Uses new, isolated test directories. Requires a real macOS display, Metal and
 sandbox-exec. No system settings, network interfaces or player data are changed.
@@ -8,6 +8,7 @@ import argparse
 from contextlib import closing
 import json
 from pathlib import Path
+from verify_graphics import validate as validate_graphics
 import platform
 import plistlib
 import shutil
@@ -45,7 +46,7 @@ def launch_services(app, save, log_dir):
     # using Desktop/Documents for the simulated home or prompting for access.
     with tempfile.TemporaryDirectory(prefix="Simulator check ", dir="/Applications") as parent, \
             tempfile.TemporaryDirectory(prefix="Simulator 测试 ") as folder:
-        installed = Path(parent) / "Simulator.app"
+        installed = Path(parent) / "MimiEnterprise.app"
         subprocess.run(["ditto", app, installed], check=True)
         home = Path(folder)
         data = home / DATA
@@ -73,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True, help="must not exist yet")
+    parser.add_argument("--graphics", action="store_true", help="Verify native Metal and available graphics profiles")
     parser.add_argument("--previous-group", type=Path, help="optional matching old native simulator_group")
     parser.add_argument("--previous-classic", type=Path, help="optional matching old native simulator")
     parser.add_argument("--windows-seed", type=Path, help="closed synthetic Windows seed from compare_builds.py")
@@ -92,7 +94,7 @@ def main():
     home.mkdir()
     cwd.mkdir()
     data = home / DATA
-    app = root / "副本 Applications/Simulator.app"
+    app = root / "副本 Applications/MimiEnterprise.app"
     script = Path(__file__).resolve().parents[1] / "scripts/package-macos.py"
 
     def install():
@@ -106,14 +108,14 @@ def main():
     profile = '(version 1)(allow default)(deny network*)(deny file-write* (subpath %s) (subpath %s))' % (
         json.dumps(str(real_data), ensure_ascii=False), json.dumps(str(app), ensure_ascii=False))
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "PATH": "/usr/bin:/bin", "TMPDIR": str(root)}
-    exe = app / "Contents/MacOS/Simulator"
+    exe = app / "Contents/MacOS/MimiEnterprise"
     resume = ("--quit-after-frames", "6", "--expect-week", "2", "--expect-cash", "125080")
 
     def launch(label, *options, failure=False):
         command = [sandbox, "-p", profile, exe, *options]
         log = root / (label + ".log")
         with log.open("xb") as output:
-            rc = subprocess.run(command, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT, timeout=180).returncode
+            rc = subprocess.run(command, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT, timeout=600 if "--graphics-check" in options else 180).returncode
         text = log.read_text(encoding="utf-8")
         if failure:
             check(rc == 1 and "已存在" in text, f"Expected a destination conflict: {text[-800:]}")
@@ -155,6 +157,12 @@ def main():
     check(header[:2] == b"BM" and width >= 900 and abs(height) >= 600, "Truncated display capture")
     print("Acceptance checks:", report.count("[通过]"), "screenshots:", len(list(captures.glob("*.bmp"))),
           "900x600 backing pixels:", width, abs(height))
+
+    if args.graphics:
+        measurements = root / "原生图形"
+        launch("metal-graphics", "--graphics-check", "--output-dir", measurements)
+        validate_graphics(measurements, backend="Metal")
+        check(digest(save) == before, "Graphics test wrote to an existing save")
 
     branch = next(captures.glob("gui-control-*.sqlite3"))
     branch_hash = digest(branch)

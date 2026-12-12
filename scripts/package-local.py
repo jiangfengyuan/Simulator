@@ -14,7 +14,7 @@ from project import ASSETS, FONT, FONT_SHA, ROOT, STEM
 
 MACHINE = {"x86": 0x14C, "x64": 0x8664, "arm64": 0xAA64}
 CLI = ("simulator_group.exe", "simulator.exe", "dx12_probe.exe")
-GUI = "simulator_gui.exe"
+GUI = "MimiEnterprise.exe"
 ASSET_TEXT = ("NotoSansSC-OFL.txt", "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
 NOTICES = tuple("licenses/" + name + ".txt" for name in ("NOTICE", "freetype", "harfbuzz", "plutosvg", "plutovg"))
 # Release DLLs from the two pinned VC archives in docs/packaging.md.
@@ -67,7 +67,10 @@ def sources(names):
     patterns = (
         "cmake/*.cmake", "src/*.cpp", "src/*.hpp", "tests/*.cpp", "tests/*.cmake", "tests/*.py",
         "tests/fixtures/*.json", "scripts/*.ps1", "scripts/*.py", "docs/*.md", "docs/kimi/*.md",
-        "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/validate_assets.py",
+        "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/*.py", "frontend/tools/*.ps1", "frontend/*.rc.in",
+        "frontend/graphics/*.cpp", "frontend/graphics/*.hpp", "frontend/graphics/*.mm",
+        "frontend/graphics/*.metal", "frontend/graphics/*.hlsl", "frontend/graphics/*.h",
+        "frontend/graphics/*.cmake", "frontend/graphics/*.h.in",
         "frontend/macos/*.svg", "frontend/macos/*.swift", "frontend/macos/*.plist.in",
         ".github/workflows/*.yml",
     )

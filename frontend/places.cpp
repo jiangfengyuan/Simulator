@@ -58,24 +58,19 @@ Landmark location(const MapView& map,int index) {
         return prism(c,iso::floorCamera.k,376,70,7);
     }
     // Anchors identify interactive furniture in department coordinates.
-    static const Point points[][2]={
-        {{-2,5},{45,-39}},{{23,-44},{-25,6}},{{10,3},{-12,-54}},
-        {{-27,13},{27,-38}},{{-29,-19},{43,33}},{{-34,0},{39,-3}},
-        {{-24,-15},{34,24}},{{-32,-38},{35,14}},{{-12,23},{41,-17}},
-        {{-30,-40},{36,0}},{{-31,23},{21,-32}},{{-38,-14},{0,31}}
-    };
-    const Point pos=points[int(map.room)][index];
+    const Point pos=iso::stations[int(map.room)][index];
     auto c=iso::roomCamera.p(pos.x*1.28f,pos.y*1.28f,20);
     return {c.x,c.y,137,102};
 }
 
 void Renderer::landscape(Rect a,Rect viewport,const MapView& map,float time) {
+    if(renderer_->scene(a,viewport,map,time)) return;
     Rect canvas=viewport;
     canvas.y+=offsetY_;
     drawing::ScenePass pass(renderer_,sceneBuffer_,canvas,density_);
     const float sx=canvas.w/viewport.w,sy=canvas.h/viewport.h;
     const Rect projected{canvas.x+(a.x-viewport.x)*sx,canvas.y+(a.y-viewport.y)*sy,a.w*sx,a.h*sy};
-    drawing::Drawing d(renderer_,projected,1280,620,map.where==Place::City?82000:42000,canvas);
+    drawing::Drawing d(renderer_,sceneGeometry_,projected,1280,620,map.where==Place::City?82000:42000,canvas);
     switch(map.where) {
         case Place::World:iso::world(d,map,time);break;
         case Place::City:iso::city(d,map,time);break;

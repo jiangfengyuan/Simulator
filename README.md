@@ -1,14 +1,16 @@
-# 商海 · 企业经营模拟
+# MimiEnterprise · 企业经营模拟
 
 你有 12 万元、一家公司和 26 周时间。零售商要决定该拿多少钱备货，制造商要为还没收款的订单保留设备，软件公司则要在项目之间分配工时。可以自己谈合同，把采购或履约交给经理，也可以把不同公司的资金、设备和经营权放在一起安排。只有手动结算会推进一周。
 
-**0.3.0 园区版** 可以在本地离线游玩。你可以走进微缩企业园区的 4 栋楼、12 个部门，在总经理室坐到办公桌前，也可以切到经营终端集中处理事务。所有场景共用同一份账和同一个时间进度。
+**0.4.0 微缩沙盘版** 可以在本地离线游玩。你可以走进微缩企业园区的 4 栋楼、12 个部门，在总经理室坐到办公桌前，也可以切到经营终端集中处理事务。所有场景共用同一份账和同一个时间进度。
+
+园区旁常驻一本经营簿，能对照报价、现金流和本周待办。按 B 收起或展开，拖动书脊调整宽度。打开显示设置，在分辨率优先、光照优先、帧率至上三档之间选择，也可固定昼夜和天气。季节每 13 个经营周变化一次。
 
 ## 先玩图形版
 
-Apple 芯片 Mac 可从[本机构建与试玩说明](docs/macos.md)生成 `Simulator.app`。应用包内含 Metal 客户端、SDL 框架和中文字体。当前包使用本地临时签名，跨机器分发需另行签名和公证。
+Apple 芯片 Mac 可从[本机构建与试玩说明](docs/macos.md)生成 `MimiEnterprise.app`。应用包内含 Metal 客户端、SDL 框架和中文字体。当前包使用本地临时签名，跨机器分发需另行签名和公证。
 
-Windows 将 `Simulator-0.3.0-gui-windows-*.zip` 完整解压到可写目录，启动 `simulator_gui.exe`。
+Windows 将 `MimiEnterprise-0.4.0-gui-windows-*.zip` 完整解压到可写目录，启动 `MimiEnterprise.exe`。
 
 在主菜单创办企业，从 22 个行业中选择零售。进入园区后，点击**交易中心 → 销售部 → 洽谈新订单 → 预览普通单**。确认后余额为 112,400 元。点击右上角「结算本周」，复核收支、确认后期末应有 125,080 元。按 Esc 可从周报回到销售部。
 
@@ -53,7 +55,7 @@ Windows 将 `Simulator-0.3.0-gui-windows-*.zip` 完整解压到可写目录，�
 ```powershell
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON
 cmake --build build/gui-x64 --config Release --parallel
-.\build\gui-x64\frontend\Release\simulator_gui.exe
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe
 ```
 
 依赖版本、键盘操作、截图和平台验收见[图形前端说明](frontend/README.md)。默认关闭 GUI 开关时，原文字客户端和全部测试不依赖 SDL。
@@ -74,6 +76,7 @@ Mac 图形版在用户资源库的 `Application Support/Jiangfengyuan/Simulator`
 | --- | --- |
 | [架构与规则](docs/architecture.md) | 模块、现金和资源归属、结算顺序、经理决策与通关条件 |
 | [会话接口与样例](docs/group-session.md) | 客户端如何查询、比较、确认和结算，以及如何区分预测、实绩与无历史 |
+| [沙盘渲染和性能验证](docs/rendering.md) | Direct3D 12、Metal、硬件光追、可选重建与插帧、PIX 标记和本机验收 |
 | [原生图形版](frontend/README.md) | 场景导航、键鼠操作、本地依赖和可复现的窗口验收 |
 | [macOS 试玩与存档交换](docs/macos.md) | 原生打包、离线重启、备份恢复和双向逐表比较 |
 | [平台构建与验收](docs/build.md) | Windows 三种架构与 Apple 芯片 Mac 的命令、已验证范围 |

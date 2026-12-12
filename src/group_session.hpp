@@ -85,7 +85,8 @@ public:
     Session() = default;
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
-    bool create(const std::string& path, const std::string& sector, std::string& error);
+    bool create(const std::string& path, const std::string& sector, std::string& error,
+                const std::string& name = {});
     bool open(const std::string& path, std::string& error);
     bool importLegacy(const std::string& source, const std::string& dest, std::string& error);
     bool forkTo(const std::string& newPath, std::string& error) const; // source remains active

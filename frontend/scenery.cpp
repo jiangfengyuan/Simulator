@@ -156,7 +156,7 @@ void palms(Drawing& d,float x,float y,int seed,float scale,Paint leaf,Paint edge
 void Renderer::harbor(Rect a,float time,bool evening) {
     a.y+=offsetY_;
     ScenePass pass(renderer_,sceneBuffer_,a,density_);
-    Drawing d(renderer_,a,1280,720,27000);
+    Drawing d(renderer_,sceneGeometry_,a,1280,720,27000);
     Paint sky=evening?0x27304e:0x428da0,haze=evening?0xe39881:0xffd194;
     Paint cloudLit=evening?0xd18a80:0xffe3b6,cloudDim=evening?0xb77073:0xffbd89;
     d.grad(0,0,1280,284,sky,haze);
@@ -282,24 +282,17 @@ void Renderer::harbor(Rect a,float time,bool evening) {
 }
 
 void Renderer::wordmark(Rect area) {
-    const float w=area.w,h=area.h,x=area.x,y=area.y;
-    const int size=int(std::min(w*.335f,h*.81f)*100/textScale_);
-    const float mid=y+h*.49f;
-    for(int i=0;i<2;++i) {
-        const float left=x+w*(.115f+i*.438f);
-        for(int j=4;j>=0;--j)
-            label(i?"海":"商",left+j*.55f,mid+j*1.8f,w*.34f,size,j==0?rgb(255,243,208):
-                  j==1?rgb(225,172,90):rgb(18,50,61),Align::Center,true);
+    const float x=area.x,y=area.y,w=area.w,h=area.h,cx=x+w/2;
+    const float s=std::min(w*.15f,h*.38f);
+    const auto gold=rgb(238,194,125);
+    icon(Icon::Sail,cx,y+h*.23f,s,gold);
+    for(float side:{-1.f,1.f}) {
+        line(cx+side*s*.86f,y+h*.23f,cx+side*w*.39f,y+h*.23f,alpha(gold,150),1);
+        dot(cx+side*s*.72f,y+h*.23f,1.8f,gold);
     }
-    Drawing d(renderer_,{x,y+offsetY_,w,h},400,172);
-    for(int i=0;i<3;++i) {
-        float v=150+i*5.f;
-        d.shape({{8+i*19.f,v},{133,v-5},{257,v+2},{394-i*21.f,v-7},{274,v+5},{129,v-2}},fade(0xffcf79,255-i*54));
-    }
-    d.shape({{195,84},{195,133},{168,136}},0xffebaf);
-    d.shape({{200,101},{221,133},{200,133}},0xfcab55);
-    d.shape({{166,139},{226,135},{215,144},{179,143}},0xffc667);
-    d.box(353,22,2,26,0xffda8b);d.box(342,34,24,2,0xffda8b);
-    d.shape({{353,23},{359,35},{353,46},{347,35}},0xffdf9d);
+    const int sz=int(w*.137f*100/textScale_);
+    const std::string name="MimiEnterprise";
+    label(name,x+1.4f,y+h*.694f+2,w,sz,rgb(31,32,22,144),Align::Center,true);
+    label(name,x,y+h*.694f,w,sz,rgb(255,244,213),Align::Center,true);
 }
 } // namespace gui

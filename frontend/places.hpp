@@ -23,6 +23,9 @@ struct MapView {
     bool owned=true,signedOrder=false,pendingManager=false,danger=false;
     int inventory=0,contractCount=0;
     int highlight=-1;
+    // Last six observed group balances normalized to the monitor's graph.
+    std::array<int,6> balance{};
+    int balanceCount=0;
 };
 struct Landmark {
     float x,y; // 1280 x 620 camera plane

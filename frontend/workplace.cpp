@@ -51,7 +51,8 @@ void lamp(Drawing& d,bool lit) {
         d.stroke(391+o,362,349+o,245,2,0xffcd73);
         d.stroke(349+o,245,421+o,162,2,0xffdb90);
     }
-    for(auto p:std::initializer_list<Point>{{351,245},{423,162},{393,362}}) {
+    static constexpr Point joints[]={{351,245},{423,162},{393,362}};
+    for(auto p:joints) {
         d.oval(p.x,p.y,11,11,0x453e31);
         d.oval(p.x,p.y,8,8,0xc18546);
         d.oval(p.x-1,p.y-1,4,4,0xffcf7b);
@@ -278,7 +279,7 @@ void Renderer::officeScene(Rect a,bool hq,float time,const std::vector<float>& b
     a.y+=offsetY_;
     ScenePass pass(renderer_,sceneBuffer_,a,density_);
     harbor({a.x,a.y-43*a.h/720-offsetY_,a.w,500*a.h/720},time,hq);
-    Drawing d(renderer_,a,1280,720,10500);
+    Drawing d(renderer_,sceneGeometry_,a,1280,720,10500);
     // Window casing, sill and a sliver of reflected sunlight on the glass.
     d.shape({{365,0},{555,0},{770,353},{705,353}},fade(0xffedbe,29));
     d.shape({{576,0},{600,0},{833,346},{809,346}},fade(0xfff6cf,22));

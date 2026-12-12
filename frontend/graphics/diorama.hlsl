@@ -1,0 +1,155 @@
+#include "materials.h"
+
+cbuffer Globals : register(b0) {Uniforms d;}
+Texture2D<float> glyph : register(t0);
+Texture2D<float> shadowMap : register(t1);
+Texture2D<float4> radiance : register(t2);
+Texture2D<float> depthMap : register(t3);
+Texture2D<float2> vectors : register(t4);
+Texture2D<float4> previous : register(t5);
+Texture2D<float4> resolved : register(t6);
+SamplerState linearClamp : register(s0);
+SamplerComparisonState shadowSample : register(s1);
+SamplerState nearest : register(s2);
+
+struct TextInput {float2 xy : POSITION;float4 colour : COLOR;float2 uv : TEXCOORD;};
+struct Overlay {float4 p : SV_POSITION;float4 c : COLOR;float2 uv : TEXCOORD;};
+Overlay hudVS(TextInput a) {
+    Overlay o;
+    o.p=float4(a.xy*d.layout.xy+d.layout.zw,0,1);
+    o.c=a.colour;o.uv=a.uv;
+    return o;
+}
+float4 hudPS(Overlay a) : SV_TARGET {
+    if(a.uv.x>0) a.c.a*=glyph.SampleLevel(linearClamp,a.uv,0);
+    return a.c;
+}
+
+struct Corner {float4 p : SV_POSITION;float2 uv : TEXCOORD;};
+Corner planeVS(uint vertex : SV_VertexID) {
+    Corner o;
+    o.uv=float2((vertex<<1)&2,vertex&2);
+    o.p=float4(o.uv*float2(2,-2)+float2(-1,1),0,1);
+    return o;
+}
+struct Model {float3 p:POSITION;float3 n:NORMAL;uint colour:COLOR;uint tag:TEXCOORD;};
+struct Fragment {
+    float4 p:SV_POSITION;
+    float3 n:NORMAL;
+    float3 w:TEXCOORD0;
+    nointerpolation uint colour:COLOR;
+    nointerpolation uint tag:TEXCOORD1;
+    float2 velocity:TEXCOORD2;
+};
+Fragment buildingVS(Model a) {
+    Fragment o;
+    o.w=motionAt(a.p,a.tag,d.world.x);
+    o.p=cameraPos(o.w,d);
+    float3 old=motionAt(a.p,a.tag,d.world.y);
+    o.velocity=(projectUV(old,d.oldCamera)-projectUV(o.w,d.camera))*d.size.xy;
+    o.n=a.n;o.colour=a.colour;o.tag=a.tag;
+    return o;
+}
+float4 shadowVS(Model a):SV_POSITION {
+    return sunPos(motionAt(a.p,a.tag,d.world.x),d);
+}
+float visibility(float3 p,float3 n) {
+    float texel=1.0/d.player.w;
+    float4 at=sunPos(p+n*d.player.z*texel*2.05,d);
+    if(any(abs(at.xy)>.998)) return 1;
+    float2 uv=at.xy*float2(.5,-.5)+.5;
+    float sum=0;
+    [unroll] for(int i=-1;i<=1;++i) [unroll] for(int j=-1;j<=1;++j)
+        sum+=shadowMap.SampleCmpLevelZero(shadowSample,uv+float2(i,j)*texel*1.18,at.z-.000084);
+    return sum/9;
+}
+
+#ifdef RAY_QUERY
+RaytracingAccelerationStructure scene : register(t7);
+ByteAddressBuffer vertices : register(t8);
+ByteAddressBuffer indices : register(t9);
+#include "bounce.h"
+#endif
+
+struct Pixel {
+    float4 colour:SV_TARGET0;
+    float2 motion:SV_TARGET1;
+#ifdef GUIDES
+    float4 diffuse:SV_TARGET2;
+    float4 specular:SV_TARGET3;
+    float4 normal:SV_TARGET4;
+    float distance:SV_TARGET5;
+#endif
+};
+Pixel buildingPS(Fragment f) {
+    float3 n=normalize(f.n);
+    float footprint=1/(d.camera.z*d.size.x);
+    Finish m=materialAt(f.w,n,f.colour,f.tag,footprint,d);
+    float sun=visibility(f.w,m.n);
+    float3 indirect=0,reflection=0;
+#ifdef RAY_QUERY
+    float hitDistance;
+    traceLighting(m,f.w,f.p.xy,sun,indirect,reflection,hitDistance);
+#endif
+    Pixel o;
+    o.colour=float4(litSurface(m,f.w,sun,indirect,reflection,d),1);
+    o.motion=f.velocity;
+#ifdef GUIDES
+    o.diffuse=float4(m.base*(1-m.metal),1);
+    float3 f0=lerp(float3(.04,.04,.04),m.base,m.metal);
+    o.specular=float4(f0+(1-f0)*pow(1-saturate(dot(m.n,eyeDirection())),5.0),1);
+    o.normal=float4(m.n,m.rough);
+    o.distance=hitDistance;
+#endif
+    return o;
+}
+
+float contact(float2 uv,float z) {
+    if(z>=.99) return 1;
+    float sum=0;
+    float scale=max(.4,d.size.x*d.camera.z);
+    [unroll] for(int i=0;i<8;++i) {
+        float a=i*2.39996;
+        float2 offset=float2(cos(a),sin(a))*(2.0+i*1.31)*scale;
+        float other=depthMap.SampleLevel(nearest,uv+offset/d.size.xy,0);
+        float delta=(z-other)*7200.0;
+        sum+=smoothstep(.4,5.0,delta)*(1.0-smoothstep(12.0,41.0,delta));
+    }
+    return saturate(1.0-sum*.054);
+}
+
+float4 resolvePS(Corner f):SV_TARGET {
+    float2 uv=f.uv;
+    float2 at=uv+d.temporal.xy/d.size.xy;
+    float depth=depthMap.SampleLevel(nearest,at,0);
+    if(depth>=.9999) return float4(background(uv,d),1);
+    float3 c=radiance.SampleLevel(linearClamp,at,0).rgb;
+    float2 velocity=vectors.SampleLevel(nearest,at,0);
+    float2 last=uv+velocity/d.size.xy;
+    float4 old=previous.SampleLevel(linearClamp,last,0);
+    float occlusion=contact(at,depth);
+    float3 lo=c,hi=c;
+    [unroll] for(int i=0;i<4;++i) {
+        float2 dir=i<2?float2(i*2-1,0):float2(0,i*2-5);
+        float3 around=radiance.SampleLevel(linearClamp,at+dir/d.size.xy,0).rgb;
+        lo=min(lo,around);hi=max(hi,around);
+    }
+    float3 margin=(hi-lo)*.15+.015;
+    if(d.quality.z>2.5) margin+=.13;
+    float3 history=clamp(old.rgb,lo*occlusion-margin,hi*occlusion+margin);
+    float weight=d.quality.z>2.5?.91:.83;
+    if(length(velocity)>.4) weight=.48;
+    if(d.passInfo.x>.5 || any(last<=0) || any(last>=1) || abs(old.w-depth)>.0024) weight=0;
+    if(weight==0) return float4(c*occlusion,depth);
+    return float4(lerp(c*occlusion,history,weight),depth);
+}
+float4 finishPS(Corner f):SV_TARGET {
+    float3 c=resolved.SampleLevel(linearClamp,f.uv,0).rgb;
+    float3 nearC=0;
+    [unroll] for(int k=0;k<4;++k) {
+        float2 a=k<2?float2(k*2-1,0):float2(0,k*2-5);
+        nearC+=resolved.SampleLevel(linearClamp,f.uv+a/d.size.zw,0).rgb;
+    }
+    float3 sharp=max(.0,c+(c-.25*nearC)*.16);
+    return float4(postColour(f.uv,sharp,d),1);
+}

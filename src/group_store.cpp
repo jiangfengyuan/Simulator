@@ -45,6 +45,7 @@ struct DB {
         sqlite3_busy_timeout(h, 1800);
         sqlite3_limit(h, SQLITE_LIMIT_LENGTH, 1024 * 1024);
         sqlite3_db_config(h, SQLITE_DBCONFIG_DEFENSIVE, 1, nullptr);
+        sqlite3_db_config(h, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr);
     }
     DB(const DB&) = delete;
     ~DB() { sqlite3_close(h); }
@@ -52,9 +53,11 @@ struct DB {
 };
 struct Stmt {
     sqlite3_stmt* s = nullptr;
+    int columns = 0;
     DB& db;
     Stmt(DB& d, const string& sql) : db(d) {
         check(sqlite3_prepare_v2(d.h, sql.c_str(), -1, &s, nullptr), d.h);
+        columns = sqlite3_column_count(s);
     }
     Stmt(const Stmt&) = delete;
     ~Stmt() { sqlite3_finalize(s); }
@@ -71,8 +74,12 @@ struct Stmt {
         require(t.size() <= 16384 && t.find('\0') == string::npos, "存档字段过长或含空字符。");
         check(sqlite3_bind_text(s, i, t.c_str(), static_cast<int>(t.size()), SQLITE_TRANSIENT), db.h);
     }
+    int type(int i) {
+        require(i >= 0 && i < columns, "存档缺少必要字段。");
+        return sqlite3_column_type(s, i);
+    }
     long long number(int i) {
-        require(sqlite3_column_type(s, i) == SQLITE_INTEGER, "存档数值类型无效。");
+        require(type(i) == SQLITE_INTEGER, "存档数值类型无效。");
         return sqlite3_column_int64(s, i);
     }
 };
@@ -106,7 +113,7 @@ struct In {
     void one(sim::Mode& m) { int v; one(v); require(v>=0 && v<=2,"无效的模式。"); m=static_cast<sim::Mode>(v); }
     void one(group::Org& o) { int v; one(v); require(v>=0 && v<=2,"无效的组织形式。"); o=static_cast<group::Org>(v); }
     void one(string& t) {
-        require(sqlite3_column_type(q.s,i)==SQLITE_TEXT,"存档文本类型无效。");
+        require(q.type(i)==SQLITE_TEXT,"存档文本类型无效。");
         auto p=sqlite3_column_text(q.s,i);
         int n=sqlite3_column_bytes(q.s,i++);
         require(p && n<=16384 && !std::memchr(p,0,static_cast<std::size_t>(n)), "存档文本无效。");
@@ -118,8 +125,9 @@ struct In {
 // Only new rows are written. A stale or edited history never replaces past facts.
 struct Compare {
     In in;
+    const char* mismatch = "无法修改已经提交的历史。";
     template<class T> void one(const T& v) {
-        T old{}; in.one(old); require(old==v, "无法修改已经提交的历史。");
+        T old{}; in.one(old); require(old==v, mismatch);
     }
     template<class... T> void operator()(const T&... fields) { int u[]={0,(one(fields),0)...}; (void)u; }
 };
@@ -157,6 +165,34 @@ struct AuditRow { template<class IO,class S> void operator()(IO& io,S& x) const 
 struct ReportRow { template<class IO,class S> void operator()(IO& io,S& x) const {
     io(x.week,x.collected,x.open,x.close,x.receipts,x.expenses,x.interest,x.payablesPaid);
 } };
+
+// Compare the active rows under the same transaction as the write or backup.
+// Looking at the revision alone misses replacing a file with a different slot.
+void verifyOriginal(DB& d,const group::State& original) {
+    const char* changed="存档内容已变化，请重新加载。";
+    Stmt meta(d,"SELECT * FROM meta");
+    require(meta.next() && meta.number(0)==0,changed);
+    Compare header{{meta,1},changed};
+    Meta{}(header,original);
+    require(!meta.next(),changed);
+    auto compareRows=[&](const char* table,const auto& rows,auto fields) {
+        Stmt q(d,string("SELECT * FROM ")+table+" ORDER BY n");
+        long long n=0;
+        for(const auto& row:rows) {
+            require(q.next() && q.number(0)==n++,changed);
+            Compare compare{{q,1},changed};
+            fields(compare,row);
+        }
+        require(!q.next(),changed);
+    };
+    const bool names=hasCompanyNames(d);
+    if(!names) for(const auto& company:original.companies) require(company.name.empty(),changed);
+    compareRows("companies",original.companies,CompanyRow{names});
+    compareRows("holdings",original.holdings,HoldingRow{});
+    compareRows("contracts",original.contracts,ContractRow{});
+    compareRows("payables",original.payables,PayableRow{});
+}
+
 const char schema[] = R"SQL(
 PRAGMA application_id=0x47525032;
 PRAGMA user_version=2;
@@ -246,8 +282,19 @@ template<class V,class F> void readRows(DB& d,const char* name,V& dest,F fields,
 }
 void validateSnapshot(const group::State& s) {
     require(group::valid(s),"存档经营状态无效。");
-    require(s.reportBase+static_cast<long long>(s.reports.size())==s.week-s.historyStart,
+    require(s.reportBase+static_cast<long long>(s.reports.size())==s.week-s.historyStart &&
+            (!s.reports.empty() || s.reportBase==0),
             "存档缺少已结算周的周报。");
+    // A legacy import can have completed orders before its first native report.
+    int collected=0;
+    for(const auto& report:s.reports) collected+=report.collected;
+    require(collected<=s.completed,"已收尾款总单数少于周报记录。");
+    group::Money receipts=0;
+    for(const auto& contract:s.lastClosed) receipts+=contract.total-contract.advance;
+    require(s.reports.empty() ? s.lastClosed.empty() :
+            (s.reports.back().collected==static_cast<int>(s.lastClosed.size()) &&
+             s.reports.back().receipts==receipts),
+            "最近一周的回款与已结合同不符。");
 }
 void read(DB& d,group::State& s) {
     identify(d);
@@ -455,7 +502,7 @@ bool branchOrigin(const string& path,BranchOrigin& out,string& err) {
 bool create(const string& path,const group::State& s,string& err) {
     return result(err,[&] { createNew(path,s); });
 }
-bool save(const string& path,const group::State& s,long long expected,string& err) {
+bool save(const string& path,const group::State& s,long long expected,string& err,const group::State* original) {
     return result(err,[&] {
         require(expected>=0 && expected<LLONG_MAX && s.revision==expected+1,"候选状态版本无效。");
         DB d(path,true); Tx tx(d,true); identify(d);
@@ -468,6 +515,7 @@ bool save(const string& path,const group::State& s,long long expected,string& er
             s.auditBase>=previous.number(7) && s.reportBase>=previous.number(8),
             "经营周数、档案编号或历史偏移不能回退。");
         require(!previous.next(),"集团存档状态重复。");
+        if(original) verifyOriginal(d,*original);
         if (!hasCompanyNames(d)) {
             d.sql("ALTER TABLE companies ADD COLUMN name TEXT NOT NULL DEFAULT ''");
         }
@@ -480,7 +528,8 @@ bool load(const string& path,group::State& state,string& err) {
         read(d,next); tx.commit(); state=std::move(next);
     });
 }
-static bool copySnapshot(const string& source,const string& dest,string& err,long long expected,bool branch) {
+static bool copySnapshot(const string& source,const string& dest,string& err,long long expected,
+                         bool branch,const group::State* original) {
     return result(err,[&] {
         pathOK(source);
         if(!branch) requireNoSidecars(source);
@@ -490,6 +539,7 @@ static bool copySnapshot(const string& source,const string& dest,string& err,lon
             DB src(source,false), dst(temp.name,true);
             Tx tx(src,false); group::State snap; read(src,snap);
             require(expected<0 || snap.revision==expected,"源存档版本已变化，请重新加载。");
+            if(original) verifyOriginal(src,*original);
             const auto parent=branch ? BranchOrigin{true,sourceBasename(src),snap.week,snap.revision} : readOrigin(src);
             sqlite3_backup* bk=sqlite3_backup_init(dst.h,"main",src.h,"main");
             if(!bk) throw Error(sqlite3_errmsg(dst.h));
@@ -516,11 +566,11 @@ static bool copySnapshot(const string& source,const string& dest,string& err,lon
         temp.publish(dest);
     });
 }
-bool fork(const string& source,const string& dest,string& err,long long expected) {
-    return copySnapshot(source,dest,err,expected,true);
+bool fork(const string& source,const string& dest,string& err,long long expected,const group::State* original) {
+    return copySnapshot(source,dest,err,expected,true,original);
 }
 bool importSnapshot(const string& source,const string& dest,string& err) {
-    return copySnapshot(source,dest,err,-1,false);
+    return copySnapshot(source,dest,err,-1,false,nullptr);
 }
 bool importLegacy(const string& oldPath,const string& newPath,string& err) {
     return result(err,[&] {

@@ -6,12 +6,14 @@ macOS 应用另用 `scripts/package-macos.py`，通过 `ditto` 保留可执行�
 
 ## 给玩家的包
 
-- `Simulator-<版本>-macos-arm64-internal-adhoc.zip` 用于本机与受控测试。包内是 `Simulator.app`，配套的 `.zip.sha256` 单独核验。
-- `Simulator-<版本>-gui-windows-<架构>.zip` 适合图形试玩。完整解压到可写目录，在那里启动 `simulator_gui.exe`。将 `assets/`、`SDL3.dll`、`SDL3_ttf.dll` 保留在程序旁。运行资源只有中文字体与三份许可。办公室、地图和图标由程序实时绘制。
-- `Simulator-<版本>-windows-<架构>.zip` 提供 `simulator_group.exe`、`simulator.exe`、`dx12_probe.exe`，分别用于集团版、经典版和 DirectX 12 检测。
-- `Simulator-<版本>-source.zip` 可复制到开发用的 MacBook。内含 CLI 和 GUI 源码、测试、项目脚本、场景绘制代码、Noto 中文字体及完整 OFL，另含内置的 SQLite C 源码及说明。源包中保留仓库的相对路径，Windows 的已编译 SDK 单独保存在开发机。
+- `MimiEnterprise-<版本>-macos-arm64-internal-adhoc.zip` 用于本机与受控测试。包内是 `MimiEnterprise.app`，配套的 `.zip.sha256` 单独核验。
+- `MimiEnterprise-<版本>-gui-windows-<架构>.zip` 适合图形试玩。完整解压到可写目录，在那里启动 `MimiEnterprise.exe`。将 `assets/`、`SDL3.dll`、`SDL3_ttf.dll` 保留在程序旁。运行资源只有中文字体与三份许可。办公室、地图和图标由程序实时绘制。
+- `MimiEnterprise-<版本>-windows-<架构>.zip` 提供 `simulator_group.exe`、`simulator.exe`、`dx12_probe.exe`，分别用于集团版、经典版和 DirectX 12 检测。
+- `MimiEnterprise-<版本>-source.zip` 可复制到开发用的 MacBook。内含 CLI 和 GUI 源码、测试、项目脚本、场景绘制代码、Noto 中文字体及完整 OFL，另含内置的 SQLite C 源码及说明。源包中保留仓库的相对路径，Windows 的已编译 SDK 单独保存在开发机。
 
-下面的命令从三套已有的 GUI 构建取 Release 程序，同时生成六个 Windows 包和一个源码包。Windows CLI 的三个参数要求指向含三个 EXE 的目录。GUI 的参数可以指向 CMake 构建目录、含 GUI 程序的 Release 目录，或含 `bin/simulator_gui.exe` 的 CMake 安装目录。
+发布用构建请保持 `MIMI_VENDOR_SDK_ROOT` 为空。标准 ZIP 排除 `vendor/` 和开发机的 SDK，内置时域重建和设备支持的光追仍可用。仅供本机测试的增强构建见[渲染说明](rendering.md)。
+
+下面的命令从三套已有的 GUI 构建取 Release 程序，同时生成六个 Windows 包和一个源码包。Windows CLI 的三个参数要求指向含三个 EXE 的目录。GUI 的参数可以指向 CMake 构建目录、含 GUI 程序的 Release 目录，或含 `bin/MimiEnterprise.exe` 的 CMake 安装目录。
 
 ```powershell
 python scripts/package-local.py --output-dir build/packages --x64 build/gui-x64/Release --x86 build/gui-win32/Release --arm64 build/gui-arm64/Release --gui-x64 build/gui-x64 --gui-x86 build/gui-win32 --gui-arm64 build/gui-arm64

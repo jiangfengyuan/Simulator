@@ -13,8 +13,10 @@ struct BranchOrigin {
 bool branchOrigin(const std::string& path, BranchOrigin& out, std::string& error);
 bool create(const std::string& path, const group::State& state, std::string& error);
 bool load(const std::string& path, group::State& state, std::string& error);
-bool save(const std::string& path, const group::State& state, long long expectedRevision, std::string& error);
-bool fork(const std::string& source, const std::string& newPath, std::string& error, long long expectedRevision = -1);
+bool save(const std::string& path, const group::State& state, long long expectedRevision,
+          std::string& error, const group::State* original = nullptr);
+bool fork(const std::string& source, const std::string& newPath, std::string& error,
+          long long expectedRevision = -1, const group::State* original = nullptr);
 // Copy a closed database without changing its ancestry or migrating the original.
 bool importSnapshot(const std::string& source, const std::string& newPath, std::string& error);
 bool importLegacy(const std::string& oldPath, const std::string& newPath, std::string& error);

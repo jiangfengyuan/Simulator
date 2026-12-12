@@ -1,6 +1,7 @@
 #pragma once
 
 #include "group_session.hpp"
+#include "graphics/preferences.hpp"
 
 #include <map>
 #include <memory>
@@ -29,19 +30,24 @@ struct Options {
     int acceptanceLimit = 0;
     int quitAfterFrames = 0;
     int expectedWeek = 0;
-    group::Money expectedCash = -1;
+    group::Money expectedCash = 0;
+    bool checkCash = false;
     int benchmarkSeconds = 0;
+    bool compatibility = false;
+    bool graphicsCheck = false;
     bool acceptance = false;
-    bool demo = false;
     bool direct = false;
 };
+
+bool parseOptions(int argc, const char* const* argv, Options& options, std::string& error);
+bool parseInteger(const std::string& value, long long& number);
 
 class Game {
 public:
     explicit Game(Options options);
 
     bool open(std::string& error);
-    bool create(const std::string& sector, std::string& error);
+    bool create(const std::string& sector, std::string& error, const std::string& name = {});
     bool reopen(std::string& error);
     bool forkTo(const std::string& branch, std::string& error) const;
     bool openBranch(const std::string& branch, std::string& error);
@@ -59,7 +65,7 @@ public:
     void cancel();
     bool settle(std::string& error);
     play::CashRisk cashRisk() const {return desk().thisWeek.risk;}
-    play::CashRisk previewRisk() const {return previewRisk_;}
+    play::CashRisk previewRisk() const {return pending_ ? pending_->effects().endOfWeek.risk : play::CashRisk{};}
 
     play::Desk desk() const;
     play::Desk desk(int company) const;
@@ -71,6 +77,8 @@ public:
     void setTextScale(int percent);
     void setMotion(bool on);
     void setLabels(bool on);
+    gfx::Preferences graphics;
+    void storeDisplay() { savePreferences(); }
     bool motion = true;
     bool labels = true;
     int resourceUnit = 0;
@@ -78,13 +86,11 @@ public:
 
     bool loaded() const { return session_.loaded(); }
     const play::Session& session() const { return session_; }
-    play::Session& session() { return session_; }
     const group::State& state() const { return session_.query(); }
     const Options& options() const { return options_; }
     const std::string& savePath() const { return savePath_; }
     const std::string& slot() const { return slot_; }
     const std::shared_ptr<play::Preview>& pending() const { return pending_; }
-    const group::Command& lastCommand() const { return lastCommand_; }
     bool hasLastCommand() const { return hasLastCommand_; }
     const std::string& message() const { return message_; }
     bool messageIsError() const { return messageError_; }
@@ -94,7 +100,6 @@ public:
     Page page = Page::Industries;
     int selectedCompany = 1;
     std::string selectedSector = "retail";
-    std::string orderKind = "standard";
     group::Terms terms;
     int textScale = 100;
 
@@ -112,7 +117,6 @@ private:
     std::string slot_;
     std::shared_ptr<play::Preview> pending_;
     group::Command lastCommand_;
-    play::CashRisk previewRisk_;
     bool hasLastCommand_ = false;
     std::map<int, std::string> legacyAliases_; // v0.2.0 preferences did not identify a slot
     std::string message_;

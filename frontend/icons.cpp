@@ -24,9 +24,14 @@ void Renderer::icon(Icon id,float cx,float cy,float diameter,Color c) {
     };
     switch(id) {
     case Icon::None: break;
-    case Icon::Sail:
-        flag(11,1,11,16,2,16);flag(13,5,22,16,13,16);
-        path({1,18,23,18,19,21,6,21,1,18}); break;
+    case Icon::Sail: {
+        const auto shade=c.a>220?theme::Honey:c;
+        path({3,18,3,6,12,16,21,6,21,18});
+        flag(12,2.5f,8,5,12,9);
+        flag(12,2.5f,16,5,12,9);
+        line(x+2*s,y+21*s,x+22*s,y+21*s,shade,s);
+        path({7,14,7,18}); path({17,14,17,18}); break;
+    }
     case Icon::Home:
         path({2,11,12,2,22,11});path({5,9,5,21,10,21,10,15,14,15,14,21,19,21,19,9});break;
     case Icon::Desk:

@@ -71,7 +71,7 @@ int App::benchmark() {
     if(!game_->reopen(error) || game_->state().week!=109) throw std::runtime_error("W108 restart: "+error);
     afterLoad();
     int width=0,height=0,w=0,h=0;
-    if(!SDL_GetWindowSize(window_,&width,&height) || !SDL_GetRenderOutputSize(sdlRenderer_,&w,&h))
+    if(!SDL_GetWindowSize(window_,&width,&height) || !surface_->outputSize(&w,&h))
         throw std::runtime_error(SDL_GetError());
     std::ostringstream output;
     output<<std::fixed<<std::setprecision(3)
@@ -120,7 +120,7 @@ int App::benchmark() {
             sample.tick(drawn,renderTimeNS_);
         }
         int pw=0,ph=0;
-        if(!minimized && (!SDL_GetRenderOutputSize(sdlRenderer_,&pw,&ph) || pw!=w || ph!=h))
+        if(!minimized && (!surface_->outputSize(&pw,&ph) || pw!=w || ph!=h))
             throw std::runtime_error("Render size changed during measurement");
         if(!minimized && sample.intervals.empty()) throw std::runtime_error("No rendered frames");
         std::ostringstream line;

@@ -1,25 +1,17 @@
 #pragma once
 
 #include "drawing.hpp"
-#include "places.hpp"
+#include "geography.hpp"
 
 namespace gui {
 namespace iso {
 using namespace drawing;
-constexpr float slope=.482f;
+
 constexpr unsigned ink=0x193e4c,glass=0x367486,sky=0x8fcac5,ceramic=0xfff4d5,brick=0xd7613e;
 constexpr unsigned brass=0xf09746,blue=0x376782,teal=0x187d78,slate=0x385661;
 constexpr unsigned grass=0x75ac66,lightGrass=0xa8ca74,treeDark=0x23655c,pine=0x357c57;
 constexpr unsigned road=0x536b77,sand=0xebd9ac;
 constexpr unsigned sidewalk=0xe6dfc6;
-struct Lot {float u,v,w,h;};
-struct XYZ {float u,v,z;};
-
-struct Viewport {
-    float x=640,y=338,k=1;
-    Point p(float u,float v,float z=0) const {return {x+(u-v)*k,y+((u+v)*slope-z)*k};}
-};
-
 // Every roof, wall, tree and object shares the same axonometric projection.
 // Depth is fixed by the order of the ground planes and their occupants.
 class Iso {
@@ -86,11 +78,6 @@ public:
     void packages(float u,float v,float z,float size,Paint color=0xd58a45);
 };
 
-constexpr Lot campusLots[]={{-158,-155,119,114},{-201,82,145,96},{63,-204,128,142},{74,78,105,104}};
-constexpr Point cityCenters[]={{11,11},{11,520},{317,-295},{-448,11},{317,11},{-142,-448}};
-constexpr Viewport cityCamera{640,326,.76f};
-constexpr Viewport floorCamera{640,355,1.08f};
-constexpr Viewport roomCamera{640,375,1.59f};
 void campus(Drawing& d,const MapView& m,float time);
 void city(Drawing& d,const MapView& m,float time);
 void floor(Drawing& d,const MapView& m,float time);

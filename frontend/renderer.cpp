@@ -10,7 +10,7 @@ namespace {
 constexpr float Pi=3.141592654f;
 SDL_FColor tint(Color c) { return {c.r/255.f,c.g/255.f,c.b/255.f,c.a/255.f}; }
 
-void corners(Rect r,float radius,std::vector<Point>& points,std::vector<Point>* normals=nullptr) {
+void corners(Rect r,float radius,std::vector<Point>& points,std::vector<Point>& normals) {
     radius=std::max(0.f,std::min({radius,r.w/2,r.h/2}));
     const float xs[]={r.x+radius,r.x+r.w-radius,r.x+r.w-radius,r.x+radius};
     const float ys[]={r.y+radius,r.y+radius,r.y+r.h-radius,r.y+r.h-radius};
@@ -19,40 +19,47 @@ void corners(Rect r,float radius,std::vector<Point>& points,std::vector<Point>* 
         const float a=Pi*(1+.5f*(k+static_cast<float>(j)/n));
         const Point u{std::cos(a),std::sin(a)};
         points.push_back({xs[k]+radius*u.x,ys[k]+radius*u.y});
-        if(normals) normals->push_back(u);
+        normals.push_back(u);
     }
 }
 }
 
-Renderer::Renderer(SDL_Renderer* renderer,const std::string& assetDirectory,int textScale)
-    : renderer_(renderer),assets_(assetDirectory),textScale_(textScale) {
+Renderer::Renderer(gfx::Canvas* renderer,const std::string& assetDirectory,int textScale)
+    : renderer_(renderer),textScale_(textScale) {
     if (!TTF_Init()) {
         error_ = std::string("SDL_ttf 初始化失败 ")+SDL_GetError();
         return;
     }
-    base_=TTF_OpenFont((assets_+"/NotoSansCJKsc-Regular.otf").c_str(),16.f);
+    base_=TTF_OpenFont((assetDirectory+"/NotoSansCJKsc-Regular.otf").c_str(),16.f);
     if(!base_) { error_=std::string("无法打开中文字体 ")+SDL_GetError(); return; }
     ready_=true;
 }
 
-Renderer::~Renderer() {
+void Renderer::resetTextures() {
     if(sceneBuffer_) SDL_DestroyTexture(sceneBuffer_);
-    for(auto& p:textTextures_) SDL_DestroyTexture(p.second.texture);
+    sceneBuffer_=nullptr;
+    for(auto& p:textTextures_) if(p.second.image.texture) SDL_DestroyTexture(p.second.image.texture);
+    textTextures_.clear();
+}
+
+Renderer::~Renderer() {
+    resetTextures();
     for(auto& p:fonts_) TTF_CloseFont(p.second);
     if(base_) TTF_CloseFont(base_);
     TTF_Quit();
 }
 
-void Renderer::setTextScale(int percent) { textScale_=std::max(100,std::min(150,percent)); }
+void Renderer::setTextScale(int percent) { textScale_=std::max(100,std::min(200,percent)); }
 void Renderer::setDensity(float density) { density_=std::max(.5f,std::min(3.f,density)); }
 
 void Renderer::beginFrame() {
     ++frame_;
+    if(renderer_->recycle()) resetTextures();
     // Never evict textures being used by this frame's batched draws.
     if (textTextures_.size()>640 || frame_%180==0) {
         for(auto it=textTextures_.begin();it!=textTextures_.end();) {
             if(it->second.seen+2<frame_) {
-                SDL_DestroyTexture(it->second.texture);
+                if(it->second.image.texture) SDL_DestroyTexture(it->second.image.texture);
                 it=textTextures_.erase(it);
             } else ++it;
         }
@@ -61,9 +68,9 @@ void Renderer::beginFrame() {
 
 void Renderer::clip(Rect rect) {
     SDL_Rect c={int(rect.x),int(rect.y),int(rect.w),int(rect.h)};
-    SDL_SetRenderClipRect(renderer_,&c);
+    renderer_->clip(&c);
 }
-void Renderer::clearClip() { SDL_SetRenderClipRect(renderer_,nullptr); }
+void Renderer::clearClip() { renderer_->clip(nullptr); }
 
 TTF_Font* Renderer::font(int size,bool bold) {
     const int px=std::max(9,int(std::round(size*textScale_*.01f*density_)));
@@ -95,23 +102,23 @@ Size Renderer::measure(const std::string& value,int size,int wrap,bool bold) {
     return {int(std::ceil(w/density_)),int(std::ceil(h/density_))};
 }
 
-SDL_Texture* Renderer::textTexture(const std::string& value,int size,int wrap,bool bold) {
+const gfx::Image* Renderer::textTexture(const std::string& value,int size,int wrap,bool bold) {
     const int pixels=int(std::round(size*textScale_*.01f*density_));
     const int limit=int(wrap*density_);
     const auto key=std::to_string(bold?-pixels:pixels)+"/"+std::to_string(limit)+"/"+value;
     auto it=textTextures_.find(key);
-    if(it!=textTextures_.end()) { it->second.seen=frame_; return it->second.texture; }
+    if(it!=textTextures_.end()) { it->second.seen=frame_; return &it->second.image; }
     TTF_Font* face=font(size,bold);
     auto* surface=limit>0
         ? TTF_RenderText_Blended_Wrapped(face,value.c_str(),value.size(),theme::White,limit)
         : TTF_RenderText_Blended(face,value.c_str(),value.size(),theme::White);
     if(!surface) return nullptr;
-    auto* result=SDL_CreateTextureFromSurface(renderer_,surface);
+    auto result=renderer_->createText(surface);
     SDL_DestroySurface(surface);
-    if(!result) return nullptr;
-    SDL_SetTextureScaleMode(result,SDL_SCALEMODE_LINEAR);
-    textTextures_[key]={result,frame_};
-    return result;
+    if(!result.w) return nullptr;
+    auto& entry=textTextures_[key];
+    entry={result,frame_};
+    return &entry.image;
 }
 
 Size Renderer::text(const std::string& value,float x,float y,int size,Color c,int wrap,bool bold) {
@@ -120,9 +127,7 @@ Size Renderer::text(const std::string& value,float x,float y,int size,Color c,in
     if(!texture) return {};
     const auto snap=[&](float a){return std::round(a*density_)/density_;};
     Rect rect={snap(x),snap(y+offsetY_),texture->w/density_,texture->h/density_};
-    SDL_SetTextureColorMod(texture,c.r,c.g,c.b);
-    SDL_SetTextureAlphaMod(texture,c.a);
-    SDL_RenderTexture(renderer_,texture,nullptr,&rect);
+    renderer_->text(*texture,c,rect);
     return {int(std::ceil(rect.w)),int(std::ceil(rect.h))};
 }
 
@@ -146,16 +151,12 @@ void Renderer::label(const std::string& value,float x,float centerY,float w,int 
     if(align==Align::Center) x+=(w-tw)/2;
     const auto snap=[&](float a){return std::round(a*density_)/density_;};
     Rect dst={snap(x),snap(centerY+offsetY_-th/2),tw,th};
-    SDL_SetTextureColorMod(texture,c.r,c.g,c.b);
-    SDL_SetTextureAlphaMod(texture,c.a);
-    SDL_RenderTexture(renderer_,texture,nullptr,&dst);
+    renderer_->text(*texture,c,dst);
 }
 
 void Renderer::rectangle(float x,float y,float w,float h,Color color) {
     if(w<=0 || h<=0) return;
-    SDL_SetRenderDrawColor(renderer_,color.r,color.g,color.b,color.a);
-    Rect rect{x,y+offsetY_,w,h};
-    SDL_RenderFillRect(renderer_,&rect);
+    renderer_->fill({x,y+offsetY_,w,h},color);
 }
 
 void Renderer::gradient(float x,float y,float w,float h,Color a,Color b,bool horizontal) {
@@ -163,21 +164,22 @@ void Renderer::gradient(float x,float y,float w,float h,Color a,Color b,bool hor
     SDL_Vertex v[]={{{x,y},tint(a),{}},{{x+w,y},tint(horizontal?b:a),{}},
                     {{x+w,y+h},tint(b),{}},{{x,y+h},tint(horizontal?a:b),{}}};
     int indices[]={0,1,2,0,2,3};
-    SDL_RenderGeometry(renderer_,nullptr,v,4,indices,6);
+    renderer_->geometry(v,4,indices,6);
 }
 
 void Renderer::triangle(Point a,Point b,Point c,Color color) {
     a.y+=offsetY_; b.y+=offsetY_; c.y+=offsetY_;
     SDL_Vertex v[]={{a,tint(color),{}},{b,tint(color),{}},{c,tint(color),{}}};
-    SDL_RenderGeometry(renderer_,nullptr,v,3,nullptr,0);
+    renderer_->geometry(v,3,nullptr,0);
 }
 
 // A narrow coverage fringe keeps curved edges crisp across fractional DPI scales.
 void Renderer::mesh(const std::vector<Point>& p,const std::vector<Point>& n,Color c,float stroke) {
     const int count=int(p.size());
     const float aa=.55f/density_;
-    std::vector<SDL_Vertex> verts;
-    std::vector<int> idx;
+    auto& verts=shapeGeometry_.vertices;
+    auto& idx=shapeGeometry_.indices;
+    verts.clear(); idx.clear();
     verts.reserve(count*4); idx.reserve(count*18);
     auto ring=[&](float delta,Color color) {
         int start=int(verts.size());
@@ -197,15 +199,15 @@ void Renderer::mesh(const std::vector<Point>& p,const std::vector<Point>& n,Colo
         for(int i=2;i<count;++i) idx.insert(idx.end(),{0,i-1,i});
         ring(aa,alpha(c,0));
     }
-    SDL_RenderGeometry(renderer_,nullptr,verts.data(),int(verts.size()),idx.data(),int(idx.size()));
+    renderer_->geometry(verts.data(),int(verts.size()),idx.data(),int(idx.size()));
 }
 
 void Renderer::round(float x,float y,float w,float h,float r,Color c,float stroke) {
     if(w<=0 || h<=0) return;
     if(r<=0 && !stroke) { rectangle(x,y,w,h,c); return; }
-    std::vector<Point> points,normals;
-    corners({x,y,w,h},r,points,&normals);
-    mesh(points,normals,c,stroke);
+    points_.clear(); normals_.clear();
+    corners({x,y,w,h},r,points_,normals_);
+    mesh(points_,normals_,c,stroke);
 }
 void Renderer::dot(float x,float y,float r,Color c,float stroke) {
     round(x-r,y-r,r*2,r*2,r,c,stroke);
@@ -224,7 +226,7 @@ void Renderer::line(float x,float y,float x2,float y2,Color c,float width) {
         v[i*2+1]={{x2+ox,y2+oy},col,{}};
     }
     const int idx[]={0,1,2,2,1,3, 2,3,4,4,3,5, 4,5,6,6,5,7};
-    SDL_RenderGeometry(renderer_,nullptr,v,8,idx,18);
+    renderer_->geometry(v,8,idx,18);
 }
 void Renderer::shadow(float x,float y,float w,float h,float radius,int strength) {
     for(int k=3;k>=0;--k) {
@@ -234,7 +236,7 @@ void Renderer::shadow(float x,float y,float w,float h,float radius,int strength)
 }
 
 bool Renderer::screenshot(const std::string& path,std::string& error) {
-    auto* surface=SDL_RenderReadPixels(renderer_,nullptr);
+    auto* surface=renderer_->read();
     if (!surface) { error=SDL_GetError(); return false; }
     SDL_IOStream* stream=SDL_IOFromDynamicMem();
     bool saved=stream && SDL_SaveBMP_IO(surface,stream,false);

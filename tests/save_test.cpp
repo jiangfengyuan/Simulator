@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "save.hpp"
 
 #include <cassert>
@@ -150,12 +153,33 @@ int main() {
     reject(fixture(body.substr(0,body.find("receipts ")) + "receipts -1\n"));
     reject(fixture("state 1 0 20 unknown 0 0 0 0 0 0\nbusinesses 1\nunknown 1 100\nreceipts 0\n"));
     assert(!storage::save(initial, std::string("ab\0cd", 5), err));
+    const auto config = dir + u8"/中文偏好.cfg";
+    const std::string settings = "view=office\ntextScale=150\nmotion=0\nlabels=1\nalias.1=企业\n";
+    std::string loaded = "old";
+    assert(!storage::readPreferences(config, loaded, err) && err.empty() && loaded.empty());
+    assert(storage::writePreferences(config, settings, err));
+    assert(storage::readPreferences(config, loaded, err) && loaded == settings);
+    assert(!storage::writePreferences(config, settings + "unknown=1\n", err));
+    const auto unrelated = dir + "/unrelated.cfg";
+    for (const auto& contents : {std::string("view=office\nproject=unrelated\n"),
+                                 std::string("view=other\n"), std::string("lastSlot=../escape\n"),
+                                 std::string("view=terminal\ntextScale=150oops\n"),
+                                 std::string("alias.2147483648=企业\n"), std::string("alias.0=企业\n"),
+                                 std::string("alias.1=")+std::string(385,'x'),
+                                 std::string("view=office\0hidden",18), std::string(129*1024,'x')}) {
+        writeBytes(unrelated,contents);
+        assert(!storage::readPreferences(unrelated, loaded, err) && loaded == settings);
+        assert(!storage::writePreferences(unrelated, settings, err) && readBytes(unrelated) == contents);
+    }
+    assert(std::remove(unrelated.c_str()) == 0);
     assert(std::remove(file.c_str()) == 0);
 #ifdef _WIN32
     std::wstring wideDir(dir.begin(), dir.end());
+    assert(_wremove((wideDir + L"/中文偏好.cfg").c_str()) == 0);
     assert(_wremove((wideDir + L"/我的企业.sav").c_str()) == 0);
     assert(_rmdir(dir.c_str()) == 0);
 #else
+    assert(std::remove(config.c_str()) == 0);
     assert(std::remove(unicode.c_str()) == 0);
     assert(rmdir(dir.c_str()) == 0);
 #endif

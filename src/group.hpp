@@ -118,6 +118,7 @@ struct ChallengeProgress {
 ChallengeProgress challengeProgress(const State&);
 
 State start(const std::string& sector);
+bool validCompanyName(const std::string& name);
 bool valid(const State&);
 // Per-record bounds also apply to archived records read outside the state window.
 bool validRecord(const Contract&);
@@ -143,6 +144,10 @@ Quote quote(const State&,const Command&);
 // to company. dividend distributes the indicated total from the specified company.
 bool apply(State&,const Command&,std::string& reason);
 bool settle(State&,std::string& reason);
+// Build a single candidate for clients that must persist it before replacing
+// their live state. On failure both the input and output remain unchanged.
+bool prepareAction(const State& current,const Command&,State& next,std::string& reason);
+bool prepareSettlement(const State& current,State& next,std::string& reason);
 // Manager planner implemented separately; operating actions share the player rules.
 std::vector<Proposal> proposals(const State&);
 std::string planSignature(const State&,int unit);

@@ -24,13 +24,14 @@ def check_paths(paths):
         if not path:
             continue
         parts = path.split("/")
-        if (set(parts) & {"build", "out", ".vs", "gui-acceptance", "screenshots"}
+        if (set(parts) & {"build", "out", ".vs", "gui-acceptance", "screenshots", "__pycache__"}
                 or parts[-1].startswith((".env", "simulator_gui.cfg"))
                 or path.startswith(("third_party/sdl3", "third_party/notosans"))
                 or path.endswith((".sav", ".db", ".sqlite", ".sqlite3", ".zip", ".7z", ".exe",
                                   ".dll", ".pdb", ".lib", ".obj", ".dylib", ".bmp", ".otf",
-                                  ".ttf", ".pem", ".key", ".pfx"))
-                or any(ext in parts[-1] for ext in (".sqlite-", ".sqlite3-", ".db-", ".sav."))):
+                                  ".ttf", ".pem", ".key", ".pfx", ".cfg", ".pyc"))
+                or any(ext in parts[-1] for ext in (".sqlite-", ".sqlite3-", ".db-", ".sav.", ".cfg.tmp",
+                                                     ".sqlite.creating.", ".sqlite3.creating.", ".db.creating."))):
             raise SystemExit(f"Refusing to publish a local file: {name}")
 
 

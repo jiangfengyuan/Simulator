@@ -27,53 +27,10 @@ std::string differenceText(const play::Comparison& row) {
     return "期初现金差 "+formatMoney(a.open-b.open);
 }
 
-// The last 104 reports in memory can cover different periods on two branches.
-// Read the same week interval from both archives before labelling a side missing.
-struct ComparisonHistory {
-    std::string current, comparison, error;
-    long long revision = -1;
-    SDL_Time modified = -1;
-    std::unique_ptr<play::Session> other;
-    std::vector<play::Comparison> recent;
-    play::Comparison divergence;
-    int searchEnd = 0, page = 0;
-
-    std::vector<play::Comparison> read(const play::Session& left, int start, int end) {
-        group::State a, b;
-        const auto count = static_cast<std::size_t>(end - start + 1);
-        if (!left.reports(start, count, a.reports, error) || !other->reports(start, count, b.reports, error)) return {};
-        auto rows = play::compareWeeks(a, b);
-        while (!rows.empty() && rows.back().week > end) rows.pop_back();
-        return rows;
-    }
-
-    void refresh(const Game& game, const std::string& path) {
-        SDL_PathInfo info{};
-        const auto stamp = SDL_GetPathInfo(path.c_str(), &info) ? info.modify_time : SDL_Time(-1);
-        if (current != game.savePath() || comparison != path || revision != game.state().revision || modified != stamp) {
-            current = game.savePath(); comparison = path; revision = game.state().revision; modified = stamp;
-            other.reset(new play::Session); recent.clear(); divergence = {}; searchEnd = 0; page = 0; error.clear();
-            if (!other->open(path, error)) return;
-            const auto& theirs = other->query();
-            const int end = std::max(game.state().week, theirs.week) - 1;
-            if (end > 0) recent = read(game.session(), std::max(1, end-11), end);
-            searchEnd = std::min(game.state().week, theirs.week)-1;
-        }
-        if (searchEnd < 1 || !error.empty()) return;
-        const int start = std::max({1, searchEnd-127, game.state().historyStart, other->query().historyStart});
-        if (start > searchEnd) { searchEnd = 0; return; }
-        const auto rows = read(game.session(), start, searchEnd);
-        searchEnd = start-1;
-        for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
-            if (different(*row)) { divergence = *row; searchEnd = 0; break; }
-        }
-    }
-};
-
 std::string ledgerName(const std::string& kind) {
     static const std::map<std::string,std::string> labels={
         {"order_cost","合同垫付"},{"customer_advance","客户预付款"},{"delivered","合同交付"},
-        {"receivable","尾款到账"},{"supplier_payment","支付供应商"},{"supplier_invoice","供应商开票"},
+        {"receivable","尾款到账"},{"supplier_payment","支付供应商"},{"supplier_credit","供应商赊购"},
         {"overhead","运营费用"},{"interest","利息"},{"loan","借款到账"},{"repayment","偿还贷款"},
         {"establish","自建公司"},{"buy_equity","股权交易"},{"resource","补货与扩容"},
         {"merge_transfer","合并承接"},{"fund","总部拨款"},{"dividend_declared","宣派分红"},
@@ -83,6 +40,37 @@ std::string ledgerName(const std::string& kind) {
     auto it=labels.find(kind);return it!=labels.end()?it->second:kind;
 }
 } // namespace
+
+// The last 104 reports in memory can cover different periods on two branches.
+// Read the same week interval from both archives before labelling a side missing.
+std::vector<play::Comparison> App::ComparisonHistory::read(const play::Session& left, int start, int end) {
+    group::State a, b;
+    const auto count = static_cast<std::size_t>(end - start + 1);
+    if (!left.reports(start, count, a.reports, error) || !other->reports(start, count, b.reports, error)) return {};
+    auto rows = play::compareWeeks(a, b);
+    while (!rows.empty() && rows.back().week > end) rows.pop_back();
+    return rows;
+}
+
+void App::ComparisonHistory::refresh(const Game& game, const std::string& path, SDL_Time stamp) {
+    if (comparison != path || modified != stamp) {
+        comparison = path; modified = stamp;
+        other.reset(new play::Session); recent.clear(); divergence = {}; searchEnd = 0; error.clear();
+        if (!other->open(path, error)) return;
+        const auto& theirs = other->query();
+        const int end = std::max(game.state().week, theirs.week) - 1;
+        if (end > 0) recent = read(game.session(), std::max(1, end-11), end);
+        searchEnd = std::min(game.state().week, theirs.week)-1;
+    }
+    if (searchEnd < 1 || !error.empty()) return;
+    const int start = std::max({1, searchEnd-127, game.state().historyStart, other->query().historyStart});
+    if (start > searchEnd) { searchEnd = 0; return; }
+    const auto rows = read(game.session(), start, searchEnd);
+    searchEnd = start-1;
+    for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
+        if (different(*row)) { divergence = *row; searchEnd = 0; break; }
+    }
+}
 
 void App::challenge(float x,float y,float w,float h,bool dark) {
     auto& r=*renderer_;
@@ -367,14 +355,19 @@ void App::sandboxPage() {
     }
     const std::string path=!comparisonPath_.empty()?comparisonPath_:
             validSlot(comparisonSlot_)?game_->branchPath(comparisonSlot_):std::string{};
-    const bool available=!path.empty()&&exists(path)&&path!=game_->savePath();
+    SDL_PathInfo info{};
+    const bool available=!path.empty() && path!=game_->savePath() &&
+        SDL_GetPathInfo(path.c_str(),&info) && info.type==SDL_PATHTYPE_FILE;
     panel(b,y,rw,row(196));
     branchControls(bx,y+row(17),iw);
     r.rectangle(bx,y+row(98),iw,1,Line);
     field("对照槽名",Input::Compare,comparisonSlot_,bx,y+row(110),iw*.57f-11);
     button("打开对照分支",bx+iw*.57f,y+row(136),iw*.43f,row(41),[this,path]{pickSlot(path);},Style::Plain,Icon::Right,!available);
-    static ComparisonHistory history;
-    if(available) history.refresh(*game_,path);
+    auto& history=comparisonHistory_;
+    if(available) {
+        history.refresh(*game_,path,info.modify_time);
+        if(history.searchEnd && history.error.empty()) refreshSoon_=true;
+    } else if(history.other) history={};
     const float topY=y+row(196)+14;
     const int count=available?int(history.recent.size()):0;
     const float hh=std::max(row(258),row(142+43.f*count));

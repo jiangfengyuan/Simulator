@@ -47,12 +47,14 @@ private:
     enum class Input { None, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount,
                        PolicyLimit, PolicyReserve, Capacity, Priority, Lots, NewSlot, Founder };
     enum class Dialog { None, Settle, Help, Settings, Companies, Sectors, Sources, Compare,
-                        Contract, Slots, Pause, Result, Market, Exit };
+                        Contract, Slots, Pause, Result, Market, Journal, Exit };
     struct Slot { std::string name; SDL_Time modified; };
     struct Region { float x,y,w,h; };
 
     void frame();
     bool drawFrame();
+    int graphicsCheck();
+    void waitForInput() const;
 #ifdef __APPLE__
     int benchmark();
 #endif
@@ -130,6 +132,24 @@ private:
     void industryPage();
     bool onMap() const;
     void spatialView();
+    void journal(float left,bool popup=false);
+    void paper(Rect a,unsigned seed=703);
+    void telemetryPanel();
+    void trackFrame(double cpu);
+    float bookWidth() const;
+    float mapWidth() const { return W()-bookWidth(); }
+    float sunHour() const;
+    void locate(Facility building,Room room);
+    void resizeBook(float x);
+    bool resizingBook_=false,stats_=false;
+    bool haveSpace_=true;
+    int graphicTab_=0;
+    float inspectionTime_=0;
+    Uint64 lastFrame_=0,frameStart_=0;
+    gfx::Telemetry perf_;
+    std::array<float,100> cpuHistory_{};
+    std::array<int,100> presentedHistory_{};
+    int samples_=0;
     void place(Place where,bool keepParent=false);
     void visit(int index);
     void leavePlace();
@@ -169,7 +189,7 @@ private:
     void helpDialog();
 
     SDL_Window* window_=nullptr;
-    SDL_Renderer* sdlRenderer_=nullptr;
+    std::unique_ptr<gfx::Canvas> surface_;
     SDL_Cursor* pointer_=nullptr;
 #ifdef __APPLE__
     Uint64 renderTimeNS_=0;
@@ -196,6 +216,7 @@ private:
     int scroll_=0,maxScroll_=0,modalScroll_=0,maxModalScroll_=0;
     float clipTop_=0,clipBottom_=0,contentEnd_=0;
     int lastLayer_=-1;
+    bool refreshSoon_=false;
     Page lastPage_=Page::Industries;
     View lastView_=View::Office;
     bool quitting_=false, home_=true, drawingModal_=false, inScroll_=false;
@@ -230,12 +251,27 @@ private:
     std::string deskFile_;
     play::Origin origin_;
     std::string originError_;
+    std::vector<std::size_t> contractOrder_;
+    group::Contract contractDetail_;
+    struct ComparisonHistory {
+        std::string comparison, error;
+        SDL_Time modified = -1;
+        std::unique_ptr<play::Session> other;
+        std::vector<play::Comparison> recent;
+        play::Comparison divergence;
+        int searchEnd = 0;
+        std::vector<play::Comparison> read(const play::Session& left, int start, int end);
+        void refresh(const Game& game, const std::string& path, SDL_Time stamp);
+    } comparisonHistory_;
     struct ManagerHistory {
         std::string file, error;
         int unit = 0, page = 0;
         long long revision = -1, end = 0;
         std::vector<group::Audit> matches;
         static constexpr int pageSize=4;
+        bool needsMore() const {
+            return error.empty() && end>0 && int(matches.size())<=(page+1)*pageSize;
+        }
         void append(const std::vector<group::Audit>& entries);
         void refresh(const Game& game);
     } managerHistory_;
@@ -249,6 +285,6 @@ private:
     bool acceptance_=false,acceptanceDone_=false;
     int acceptanceStep_=0;
     std::vector<Action> acceptanceSteps_;
-    std::string acceptanceReport_,manufacturingPath_;
+    std::string acceptanceReport_;
 };
 } // namespace gui

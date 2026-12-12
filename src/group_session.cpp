@@ -34,10 +34,13 @@ void Session::attach(const std::string& path,group::State&& state) {
     path_=path; state_=std::move(state); identity_=std::make_shared<int>(0);
     cache_.reset();
 }
-bool Session::create(const std::string& path,const std::string& sector,std::string& error) {
+bool Session::create(const std::string& path,const std::string& sector,std::string& error,
+                     const std::string& name) {
     error.clear();
+    if (!group::validCompanyName(name)) return fail(error,"请使用单行名称，最长 384 个 UTF-8 字节。");
     try {
         auto initial=group::start(sector);
+        initial.companies.front().name=name;
         if (!groupstore::create(path,initial,error)) return false;
         attach(path,std::move(initial)); return true;
     } catch(const std::invalid_argument&) { return fail(error,"未知开局行业。"); }
@@ -51,7 +54,7 @@ bool Session::importLegacy(const std::string& source,const std::string& dest,std
     return groupstore::importLegacy(source,dest,error) && open(dest,error);
 }
 bool Session::forkTo(const std::string& dest,std::string& error) const {
-    return loaded() ? groupstore::fork(path_,dest,error,state_.revision) : fail(error,"尚未打开存档。");
+    return loaded() ? groupstore::fork(path_,dest,error,state_.revision,&state_) : fail(error,"尚未打开存档。");
 }
 bool Session::origin(Origin& out,std::string& error) const {
     if(!loaded()) return fail(error,"尚未打开存档。");
@@ -146,21 +149,21 @@ Preview Session::preview(const group::Command& action) const {
 bool Session::persist(group::State&& next,std::string& error) {
     if (state_.revision==std::numeric_limits<long long>::max()) return fail(error,"存档版本号超出范围。");
     next.revision=state_.revision+1;
-    if (!groupstore::save(path_,next,state_.revision,error)) return false;
+    if (!groupstore::save(path_,next,state_.revision,error,&state_)) return false;
     state_=std::move(next); cache_.reset(); error.clear(); return true;
 }
 bool Session::commit(const Preview& draft,std::string& error) {
     if (!loaded() || draft.identity_.lock()!=identity_ || draft.revision_!=state_.revision)
         return fail(error,"预览已失效，请重新查看报价。");
     if (!draft.result_.allowed) { error=draft.result_.reason; return false; }
-    auto next=state_;
-    if (!group::apply(next,draft.action_,error)) return false;
+    group::State next;
+    if (!group::prepareAction(state_,draft.action_,next,error)) return false;
     return persist(std::move(next),error);
 }
 bool Session::settleWeek(long long expectedRevision,std::string& error) {
     if (!loaded() || state_.revision!=expectedRevision) return fail(error,"周结算已失效，请刷新。");
-    auto next=state_;
-    if (!group::settle(next,error)) return false;
+    group::State next;
+    if (!group::prepareSettlement(state_,next,error)) return false;
     return persist(std::move(next),error);
 }
 bool Session::reports(int week,std::size_t limit,std::vector<group::Report>& out,std::string& err) const {

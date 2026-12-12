@@ -1,0 +1,31 @@
+"""Compile the exact two runtime Metal shader variants without opening a window."""
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def main():
+    header = Path(sys.argv[1]).read_text(encoding="utf-8")
+    code = header.split('R"METAL(', 1)[1].split(')METAL"', 1)[0]
+    if "@shared_math@" in code or "fragment Pixel tracePS" not in code:
+        raise ValueError("Incomplete embedded Metal shader source")
+    compiler = ["xcrun", "-sdk", "macosx", "metal"]
+    if subprocess.run(compiler + ["--version"], capture_output=True).returncode:
+        print("Metal compiler unavailable. Install the Metal toolchain in Xcode for offline validation.")
+        return 77
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "MimiEnterprise.metal"
+        src.write_text(code, encoding="utf-8")
+        for name, standard, flags in [
+                ("raster", "2.3", []), ("trace", "2.4", ["-DMIMI_METAL_RAYS=1"])]:
+            target = src.with_name(name + ".air")
+            subprocess.run(compiler + ["-std=macos-metal" + standard, *flags, "-c", src, "-o", target], check=True)
+            if not target.stat().st_size:
+                raise RuntimeError(name + " produced no shader code")
+            print("Compiled", name, standard)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

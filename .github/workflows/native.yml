@@ -116,7 +116,7 @@ jobs:
           cmake --preset mac-arm64-gui
           cmake --build --preset mac-arm64-gui --parallel 3
           ctest --preset mac-arm64-gui --output-on-failure --no-tests=error
-          python3 scripts/package-macos.py package build/mac-arm64-gui/frontend/Simulator.app
+          python3 scripts/package-macos.py package build/mac-arm64-gui/frontend/MimiEnterprise.app
           python3 scripts/package-local.py
           cache="$PWD/build/deps/downloads"
           native="$PWD/build/mac-arm64-gui/simulator_group"

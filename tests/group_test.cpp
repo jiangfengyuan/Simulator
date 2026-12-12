@@ -30,6 +30,13 @@ int main() {
         CHECK(!tick(s) && !act(s,order)); won=s;
     }
     auto retail=start("retail"); auto order=cmd("order",1,0,"standard");
+    auto candidate=start("manufacturing");
+    CHECK(!prepareAction(retail,cmd("unknown"),candidate,error));
+    CHECK(!prepareSettlement(won,candidate,error) && candidate.companies.front().sector=="manufacturing");
+    CHECK(prepareAction(retail,order,candidate,error) && retail.contracts.empty() && candidate.contracts.size()==1);
+    State settled;
+    CHECK(prepareSettlement(candidate,settled,error) && candidate.week==1 && settled.week==2);
+    CHECK(groupCash(settled)==125080 && groupCash(candidate)==112400);
     auto finalWeek=retail;
     finalWeek.week=sim::maxWeek-1; finalWeek.won=true; finalWeek.mode=sim::Mode::Sandbox;
     const auto rush=cmd("order",1,0,"rush");

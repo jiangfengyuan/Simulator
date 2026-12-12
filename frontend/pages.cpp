@@ -41,7 +41,7 @@ void App::ManagerHistory::refresh(const Game& game) {
         matches.clear();error.clear();page=0;end=game.state().auditBase;
         append(game.state().audit);
     }
-    if(!error.empty() || end<=0 || int(matches.size())>(page+1)*pageSize) return;
+    if(!needsMore()) return;
     const auto start=std::max(0LL,end-256);
     std::vector<group::Audit> entries;
     if(game.session().auditPage(start,std::size_t(end-start),entries,error)) {
@@ -62,6 +62,7 @@ void App::managerPage() {
     if(managerTab_==1) {
         auto& history=managerHistory_;
         history.refresh(*game_);
+        if(history.needsMore()) refreshSoon_=true;
         const int begin=history.page*history.pageSize;
         const int end=std::min(int(history.matches.size()),begin+history.pageSize);
         panel(x,y,w,row(68));

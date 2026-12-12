@@ -1,0 +1,112 @@
+#include "game.hpp"
+
+#include <algorithm>
+#include <climits>
+#include <stdexcept>
+
+namespace gui {
+bool parseInteger(const std::string& value, long long& number) {
+    const auto first = !value.empty() && (value[0] == '-' || value[0] == '+') ? 1u : 0u;
+    if (first == value.size() || value.find_first_not_of("0123456789", first) != std::string::npos)
+        return false;
+    try {
+        number = std::stoll(value);
+        return true;
+    } catch (const std::out_of_range&) {
+        return false;
+    }
+}
+
+bool parseOptions(int argc, const char* const* argv, Options& options, std::string& error) {
+    error.clear();
+#ifdef __APPLE__
+    int duration = 0;
+#endif
+    auto fail = [&](const std::string& message) { error = message; return false; };
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--help") return false;
+        if (arg == "--demo") return fail("本构建没有演示适配器，请省略 --demo 使用真实经营存档。");
+#ifdef __APPLE__
+        if (arg == "--benchmark") {
+            options.benchmarkSeconds = 300;
+            continue;
+        }
+#endif
+        if (arg == "--graphics-check") {options.graphicsCheck = true;continue;}
+        if (arg == "--compat") {options.compatibility = true;continue;}
+        if (arg == "--acceptance") {
+            options.acceptance = options.direct = true;
+            continue;
+        }
+        if (i+1 >= argc || !argv[i+1][0] || std::string(argv[i+1]).compare(0,2,"--") == 0)
+            return fail(arg + " 缺少参数值或选项无效。");
+        const std::string value = argv[++i];
+        if (arg == "--slot") {
+            if (!validSlot(value)) return fail("--slot 需要 1–48 位英文字母、数字、下划线或连字符。");
+            options.slot = value;
+            options.explicitSlot = true;
+            options.direct = true;
+        } else if (arg == "--start") {
+            options.start = value;
+            options.direct = true;
+        } else if (arg == "--save") {
+            options.savePath = value;
+            options.direct = true;
+        } else if (arg == "--preferences") options.preferencePath = value;
+        else if (arg == "--import") options.importPath = value;
+        else if (arg == "--output-dir") options.outputDirectory = value;
+        else {
+            long long number;
+            if (!parseInteger(value, number)) return fail(arg + " 需要有效的整数。");
+            if (arg == "--expect-cash") {
+                options.expectedCash = number;
+                options.checkCash = true;
+                continue;
+            }
+            if (number <= 0 || number > INT_MAX) return fail(arg + " 需要正整数且不能超出范围。");
+            const int n = static_cast<int>(number);
+            if (arg == "--width" || arg == "--height") {
+                if (n > 16384) return fail(arg + " 超出窗口尺寸上限 16384。");
+                if (arg == "--width") options.width = std::max(720, n);
+                else options.height = std::max(480, n);
+            } else if (arg == "--text-scale") {
+                if (n < 100 || n > 200 || n%25) return fail("--text-scale 支持 100、125、150、175、200。");
+                options.explicitScale = true;
+                options.textScale = n;
+            } else if (arg == "--acceptance-limit") options.acceptanceLimit = n;
+            else if (arg == "--quit-after-frames") options.quitAfterFrames = n;
+            else if (arg == "--expect-week" && n <= sim::maxWeek) options.expectedWeek = n;
+#ifdef __APPLE__
+            else if (arg == "--sample-seconds" && n <= 3600) duration = n;
+#endif
+            else return fail("未知选项或数值超出范围 " + arg);
+        }
+    }
+    if(options.graphicsCheck) {
+        if(options.direct || options.acceptance || options.quitAfterFrames || options.benchmarkSeconds ||
+           options.outputDirectory.empty() || !options.preferencePath.empty() || !options.importPath.empty())
+            return fail("--graphics-check 需要独立的 --output-dir，不能指定存档、个人偏好或其他验收模式。");
+        options.direct=true;
+    }
+    if (options.acceptanceLimit && !options.acceptance)
+        return fail("--acceptance-limit 需要同时指定 --acceptance。");
+    if (options.acceptance && options.quitAfterFrames)
+        return fail("验收请使用 --acceptance-limit 控制步数，不能用 --quit-after-frames 提前退出。");
+    if ((options.expectedWeek || options.checkCash) && !options.quitAfterFrames)
+        return fail("重启检查需要指定 --quit-after-frames。");
+    if (!options.importPath.empty() && (!options.explicitSlot || !options.start.empty() ||
+        !options.savePath.empty() || options.acceptance))
+        return fail("--import 需要指定一个全新 --slot，不能与 --start、--save 或 --acceptance 同用。");
+#ifdef __APPLE__
+    if (options.benchmarkSeconds) {
+        if (options.direct || !options.preferencePath.empty() ||
+            options.quitAfterFrames || options.outputDirectory.empty())
+            return fail("--benchmark 需要独立的 --output-dir，不使用已有存档和偏好。");
+        if (duration) options.benchmarkSeconds = duration;
+        options.direct = true;
+    } else if (duration) return fail("--sample-seconds 需要 --benchmark。");
+#endif
+    return true;
+}
+} // namespace gui

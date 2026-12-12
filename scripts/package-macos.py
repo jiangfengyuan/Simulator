@@ -58,7 +58,7 @@ def sign(app, identity="-"):
 
 
 def embed(app, frameworks):
-    check(app.name == "Simulator.app" and (app / "Contents/MacOS/Simulator").is_file(), "Expected a built Simulator.app")
+    check(app.name == "MimiEnterprise.app" and (app / "Contents/MacOS/MimiEnterprise").is_file(), "Expected a built MimiEnterprise.app")
     check([p.name for p in frameworks] == [n + ".framework" for n in FRAMEWORKS], "Expected the two pinned SDKs")
     destination = app / "Contents/Frameworks"
     check(not destination.is_symlink() and not (app / "Contents").is_symlink(), "Invalid bundle layout")
@@ -122,18 +122,19 @@ def dependencies(binary, main, minimum, expected):
 
 
 def verify(app):
-    check(app.name == "Simulator.app" and app.is_dir(), f"Expected Simulator.app: {app}")
+    check(app.name == "MimiEnterprise.app" and app.is_dir(), f"Expected MimiEnterprise.app: {app}")
     links(app)
     contents = app / "Contents"
     run("plutil", "-lint", contents / "Info.plist")
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
-    required = {"CFBundleIdentifier": "com.jiangfengyuan.Simulator", "CFBundleExecutable": "Simulator",
+    required = {"CFBundleIdentifier": "com.jiangfengyuan.Simulator", "CFBundleExecutable": "MimiEnterprise",
+                "CFBundleName": "MimiEnterprise", "CFBundleDisplayName": "MimiEnterprise",
                 "CFBundleVersion": VERSION, "CFBundleShortVersionString": VERSION, "CFBundlePackageType": "APPL",
-                "CFBundleIconFile": "Simulator.icns", "NSHighResolutionCapable": True}
+                "CFBundleIconFile": "MimiEnterprise.icns", "NSHighResolutionCapable": True}
     for key, value in required.items():
         check(plist.get(key) == value, f"Unexpected Info.plist {key}")
-    main = contents / "MacOS/Simulator"
-    check(not main.is_symlink() and os.access(main, os.X_OK), "Missing or non-executable Simulator")
+    main = contents / "MacOS/MimiEnterprise"
+    check(not main.is_symlink() and os.access(main, os.X_OK), "Missing or non-executable MimiEnterprise")
     expected = {main}
     for name, version in FRAMEWORKS.items():
         framework = contents / "Frameworks" / (name + ".framework")
@@ -163,7 +164,7 @@ def verify(app):
         pending.extend(dependencies(binary, main, plist["LSMinimumSystemVersion"], expected))
     check(visited == expected, "Bundle contains unreachable or missing frameworks")
     resources = contents / "Resources"
-    check((resources / "Simulator.icns").read_bytes()[:4] == b"icns", "Invalid icon")
+    check((resources / "MimiEnterprise.icns").read_bytes()[:4] == b"icns", "Invalid icon")
     assets = resources / "assets"
     required = {FONT, "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt", "NotoSansSC-OFL.txt"}
     required.update("licenses/" + n + ".txt" for n in ("NOTICE", "freetype", "harfbuzz", "plutovg", "plutosvg"))
@@ -195,7 +196,7 @@ def package(app, out, identity, profile):
     filename = f"{STEM}-macos-arm64-{label}.zip"
     with tempfile.TemporaryDirectory(prefix=".macos-", dir=out) as stage:
         work = Path(stage)
-        copy = work / "Simulator.app"
+        copy = work / "MimiEnterprise.app"
         run("ditto", app, copy)
         if identity:
             check(identity.startswith("Developer ID Application:") and profile, "Specify Developer ID Application and a Keychain profile")
@@ -214,10 +215,10 @@ def package(app, out, identity, profile):
         archive(copy, zipped)
         unpacked = work / "重新解压 relocated"
         run("ditto", "-x", "-k", zipped, unpacked)
-        restored = unpacked / "Simulator.app"
+        restored = unpacked / "MimiEnterprise.app"
         verify(restored)
         check(inventory(restored) == inventory(copy), "ZIP changed bytes, permissions, or links")
-        subprocess.run([restored / "Contents/MacOS/Simulator", "--help"], cwd=unpacked,
+        subprocess.run([restored / "Contents/MacOS/MimiEnterprise", "--help"], cwd=unpacked,
                        env={"PATH": "/usr/bin:/bin", "HOME": str(unpacked)}, timeout=30, check=True)
         if identity:
             run("xcrun", "stapler", "validate", restored)

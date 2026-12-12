@@ -18,7 +18,7 @@ def main():
     tool = Path(__file__).resolve().parents[1] / "scripts/package-macos.py"
     with tempfile.TemporaryDirectory(prefix="打包校验 ") as tmp:
         root = Path(tmp)
-        copy = root / "Simulator.app"
+        copy = root / "MimiEnterprise.app"
         subprocess.run(["ditto", app, copy], check=True)
 
         def verify(expected=None):
@@ -32,7 +32,7 @@ def main():
 
         verify()
         contents = copy / "Contents"
-        main_exe = contents / "MacOS/Simulator"
+        main_exe = contents / "MacOS/MimiEnterprise"
         mode = main_exe.stat().st_mode
         main_exe.chmod(0o644)
         verify("non-executable")

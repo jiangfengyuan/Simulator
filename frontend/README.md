@@ -1,8 +1,10 @@
-# 商海 · Simulator 0.3.0 园区版
+# MimiEnterprise 0.4.0 · 企业经营模拟
 
-使用 Windows 图形便携包时请完整解压到可写目录，再双击同一目录中的 `simulator_gui.exe`。保留旁边的 DLL 和整个 `assets` 文件夹。已有进度时，在原工作目录运行或用 `--save` 指向原 SQLite 文件。
+使用 Windows 图形便携包时请完整解压到可写目录，再双击同一目录中的 `MimiEnterprise.exe`。保留旁边的 DLL 和整个 `assets` 文件夹。已有进度时，在原工作目录运行或用 `--save` 指向原 SQLite 文件。
 
-`simulator_gui` 是 C++14 / SDL3 / SDL_ttf 的本地 2.5D 客户端。世界地图、城市、园区、部门、办公桌与经营终端共用一份 `play::Session`、当前公司、订单条款和 `play::Preview`。前端不解析 CLI 文本，也不实现报价或结算规则。
+`simulator_gui` 是使用 SDL3 和 SDL_ttf 的本地 2.5D 客户端。游戏与界面使用 C++14，64 位原生设备层使用 C++20。世界地图、城市、园区、部门、办公桌与经营终端共用一份 `play::Session`、当前公司、订单条款和 `play::Preview`。前端不解析 CLI 文本，也不实现报价或结算规则。
+
+在园区和室内，管理簿列出客户订单、经理来信和到期账单。对照当前现金、预计收款和预计期末余额，点击普通单或加急单就能打开真实预览。拖动书脊调整宽度，窄窗口可用 B 打开浮动管理簿。显示设置可切换三种画质偏好、固定时刻、天气、文字大小和环境动效。真实渲染帧与插帧分别计数，操作和存档只接受实际输入。
 
 ## 从园区开始
 
@@ -26,6 +28,8 @@
 | M、C、H、O | 世界地图、城市、企业园区、总经理办公桌 |
 | 1 至 8 | 按地点标号进入城市、建筑、房间或工作台 |
 | 滚轮、加减键 | 缩放场景。放大后可拖动或用方向键平移，0 复位 |
+| B | 收起或展开本周管理簿 |
+| Ctrl+F11 | 打开或关闭性能图表。详细 GPU 耗时见显示与性能中的设备页 |
 | V | 收起或常显地点名称。收起后仍可直接点物件或使用数字键 |
 | Esc、鼠标右键 | 在地图中逐级返回并恢复上一层镜头。Esc 也可关闭面板和取消预览 |
 | F1、F2 | 返回空间场景、进入经营终端。已在场景内时再按 F1 回园区 |
@@ -38,7 +42,7 @@
 | Tab、Shift+Tab、Enter | 前移或后移键盘焦点、激活选中项 |
 | PageUp、PageDown、滚轮 | 在表格和面板中滚动 |
 
-视图、字号、地点名称与环境动效偏好保存在本地 `simulator_gui.cfg`。镜头、环境动画、地点切换都不会改写经营状态。使用 F1 和 F2 切换视图时保留待确认的预览。
+视图、字号、地点名称与环境动效偏好保存在本地 `simulator_gui.cfg`。可用 `--preferences <路径.cfg>` 指定独立的偏好文件，文件上限为 128 KiB。`--text-scale 100` 和 `--text-scale 150` 可覆盖启动字号。镜头、环境动画、地点切换都不会改写经营状态。使用 F1 和 F2 切换视图时保留待确认的预览。
 
 ## 构建与启动
 
@@ -50,13 +54,13 @@
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON
 cmake --build build/gui-x64 --config Release --parallel
 ctest --test-dir build/gui-x64 -C Release --output-on-failure
-.\build\gui-x64\frontend\Release\simulator_gui.exe
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe
 ```
 
-不传参数进入主菜单。指定 `--slot`、`--start` 或 `--save` 时跳过菜单。如果目标文件已存在，会直接恢复，`--start` 不覆盖已有存档。以下命令指定独立的制造业存档。
+不传参数进入主菜单。原生 3D 设备初始化失败时可使用 `--compat` 启动轻量版。固定依赖、厂商 SDK 的独立本机构建和 `--graphics-check` 见[沙盘渲染说明](../docs/rendering.md)。指定 `--slot`、`--start` 或 `--save` 时跳过菜单。如果目标文件已存在，会直接恢复，`--start` 不覆盖已有存档。使用 `--save` 时，新分支和对照槽都位于该存档所在目录。以下命令指定独立的制造业存档。
 
 ```powershell
-.\build\gui-x64\frontend\Release\simulator_gui.exe --slot factory --start manufacturing
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe --slot factory --start manufacturing
 ```
 
 其他 Windows 架构：
@@ -75,7 +79,7 @@ python3 scripts/prepare-macos.py
 cmake --preset mac-arm64-gui
 cmake --build --preset mac-arm64-gui --parallel
 ctest --preset mac-arm64-gui --output-on-failure
-open build/mac-arm64-gui/frontend/Simulator.app
+open build/mac-arm64-gui/frontend/MimiEnterprise.app
 ```
 
 Mac 上可按 Command+逗号打开设置，按 Command+Shift+S 保存截图，也可点击设置页的「保存截图」。名称输入支持 Command+A、C、X、V 以及 Command+左右方向键。拼音组合期间回车交由输入法处理。点击底部导航、右上角结算、设置和帮助按钮即可使用没有独立功能键的键盘。
@@ -85,10 +89,10 @@ Mac 上可按 Command+逗号打开设置，按 Command+Shift+S 保存截图，�
 在解压后的便携目录中启动零售样例。
 
 ```powershell
-.\simulator_gui.exe --slot main --start retail
+.\MimiEnterprise.exe --slot main --start retail
 ```
 
-`out/Simulator-0.3.0-SHA256SUMS.txt` 记录本次各 ZIP 的 SHA-256。请使用版本号一致的程序、DLL 和清单。
+`out/MimiEnterprise-0.4.0-SHA256SUMS.txt` 记录本次各 ZIP 的 SHA-256。请使用版本号一致的程序、DLL 和清单。
 
 ## 固定依赖
 
@@ -104,12 +108,19 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 ## 真实验收
 
 ```powershell
-.\build\gui-x64\frontend\Release\simulator_gui.exe --acceptance --output-dir out/gui-acceptance
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe --acceptance --output-dir out/gui-acceptance
 ```
 
 验收入口驱动同一个窗口与按钮逻辑，创建独立的真实 SQLite 槽，并用 SQLite 独占写锁制造保存失败。它不是演示适配器，不使用固定经营状态，也不读写玩家槽。每次运行选择新的空输出目录，截图和报告遇到同名文件会停止。结果写入 `out/gui-acceptance/acceptance.txt`，截图写入同一目录。x86 对应目录为 `out/gui-acceptance-x86/`。
 
-另用两个独立进程验证了退出恢复：第一个进程以 `--acceptance-limit 5 --save out/restart-check.sqlite3` 完成首周后退出，第二个进程以 `--expect-week 2 --expect-cash 125080 --quit-after-frames 5` 打开同一文件，实际输出 `Resume check: week=2 cash=125080`。
+用两个独立进程检查首周存档能否恢复。请在新目录运行，预期第二个进程输出 `Resume check: week=2 cash=125080`。
+
+```powershell
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe --acceptance --acceptance-limit 5 --output-dir out/restart --save out/restart/check.sqlite3
+.\build\gui-x64\frontend\Release\MimiEnterprise.exe --save out/restart/check.sqlite3 --expect-week 2 --expect-cash 125080 --quit-after-frames 5
+```
+
+`--acceptance-limit` 只用于 `--acceptance`。重启检查需要 `--quit-after-frames`，现金可为负数。检查已有存档时，即使传入 `--start`，缺少目标文件也会报错。要验证导入结果，可使用 `--import 原文件 --slot 新槽位` 配合上述重启检查参数。
 
 验收覆盖以下流程。
 
@@ -122,15 +133,18 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 - 仅授权零售补货、经理审批和实际日志；自建公司、并入预览、同周分支对照。
 - Windows 11 的历史 x64、x86 窗口验收使用 Direct3D 12。当前跨平台 CI 单独检查编译、打包和会话测试。
 - 含 Python 的独立核心构建有 13 项 CTest。
-- ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。Apple 芯片实测见 [macOS 记录](../docs/macos.md)。
+- ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。Apple 芯片的桌面验收命令和旧版记录见 [macOS 说明](../docs/macos.md)。
 
 ## 实现与运行资源
 
 | 文件 | 职责 |
 | --- | --- |
 | `frontend/CMakeLists.txt` | 构建原生 GUI、固定版本依赖和部署文件 |
+| `main.cpp`、`options.cpp`、`files.cpp` | 启动参数校验、用户目录及文件导入 |
 | `game.*`、`app.*`、`ui.cpp` | 共享经营会话、输入、窗口、分层控件和键盘焦点 |
 | `places.*`、`locations.cpp` | 空间导航、相机、行业入口、物件和标牌的点击区域 |
+| `graphics/`、`geography.*` | 程序化建筑、办公室、交通、世界地图、材质与光影、Direct3D 12 和 Metal |
+| `journal.cpp`、`display.cpp`、`graphics_check.cpp` | 经营簿、显示设置、性能统计和图形验收 |
 | `drawing.hpp`、`isometric.*`、`renderer.*` | 批量几何绘制、轴测投影、超采样和中文文字 |
 | `campus.cpp`、`interiors.cpp`、`city.cpp`、`world.cpp` | 企业园区、剖面楼层、部门近景、城市、世界航线 |
 | `scenery.cpp`、`harbor.cpp`、`workplace.cpp`、`office.cpp` | 开场海港、创业、办公桌、终端 |
@@ -138,7 +152,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 | `orders.cpp`、`pages.cpp`、`records.cpp`、`dialogs.cpp` | 订单、资金、经理、集团、报表与确认 |
 | `acceptance.cpp` | 原生窗口、场景交互和真实经营验收 |
 
-画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。Windows 运行目录 `assets/` 使用 Noto 字体和三份许可。Mac 的 `Contents/Resources/assets` 另附框架内置组件的许可。旧版绘图脚本和原画未接入构建与分发。
+画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。Windows 运行目录 `assets/` 使用 Noto 字体和三份许可。Mac 的 `Contents/Resources/assets` 另附框架内置组件的许可。旧版绘图脚本和原画可从 0.2.1 的源码归档或 Git 历史取回。
 
 ```powershell
 python frontend/tools/validate_assets.py
@@ -149,6 +163,6 @@ python frontend/tools/validate_assets.py --runtime build/gui-x64/frontend/Releas
 
 按 F2，选择「公司更名」。Enter 保存，Esc 取消，留空恢复默认名称。旧界面只按业务编号保存别名，无法确定来自哪个存档。若当前偏好目录有旧的 `simulator_gui.cfg`，可选择「填入旧别名」核对后保存。新名称保存在当前 SQLite 文件中，分支继承创建时的名称，之后独立更改。更名不改变合同的法人或业务编号。旧版 v2 存档可直接打开，第一次成功保存时在事务内添加名称字段；升级后请继续用新版客户端读写。
 
-验收只允许新建测试槽。已有文件不能作为 `--acceptance --save` 目标。界面偏好另存于独立的 `.cfg` 文件。
+验收只允许新建测试槽。已有文件不能作为 `--acceptance --save` 目标。界面偏好另存于独立的 `.cfg` 文件。文件超过 128 KiB、含未知配置项或包含无效数值时，应用保留原文件并提示错误。
 
 本交付未使用演示数据。`--demo` 会明确报告本构建没有演示适配器，不会创建或改写存档。

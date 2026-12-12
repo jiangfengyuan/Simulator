@@ -1,5 +1,5 @@
 #pragma once
-#include "places.hpp"
+#include "graphics/canvas.hpp"
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
@@ -17,14 +17,14 @@ inline Color alpha(Color c,int a) { c.a=static_cast<Uint8>(a); return c; }
 struct Size { int width=0, height=0; };
 
 namespace theme {
-constexpr Color Navy=rgb(14,40,52), Night=rgb(10,31,43), Deep=rgb(19,54,66);
-constexpr Color Ink=rgb(25,49,55), Muted=rgb(87,110,114), Dim=rgb(159,184,187);
-constexpr Color Gold=rgb(252,198,106), Honey=rgb(255,218,145), Brass=rgb(157,97,20);
-constexpr Color Mint=rgb(117,224,192), Teal=rgb(8,115,104), Pine=rgb(12,81,78);
-constexpr Color White=rgb(255,255,255), Paper=rgb(255,253,247), Linen=rgb(243,243,235);
-constexpr Color Line=rgb(217,224,217), Foam=rgb(228,244,236), Cream=rgb(254,240,213);
-constexpr Color Warn=rgb(174,61,42), Peach=rgb(255,234,220), Coral=rgb(255,157,129);
-constexpr Color Blue=rgb(41,96,143), Mist=rgb(230,241,247);
+constexpr Color Navy=rgb(53,42,34), Night=rgb(42,33,28), Deep=rgb(73,55,45);
+constexpr Color Ink=rgb(41,44,41), Muted=rgb(101,94,81), Dim=rgb(206,193,167);
+constexpr Color Gold=rgb(237,190,114), Honey=rgb(253,219,159), Brass=rgb(139,84,23);
+constexpr Color Mint=rgb(147,218,186), Teal=rgb(37,91,72), Pine=rgb(23,63,50);
+constexpr Color White=rgb(255,254,247), Paper=rgb(253,247,233), Linen=rgb(244,235,221);
+constexpr Color Line=rgb(217,203,179), Foam=rgb(222,235,216), Cream=rgb(247,227,190);
+constexpr Color Warn=rgb(168,62,49), Peach=rgb(255,227,207), Coral=rgb(255,158,129);
+constexpr Color Blue=rgb(48,92,115), Mist=rgb(227,235,235);
 }
 
 enum class Icon {
@@ -37,10 +37,14 @@ enum class Icon {
 };
 enum class Align { Left, Center, Right };
 
+struct GeometryBuffer {
+    std::vector<SDL_Vertex> vertices;
+    std::vector<int> indices;
+};
 
 class Renderer {
 public:
-    Renderer(SDL_Renderer* renderer,const std::string& assetDirectory,int textScale);
+    Renderer(gfx::Canvas* renderer,const std::string& assetDirectory,int textScale);
     ~Renderer();
     bool ready() const { return ready_; }
     const std::string& error() const { return error_; }
@@ -49,6 +53,7 @@ public:
     void setOffsetY(float offset) { offsetY_ = offset; }
     float offsetY() const { return offsetY_; }
     void beginFrame();
+    void resetTextures();
     void clip(Rect rect);
     void clearClip();
     void rectangle(float x,float y,float w,float h,Color color);
@@ -71,12 +76,13 @@ public:
     void sectorArt(int index,Rect target,float radius=0);
     bool screenshot(const std::string& path,std::string& error);
 private:
-    struct Glyphs { SDL_Texture* texture; Uint64 seen; };
+    struct Glyphs { gfx::Image image; Uint64 seen; };
     TTF_Font* font(int size,bool bold);
-    SDL_Texture* textTexture(const std::string& value,int size,int wrap,bool bold);
+    const gfx::Image* textTexture(const std::string& value,int size,int wrap,bool bold);
     void mesh(const std::vector<Point>& points,const std::vector<Point>& normals,Color color,float stroke);
-    SDL_Renderer* renderer_;
-    std::string assets_;
+    gfx::Canvas* renderer_;
+    GeometryBuffer sceneGeometry_,shapeGeometry_;
+    std::vector<Point> points_,normals_;
     int textScale_;
     float density_=1, offsetY_=0;
     bool ready_=false;

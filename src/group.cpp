@@ -4,12 +4,8 @@
 #include <stdexcept>
 
 namespace group {
-namespace {
-const Money maxCash = 1000000000000000LL;
-using sim::maxWeek;
-bool bounded(Money x, Money max = maxCash) { return x >= -max && x <= max; }
 // Validate the entire string; byte truncation could leave half of a CJK character.
-bool validName(const std::string& name) {
+bool validCompanyName(const std::string& name) {
     if(name.size()>384) return false;
     for(size_t i=0; i<name.size();) {
         const unsigned char lead=name[i++];
@@ -31,6 +27,10 @@ bool validName(const std::string& name) {
     }
     return true;
 }
+namespace {
+const Money maxCash = 1000000000000000LL;
+using sim::maxWeek;
+bool bounded(Money x, Money max = maxCash) { return x >= -max && x <= max; }
 bool known(const std::string& id) {
     for (const auto& p : sim::sectors()) if (p.id == id) return true;
     return false;
@@ -176,7 +176,7 @@ bool valid(const State& s) {
               s.week<27 || s.ended || !s.won) return false;
     std::set<int> ids,stakes,contracts;
     for(const auto& c:s.companies) {
-        if(c.id<1 || c.id>=s.nextCompany || !ids.insert(c.id).second || !known(c.sector) || !validName(c.name) ||
+        if(c.id<1 || c.id>=s.nextCompany || !ids.insert(c.id).second || !known(c.sector) || !validCompanyName(c.name) ||
            !bounded(c.cash) || c.debt<0 || c.debt>maxCash || c.stock<0 || c.stock>1000000 ||
            c.weeklyBudget < -1 || c.weeklyBudget>maxCash || c.spent<0 || c.spent>maxCash ||
            (c.weeklyBudget!=-1 && c.spent>c.weeklyBudget) ||
@@ -347,7 +347,7 @@ bool mutate(State& s,const Command& cmd,std::string& why,bool manager) {
     }
     if(stake(s,c->id)<=50) return refuse(why,"非控股投资无日常经营权，仅接收董事会宣派的持股分红");
     if(v=="rename") {
-        if(!validName(cmd.arg)) return refuse(why,"请使用单行名称，最长 384 个 UTF-8 字节。");
+        if(!validCompanyName(cmd.arg)) return refuse(why,"请使用单行名称，最长 384 个 UTF-8 字节。");
         if(c->name==cmd.arg) return refuse(why,"公司名称没有变化。");
         c->name=cmd.arg;
         why=c->name.empty()?"已恢复默认名称":"已更名为 "+c->name;
@@ -479,6 +479,9 @@ bool managerApply(State& s,const Command& cmd,std::string& why) {
     return mutate(s,cmd,why,true);
 }
 bool apply(State& s,const Command& cmd,std::string& why) {
+    return prepareAction(s,cmd,s,why);
+}
+bool prepareAction(const State& s,const Command& cmd,State& next,std::string& why) {
     if(!valid(s)) return refuse(why,"集团状态无效");
     State candidate=s; const Money before=groupCash(s);
     if(!mutate(candidate,cmd,why,false)) return false;
@@ -488,7 +491,7 @@ bool apply(State& s,const Command& cmd,std::string& why) {
     }
     trim(candidate);
     if(!valid(candidate)) return refuse(why,"操作超出可记录的范围");
-    s=std::move(candidate); return true;
+    next=std::move(candidate); return true;
 }
 
 ChallengeProgress challengeProgress(const State& s) {
@@ -501,6 +504,9 @@ ChallengeProgress challengeProgress(const State& s) {
     return p;
 }
 bool settle(State& state,std::string& why) {
+    return prepareSettlement(state,state,why);
+}
+bool prepareSettlement(const State& state,State& next,std::string& why) {
     if(!valid(state) || state.ended || state.week>=maxWeek)
         return refuse(why,"无法结算已结束或无效的周");
     State s=state; Report r; r.week=s.week; r.open=s.weekOpening; s.lastClosed.clear();
@@ -569,6 +575,6 @@ bool settle(State& state,std::string& why) {
     } else if(unpaid) why+="，业务 #"+std::to_string(unpaid)+" 的钱包出现缺口，请先注资或融资";
     trim(s);
     if(!valid(s)) return refuse(why,"周结算超出可记录的范围，原状态保留");
-    state=std::move(s); return true;
+    next=std::move(s); return true;
 }
 } // namespace group

@@ -26,6 +26,7 @@ void App::dialog() {
     case Dialog::Compare:compareDialog();break;
     case Dialog::Help:helpDialog();break;
     case Dialog::Settings:settingsDialog();break;
+    case Dialog::Journal:journal((W()-std::min(W()-48,480.f))*.5f,true);break;
     case Dialog::Slots:slotDialog();break;
     case Dialog::Result:resultDialog();break;
     case Dialog::Contract:contractDialog();break;
@@ -51,21 +52,6 @@ void App::dialog() {
         break;
     }
     }
-}
-
-void App::settingsDialog() {
-    const auto a=modal(574,501,"显示设置",Icon::Sliders);
-    const float x=a.x+28,w=a.w-56;
-    const bool full=(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN)!=0;
-    toggle("放大文字至 150%     F10",big(),x,a.y+116,w,[this]{setScale();});
-    toggle("全屏显示     Alt + Enter",full,x,a.y+180,w,[this,full]{SDL_SetWindowFullscreen(window_,!full);});
-    toggle("环境动效",game_->motion,x,a.y+244,w,[this]{game_->setMotion(!game_->motion);});
-    toggle("常显地点名称     V",game_->labels,x,a.y+308,w,[this]{game_->setLabels(!game_->labels);});
-    renderer_->label("渲染器    "+backend_+"     /     本地自动保存",x,a.y+371,w,13,Muted);
-    button("保存截图",x,a.y+416,w*.48f,52,[this]{
-        showDialog(Dialog::None);capture("manual-screenshot");
-    },Style::Plain,Icon::Save);
-    button("完成",x+w*.52f,a.y+416,w*.48f,52,[this]{showDialog(Dialog::None);},Style::Primary,Icon::Check);
 }
 
 void App::helpDialog() {
@@ -129,7 +115,8 @@ void App::inputDialog() {
     r.clip({x+10,y+137,w-20,56});
     if(selectAll_ && editing_.empty()) r.rectangle(start,y+144,cursor+2,42,rgb(186,226,220));
     r.text(prefix+editing_+suffix,start,y+165-r.measure("国",18).height/2,18,Ink);
-    if(!editing_.empty()) r.rectangle(start+r.measure(prefix,18).width,y+183,r.measure(editing_,18).width,2,Teal);
+    if(!editing_.empty()) r.rectangle(start+float(r.measure(prefix,18).width),y+183,
+                                     float(r.measure(editing_,18).width),2,Teal);
     if(!selectAll_ || replacing) r.rectangle(start+cursor,y+149,2,32,Teal);
     positionIME(start+cursor,y+147,y+185);
     r.clearClip();
@@ -170,7 +157,8 @@ void App::selectionDialog() {
             group::Quote q;
             if(source) {
                 group::Command cmd;cmd.verb="order";cmd.arg="standard";cmd.company=game_->selectedCompany;cmd.resourceUnit=c.id;
-                q=game_->session().preview(cmd).effects().orderQuote;
+                cmd.terms=game_->terms;
+                q=group::quote(game_->state(),cmd);
                 if(!q.needed) continue;
             }
             const float yy=topY+3+index++*row(80),cy=yy+row(35);
@@ -436,11 +424,12 @@ void App::resultDialog() {
 void App::contractDialog() {
     auto& r=*renderer_;
     auto a=modal(672,big()?680.f:601.f,"合同 #"+to_string(selectedContract_),Icon::Book);
-    group::Contract c;std::string err;
-    if(!game_->session().contract(selectedContract_,c,err)) {
+    std::string err;
+    if(contractDetail_.id!=selectedContract_ && !game_->session().contract(selectedContract_,contractDetail_,err)) {
         r.label(err.empty()?"未找到这笔合同":err,a.x+26,a.y+130,a.w-52,15,Warn);
         return;
     }
+    const auto& c=contractDetail_;
     const float x=a.x+25,w=a.w-50,y=a.y+85,by=a.y+a.h-72;
     scrollArea(y,by-12,modalScroll_);
     float v=y+row(24);
@@ -448,7 +437,7 @@ void App::contractDialog() {
         valueLine(name,value,x,v,w,color);v+=row(39);
     };
     const bool closed=std::none_of(game_->state().contracts.begin(),game_->state().contracts.end(),
-                                   [c](const group::Contract& item){return c.id==item.id;});
+                                   [&c](const group::Contract& item){return c.id==item.id;});
     detail("合同状态",closed?"尾款已到账":c.delivered?"已交付，等待收款":"已签约，待交付",Teal);
     if(!c.legacy) {
         detail("业务归属",game_->companyName(c.unit));

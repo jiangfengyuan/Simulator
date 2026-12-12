@@ -1,6 +1,9 @@
 #include "app.hpp"
+#include "geography.hpp"
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <numeric>
 
 namespace gui {
 using namespace theme;
@@ -15,21 +18,36 @@ void App::office() {
     // Fit the painted scene and its interaction points together. Reserve the HUD
     // margins at very wide aspect ratios rather than losing the desk foreground.
     const float artW=std::min(W(),H()*2.25f),x0=(W()-artW)*.5f;
-    const float artH=std::max(artW*9/16,bottom()-top());
+    const float artH=surface_->native()?std::min(artW*.61f,bottom()-top()):std::max(artW*9/16,bottom()-top());
     const float y0=top()+(bottom()-top()-artH)*.60f;
     r.rectangle(0,0,W(),H(),Deep);
     std::vector<float> balance;
     for(size_t i=s.reports.size()>8?s.reports.size()-8:0;i<s.reports.size();++i)
         balance.push_back(float(s.reports[i].close));
     balance.push_back(float(desk_.groupCash));
-    r.officeScene({x0,y0,artW,artH},hq,clock(),balance);
+    if(surface_->native()) {
+        auto desk=map_;
+        desk.sites=hq?2:1;
+        const int n=desk.balanceCount=std::min(6,int(balance.size()));
+        const auto first=balance.end()-n;
+        float norm=1;
+        for(auto it=first;it!=balance.end();++it) norm=std::max(norm,std::abs(*it));
+        for(int i=0;i<n;++i) desk.balance[i]=int(std::round(first[i]*100/norm));
+        r.landscape({x0,y0,artW,artH},{0,top(),W(),bottom()-top()},desk,clock());
+    } else r.officeScene({x0,y0,artW,artH},hq,clock(),balance);
     r.gradient(x0,top(),artW,48,alpha(Night,60),alpha(Night,0));
     r.gradient(x0,bottom()-104,artW,104,alpha(Night,0),alpha(Night,104));
     r.gradient(x0,top(),artW*.35f,bottom()-top(),alpha(Night,100),alpha(Night,0),true);
-    sparkles(x0+artW*.532f,y0+artH*.288f,artW*.35f,artH*.067f);
+    if(!surface_->native()) sparkles(x0+artW*.532f,y0+artH*.288f,artW*.35f,artH*.067f);
+    auto project=[&](int i) {
+        auto p=iso::deskObjects[i];
+        auto uv=iso::deskCamera.p(p.u,p.v,p.z);
+        return SDL_FPoint{uv.x/1280,uv.y/620};
+    };
     if(game_->motion) {
         // A few wisps of steam rise above the cup, independently of simulation time.
-        const float coffeeX=x0+artW*(hq?.828f:.846f),coffeeY=y0+artH*(hq?.55f:.504f);
+        const float coffeeX=x0+artW*(surface_->native()?project(4).x:hq?.828f:.846f);
+        const float coffeeY=y0+artH*(surface_->native()?project(4).y:hq?.55f:.504f);
         for(int j=0;j<3;++j) for(int i=0;i<14;++i) {
             const float u=std::fmod(clock()*.37f+j/3.f+i*.018f,1.f);
             const float px=coffeeX+(j-1)*5+std::sin(7*u+clock()+j)*3;
@@ -105,19 +123,24 @@ void App::office() {
 
     // Coordinates are fractions of the original illustration, including the clickable object.
     auto pin=[&](float ax,float ay,float areaW,float areaH,const std::string& name,Icon icon,Action action,bool priority) {
+        if(surface_->native()) {
+            auto uv=project(icon==Icon::Mail?0:icon==Icon::Buildings?1:icon==Icon::Folder?2:3);
+            ax=uv.x;ay=uv.y;
+        }
         const float cx=x0+artW*ax,cy=y0+artH*ay;
         const float pw=big()?153.f:127.f,ph=big()?44.f:37.f;
         const float raise=std::min(63.f,artH*.07f);
         const float py=std::max(top()+12,cy-raise-ph*.5f);
-        const float left=cx-pw*.5f;
+        const float left=std::max(x+w+9,std::min(W()-pw-8,cx-pw*.5f));
         const float hitWidth=std::max(pw,artW*areaW);
         const float hitLeft=std::max(x+w+4,cx-hitWidth/2);
-        const Rect hit{hitLeft,py,cx+hitWidth/2-hitLeft,std::min(bottom()-py,cy+areaH*artH/2-py)};
+        const Rect hit{hitLeft,py,std::max(left+pw,cx+hitWidth/2)-hitLeft,std::min(bottom()-py,cy+areaH*artH/2-py)};
         const bool over=hot(name,hit,std::move(action));
         const float baseY=py-(over && game_->motion?4.f:0.f);
         const Color fg=over||priority?Night:White,bg=over||priority?Gold:alpha(Navy,239);
-        r.line(cx,baseY+ph,cx,cy,alpha(Night,170),4);
-        r.line(cx,baseY+ph,cx,cy,Paper,1.7f);
+        const float foot=std::max(left+18,std::min(left+pw-18,cx));
+        r.line(foot,baseY+ph,cx,cy,alpha(Night,170),4);
+        r.line(foot,baseY+ph,cx,cy,Paper,1.7f);
         float pulse=game_->motion?1.5f*std::sin(clock()*2+ax*5):0;
         r.dot(cx,cy,(over?14.f:10.f)+pulse,alpha(Night,106));
         r.dot(cx,cy,9+pulse,alpha(Paper,210),1.5f);
@@ -202,7 +225,7 @@ void App::timeline(float x,float y,float w,float h) {
 
 void App::contractTable(float x,float y,float w) {
     auto& r=*renderer_;
-    std::vector<group::Contract> contracts=game_->state().contracts;
+    const auto& contracts=game_->state().contracts;
     const float rh=row(47),head=row(58),hh=row(36);
     const float h=head+hh+(contracts.empty()?row(94):rh*contracts.size()+12);
     panel(x,y,w,h);
@@ -216,6 +239,7 @@ void App::contractTable(float x,float y,float w) {
     for(int i=0;i<7;++i) {
         float col=(w-26)*widths[i];
         bool over=hot("排序"+labels[i],{left,topY,col,hh},[this,i]{
+            contractOrder_.clear();
             if(i==sortColumn_) sortAscending_=!sortAscending_;
             else {sortColumn_=i;sortAscending_=true;}
         });
@@ -225,24 +249,38 @@ void App::contractTable(float x,float y,float w) {
         if(sort) r.icon(sortAscending_?Icon::Up:Icon::Down,left+col-13,topY+hh/2,13,Teal);
         left+=col;
     }
-    std::stable_sort(contracts.begin(),contracts.end(),[this](const group::Contract& a,const group::Contract& b) {
-        const auto& l=sortAscending_?a:b;
-        const auto& right=sortAscending_?b:a;
-        switch(sortColumn_) {
-        case 1: return game_->companyName(l.unit)<game_->companyName(right.unit);
-        case 2: return l.signedWeek<right.signedWeek;
-        case 3: return l.deliverWeek<right.deliverWeek;
-        case 4: return l.due<right.due;
-        case 5: return l.total<right.total;
-        case 6: return l.delivered<right.delivered;
-        default: return l.id<right.id;
+    // Sort indices once per revision or header click, preserving the source order for ties.
+    if(contractOrder_.size()!=contracts.size()) {
+        contractOrder_.resize(contracts.size());
+        std::iota(contractOrder_.begin(),contractOrder_.end(),std::size_t{0});
+        std::map<int,std::string> names;
+        if(sortColumn_==1) {
+            for(const auto& unit:game_->state().companies) names.emplace(unit.id,game_->companyName(unit.id));
+            names.emplace(0,game_->companyName(0)); // Legacy receivables have no company ID.
         }
-    });
+        std::stable_sort(contractOrder_.begin(),contractOrder_.end(),[&](std::size_t a,std::size_t b) {
+            const auto& l=contracts[sortAscending_?a:b];
+            const auto& right=contracts[sortAscending_?b:a];
+            switch(sortColumn_) {
+            case 1: return names.at(l.unit)<names.at(right.unit);
+            case 2: return l.signedWeek<right.signedWeek;
+            case 3: return l.deliverWeek<right.deliverWeek;
+            case 4: return l.due<right.due;
+            case 5: return l.total<right.total;
+            case 6: return l.delivered<right.delivered;
+            default: return l.id<right.id;
+            }
+        });
+    }
     topY+=hh;
-    for(const auto& contract:contracts) {
+    for(const auto index:contractOrder_) {
+        const auto& contract=contracts[index];
         const bool over=hot("查看合同 #"+to_string(contract.id),{x+6,topY,w-12,rh},[this,id=contract.id]{
             selectedContract_=id;showDialog(Dialog::Contract);
         });
+        // Keep off-screen rows in the keyboard order without drawing their text.
+        const float screenY=topY+r.offsetY();
+        if(screenY+rh<=clipTop_ || screenY>=clipBottom_) {topY+=rh;continue;}
         if(over || contract.id==selectedContract_) r.rectangle(x+6,topY,w-12,rh,Foam);
         const std::string data[]={"#"+to_string(contract.id),game_->companyName(contract.unit),
             contract.legacy?"—":to_string(contract.signedWeek),contract.legacy?"—":to_string(contract.deliverWeek),

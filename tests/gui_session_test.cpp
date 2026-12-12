@@ -4,12 +4,51 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 
 #define CHECK(x) do { if(!(x)) { std::cerr << __LINE__ << " " #x << " " << error << "\n"; return 1; } } while(0)
 
 int main() {
     std::string error;
+    gui::Options parsed;
+    auto parse=[&](std::initializer_list<const char*> args) {
+        parsed={};
+        return gui::parseOptions(static_cast<int>(args.size()),args.begin(),parsed,error);
+    };
+    CHECK(parse({"gui","--graphics-check","--output-dir","隔离验收","--compat"}) && parsed.compatibility && parsed.graphicsCheck);
+    CHECK(!parse({"gui","--graphics-check","--output-dir","root","--preferences","old.cfg"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","root","--slot","main"}));
+    CHECK(!parse({"gui","--graphics-check","--acceptance","--output-dir","root"}));
+    CHECK(!parse({"gui","--graphics-check"}));
+    CHECK(!parse({"gui","--save","--acceptance"}) && !error.empty());
+    CHECK(!parse({"gui","--output-dir",""}));
+    CHECK(!parse({"gui","--quit-after-frames","0"}));
+    CHECK(!parse({"gui","--width","800junk"}));
+    CHECK(!parse({"gui","--height","9999999999999999999999999999999"}));
+    CHECK(!parse({"gui","--text-scale","140"}));
+    CHECK(!parse({"gui","--acceptance-limit","5"}));
+    CHECK(!parse({"gui","--acceptance","--quit-after-frames","1"}));
+    CHECK(!parse({"gui","--expect-week","3"}));
+    CHECK(!parse({"gui","--quit-after-frames","1","--expect-cash","125080元"}));
+    CHECK(parse({"gui","--quit-after-frames","1","--expect-week","1","--start","retail"}));
+    CHECK(parse({"gui","--expect-week","1","--quit-after-frames","1"}) && !parsed.direct);
+    CHECK(!parse({"gui","--import","old.sav"}));
+    CHECK(!parse({"gui","--import","old.sav","--slot","unused","--start","retail"}));
+    CHECK(!parse({"gui","--import","old.sav","--slot","unused","--save","other.db"}));
+    CHECK(parse({"gui","--import","旧版.sav","--slot","unused","--quit-after-frames","1","--expect-week","1"}));
+    CHECK(parsed.explicitSlot && parsed.slot=="unused" && parsed.importPath=="旧版.sav" && parsed.direct);
+#ifdef __APPLE__
+    CHECK(!parse({"gui","--sample-seconds","300"}));
+    CHECK(!parse({"gui","--benchmark","--output-dir","bench","--slot","other"}));
+    CHECK(!parse({"gui","--benchmark","--output-dir","bench","--sample-seconds","3601"}));
+    CHECK(parse({"gui","--sample-seconds","10","--benchmark","--output-dir","bench"}));
+    CHECK(parsed.benchmarkSeconds==10 && parsed.direct);
+#endif
+    CHECK(parse({"gui","--quit-after-frames","1","--expect-cash","-1","--save","经营/测试.sqlite3"}));
+    CHECK(parsed.checkCash && parsed.expectedCash==-1 && parsed.direct && parsed.savePath=="经营/测试.sqlite3");
+    CHECK(parse({"gui","--acceptance","--acceptance-limit","5","--output-dir","验收"}));
+    CHECK(parsed.acceptance && parsed.acceptanceLimit==5 && parsed.outputDirectory=="验收" && parsed.preferencePath.empty());
     const auto tag="ui-"+std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count());
     gui::Options options;
     options.slot=tag;
@@ -22,10 +61,26 @@ int main() {
     gui::Game a(options);
     CHECK(a.create("retail",error));
     CHECK(a.view==gui::View::Terminal && a.textScale==150);
+    CHECK(parse({"gui","--text-scale","100"}));
+    parsed.preferencePath=options.preferencePath;
+    CHECK(gui::Game(parsed).textScale==100);
     CHECK(a.labels && a.motion);
     a.setLabels(false);a.setMotion(false);
     gui::Game adjusted(options);
     CHECK(!adjusted.labels && !adjusted.motion && adjusted.view==gui::View::Terminal);
+    a.graphics.fields([](const char*,int& v,int,int highest){v=highest;});
+    a.storeDisplay();
+    gui::Game restored(options);
+    int checked=0;
+    restored.graphics.fields([&](const char*,int v,int,int highest){checked+=v==highest?1:-100;});
+    CHECK(checked>=18 && restored.graphics.multiplier==6 && restored.legacyAlias(1)=="原显示名");
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.priority=3\n",error));
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.book=25\n",error));
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.frames=999\n",error));
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.multiplier=7\n",error));
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.multiplier=1\n",error));
+    CHECK(!storage::writePreferences(options.preferencePath,"view=office\ngfx.unrelated=1\n",error));
+    CHECK(gui::Game(options).graphics.priority==2);
     a.setLabels(true);a.setMotion(true);
     CHECK(a.legacyAlias(1)=="原显示名" && a.companyName(1)!="原显示名");
     CHECK(a.setCompanyName(1,"  云港商贸  ") && a.companyName(1)=="云港商贸");
@@ -37,6 +92,7 @@ int main() {
     CHECK(a.previewRisk().company==2 && a.previewRisk().shortfall==3500);
     CHECK(!a.cashRisk().company && a.state().companies.size()==1);
     a.cancel();
+    CHECK(!a.previewRisk().company && !a.previewRisk().shortfall);
     a.terms.price=150;
     CHECK(a.counterPrice("standard")==110 && a.counterPrice("rush")==0);
     a.terms={};
@@ -136,10 +192,22 @@ int main() {
     custom.dataDirectory="elsewhere";
     custom.preferencePath=u8"存档 槽/自选 偏好.cfg";
     gui::Game explicitFile(custom);
-    CHECK(explicitFile.create("software",error) && explicitFile.forkTo("another",error));
+    CHECK(!explicitFile.create("software",error,"bad\nname") && !explicitFile.loaded());
+    CHECK(explicitFile.create("software",error,"  海湾百货  ") && explicitFile.state().revision==0);
+    CHECK(explicitFile.forkTo("another",error) && !explicitFile.forkTo("../invalid",error));
     CHECK(explicitFile.branchPath("another")==u8"存档 槽/gui-another.sqlite3");
     CHECK(explicitFile.openBranch("another",error) && explicitFile.selectedSector=="software");
+    CHECK(explicitFile.companyName(1)=="海湾百货");
     explicitFile.setTextScale(150);
     CHECK(gui::Game(custom).textScale==150);
+    { std::ofstream cfg(options.preferencePath); cfg<<"view=terminal\ntextScale=150junk\nalias.1bad=错误名称\n"; }
+    gui::Game malformed(options);
+    CHECK(malformed.textScale==100 && malformed.legacyAlias(1).empty());
+    const std::string oversized="view=terminal\nalias.1="+std::string(128*1024,'z');
+    { std::ofstream cfg(options.preferencePath,std::ios::binary); cfg<<oversized; }
+    gui::Game large(options);
+    CHECK(large.view==gui::View::Office && large.legacyAlias(1).empty());
+    large.setLabels(false);
+    CHECK(large.messageIsError() && std::ifstream(options.preferencePath,std::ios::binary|std::ios::ate).tellg()==std::streamoff(oversized.size()));
     return 0;
 }

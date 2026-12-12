@@ -1,17 +1,17 @@
 set_target_properties(simulator_gui PROPERTIES
-    MACOSX_BUNDLE TRUE OUTPUT_NAME Simulator
+    MACOSX_BUNDLE TRUE OUTPUT_NAME MimiEnterprise
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in"
     MACOSX_BUNDLE_GUI_IDENTIFIER "${simulator_identifier}"
-    MACOSX_BUNDLE_BUNDLE_NAME Simulator
-    MACOSX_BUNDLE_ICON_FILE Simulator.icns
+    MACOSX_BUNDLE_BUNDLE_NAME MimiEnterprise
+    MACOSX_BUNDLE_ICON_FILE MimiEnterprise.icns
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/../Frameworks"
     INSTALL_RPATH_USE_LINK_PATH FALSE)
 target_link_options(simulator_gui PRIVATE "-Wl,-headerpad_max_install_names")
 
-set(icon "${CMAKE_CURRENT_BINARY_DIR}/Simulator.icns")
-set(iconset "${CMAKE_CURRENT_BINARY_DIR}/Simulator.iconset")
+set(icon "${CMAKE_CURRENT_BINARY_DIR}/MimiEnterprise.icns")
+set(iconset "${CMAKE_CURRENT_BINARY_DIR}/MimiEnterprise.iconset")
 add_custom_command(OUTPUT "${icon}"
     COMMAND xcrun swift -module-cache-path "${CMAKE_CURRENT_BINARY_DIR}/swift-cache"
         "${CMAKE_CURRENT_SOURCE_DIR}/macos/MakeIcon.swift" "${CMAKE_CURRENT_SOURCE_DIR}/macos/Simulator.svg" "${iconset}"

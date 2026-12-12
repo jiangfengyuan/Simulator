@@ -6,7 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cstdio>
+#include <climits>
 #include <sstream>
 #include <stdexcept>
 
@@ -93,11 +93,20 @@ void Game::loadPreferences() {
         else if (key == "labels") labels = value != "0";
         else if (key == "lastSlot" && validSlot(value)) lastSlot_=value;
         else if (key == "textScale") {
-            const int scale = std::atoi(value.c_str());
-            if (scale >= 100 && scale <= 200) textScale = std::min(150,scale);
+            long long scale;
+            if (parseInteger(value,scale) && scale >= 100 && scale <= 200 && scale%25==0)
+                textScale = int(scale);
+        } else if(key.compare(0,4,"gfx.")==0) {
+            long long n;
+            if(parseInteger(value,n))
+                graphics.fields([&](const char* k,int& field,int lo,int hi) {
+                    if(key.substr(4)==k && n>=lo && n<=hi) field=int(n);
+                });
         } else if (key.compare(0, 6, "alias.") == 0) {
-            const int id = std::atoi(key.c_str() + 6);
-            if (id > 0 && !value.empty()) legacyAliases_[id] = value;
+            long long id;
+            if (parseInteger(key.substr(6),id) && id > 0 && id <= INT_MAX &&
+                !value.empty() && group::validCompanyName(value))
+                legacyAliases_[static_cast<int>(id)] = value;
         }
     }
 }
@@ -108,6 +117,7 @@ void Game::savePreferences() {
     output<<"textScale="<<textScale<<"\n";
     output<<"motion="<<motion<<"\n";
     output<<"labels="<<labels<<"\n";
+    graphics.fields([&](const char* k,int value,int,int){ output<<"gfx."<<k<<"="<<value<<"\n"; });
     if(!lastSlot_.empty()) output<<"lastSlot="<<lastSlot_<<"\n";
     for(const auto& item:legacyAliases_) output<<"alias."<<item.first<<"="<<item.second<<"\n";
     std::string error;
@@ -124,8 +134,8 @@ bool Game::open(std::string& error) {
     return true;
 }
 
-bool Game::create(const std::string& sector, std::string& error) {
-    if (!session_.create(savePath_, sector, error)) {
+bool Game::create(const std::string& sector, std::string& error, const std::string& name) {
+    if (!session_.create(savePath_, sector, error, trim(name))) {
         notify(error, true);
         return false;
     }
@@ -138,11 +148,10 @@ void Game::opened() {
     pending_.reset();
     hasLastCommand_ = false;
     selectedCompany = 1;
-    selectedSector = state().companies.front().sector;
+    selectedSector = company(1)->sector;
     page = Page::Dashboard;
     resourceUnit=0;
     terms = group::Terms();
-    orderKind = "standard";
     if(options_.rememberSlot && validSlot(slot_) && lastSlot_!=slot_) {
         lastSlot_=slot_;
         savePreferences();
@@ -197,7 +206,6 @@ void Game::preview(const group::Command& command) {
     lastCommand_ = command;
     hasLastCommand_ = true;
     pending_.reset(new play::Preview(session_.preview(command)));
-    previewRisk_=pending_->effects().endOfWeek.risk;
     if (pending_->effects().allowed) notify("已更新预览");
     else notify(pending_->effects().reason, true);
 }
@@ -227,7 +235,6 @@ int Game::counterPrice(const std::string& kind) const {
 }
 
 void Game::previewOrder(const std::string& kind) {
-    orderKind = kind;
     preview(order(kind));
 }
 
@@ -238,7 +245,6 @@ bool Game::requote(std::string& error) {
         return false;
     }
     pending_.reset(new play::Preview(session_.preview(lastCommand_)));
-    previewRisk_=pending_->effects().endOfWeek.risk;
     if (!pending_->effects().allowed) {
         error = pending_->effects().reason;
         notify(error, true);
@@ -327,7 +333,7 @@ void Game::setView(View next) {
 }
 
 void Game::setTextScale(int percent) {
-    textScale = std::max(100, std::min(150, percent));
+    textScale = std::max(100, std::min(200, percent));
     savePreferences();
 }
 

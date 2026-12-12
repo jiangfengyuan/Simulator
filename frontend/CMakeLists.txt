@@ -13,7 +13,11 @@ endif()
 
 add_executable(simulator_gui
     main.cpp
+    options.cpp
     app.cpp
+    journal.cpp
+    display.cpp
+    graphics_check.cpp
     acceptance.cpp
     game.cpp
     files.cpp
@@ -37,7 +41,18 @@ add_executable(simulator_gui
     records.cpp
     dialogs.cpp
 )
-target_link_libraries(simulator_gui PRIVATE group_session sim_sqlite SDL3::SDL3 SDL3_ttf::SDL3_ttf)
+set_target_properties(simulator_gui PROPERTIES OUTPUT_NAME MimiEnterprise)
+if(WIN32)
+    find_program(MIMI_PWSH NAMES pwsh.exe powershell.exe REQUIRED)
+    set(icon "${CMAKE_CURRENT_BINARY_DIR}/MimiEnterprise.ico")
+    add_custom_command(OUTPUT "${icon}"
+        COMMAND "${MIMI_PWSH}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/icon.ps1" "${icon}"
+        DEPENDS tools/icon.ps1 macos/Simulator.svg VERBATIM)
+    configure_file(brand.rc.in MimiEnterprise.rc @ONLY)
+    target_sources(simulator_gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/MimiEnterprise.rc" "${icon}")
+endif()
+include(graphics/graphics.cmake)
+target_link_libraries(simulator_gui PRIVATE group_session sim_sqlite SDL3::SDL3 SDL3_ttf::SDL3_ttf mimi_graphics)
 target_include_directories(simulator_gui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 if(MSVC)
     target_link_options(simulator_gui PRIVATE /SUBSYSTEM:WINDOWS,10.00 /ENTRY:wmainCRTStartup)
@@ -47,7 +62,7 @@ target_compile_definitions(simulator_gui PRIVATE SIMULATOR_VERSION="${PROJECT_VE
     SIMULATOR_IDENTIFIER="${simulator_identifier}")
 
 if(BUILD_TESTING)
-    add_executable(gui_session_test ../tests/gui_session_test.cpp game.cpp)
+    add_executable(gui_session_test ../tests/gui_session_test.cpp game.cpp options.cpp)
     target_include_directories(gui_session_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(gui_session_test PRIVATE group_session sim_sqlite)
     add_test(NAME gui_session_test COMMAND "${CMAKE_COMMAND}"

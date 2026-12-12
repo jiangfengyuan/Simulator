@@ -81,7 +81,7 @@ void App::centerMap() {
 void App::place(Place where,bool keepParent) {
     // Direct jumps start a new route. Entering a location keeps the parent's
     // framing, in proportions so a resize while indoors still restores it.
-    if(keepParent) parents_.push_back({map_.where,zoom_,panX_/W(),panY_/(bottom()-top())});
+    if(keepParent) parents_.push_back({map_.where,zoom_,panX_/mapWidth(),panY_/(bottom()-top())});
     else parents_.clear();
     map_.where=where;
     if(where!=Place::City && where!=Place::World) map_.region=0;
@@ -98,7 +98,7 @@ void App::leavePlace() {
         parents_.pop_back();
         map_.where=parent.where;
         centerMap();zoom_=parent.zoom;
-        shiftMap(parent.panX*W(),parent.panY*(bottom()-top()));
+        shiftMap(parent.panX*mapWidth(),parent.panY*(bottom()-top()));
         arrived_=SDL_GetTicks();
         setView(View::Office);
         return;
@@ -167,14 +167,14 @@ void App::visit(int index) {
 }
 
 void App::shiftMap(float dx,float dy) {
-    const float maxX=(zoom_-1)*W()*.5f,maxY=(zoom_-1)*(bottom()-top())*.5f;
+    const float maxX=(zoom_-1)*mapWidth()*.5f,maxY=(zoom_-1)*(bottom()-top())*.5f;
     panX_=std::max(-maxX,std::min(maxX,panX_+dx));
     panY_=std::max(-maxY,std::min(maxY,panY_+dy));
 }
 void App::zoom(float step,float x,float y) {
-    const float next=std::max(1.f,std::min(2.15f,zoom_+step));
+    const float next=std::max(1.f,std::min(3.35f,zoom_+step));
     const float mult=next/zoom_;
-    panX_=(panX_+W()/2-x)*mult-W()/2+x;
+    panX_=(panX_+mapWidth()/2-x)*mult-mapWidth()/2+x;
     const float cy=(top()+bottom())*.5f;
     panY_=(panY_+cy-y)*mult-cy+y;
     zoom_=next;
@@ -232,44 +232,61 @@ void App::spatialView() {
     map_.danger=risk_.company!=0;
     map_.pendingManager=!desk_.proposals.empty()&&desk_.proposals.front().needsApproval&&!c->approved&&!c->dismissed;
     map_.contractCount=int(std::count_if(s.contracts.begin(),s.contracts.end(),[c](const group::Contract& x){return x.unit==c->id;}));
+    const float viewW=mapWidth();
     const float height=bottom()-top(),centerY=top()+height/2;
     // Bound the unzoomed camera on both axes. Even a portrait or ultrawide
     // window must have a reachable pin for every destination at reset.
-    const float targetW=std::min(W(),height*2.48f);
-    const float targetH=std::min(height,W()*.56f);
+    const float targetW=std::min(viewW,height*2.20f);
+    const float targetH=std::min(height,viewW*(world?.52f:.605f));
     const Uint64 elapsed=SDL_GetTicks()-arrived_;
-    const float ease=game_->motion && !acceptance_ && elapsed<240?1.f-float(elapsed)/240.f:0;
-    const float entry=1.f+.046f*ease*ease;
+    const float ease=game_->motion && !acceptance_ && game_->graphics.transition && elapsed<450?1.f-float(elapsed)/450.f:0;
+    const float entry=1.f+.11f*ease*ease;
     const float artW=targetW*zoom_*entry,artH=targetH*zoom_*entry;
-    const float left=(W()-artW)/2+panX_,y0=centerY-artH/2+panY_;
+    const float left=(viewW-artW)/2+panX_,y0=centerY-artH/2+panY_;
     const float kx=artW/1280,ky=artH/620;
-    const Rect viewport{0,top(),W(),height};
+    const Rect viewport{0,top(),viewW,height};
     r.clip(viewport);
-    r.gradient(0,top(),W(),height,world?Deep:rgb(36,83,87),Navy);
+    r.gradient(0,top(),viewW,height,world?Deep:rgb(36,83,87),Navy);
     const int count=placeCount(map_.where);
     struct Pin {float x=0,y=0,w=0,h=0,cx=0,cy=0;bool active=false,important=false;};
     std::array<Pin,8> pins{};
     map_.highlight=-1;
-    float ph=big()?45.f:38.f;
+    float ph=big()?38.f:32.f;
     for(int n=0;n<count;++n) {
         auto& pin=pins[n];
         const auto dest=target(map_,n);
         const auto loc=location(map_,n);
         const float cx=left+loc.x*kx,cy=y0+loc.y*ky;
-        const float pw=std::max(big()?140.f:118.f,float(r.measure(dest.name,15,0,true).width)+67);
+        const float pw=std::min(viewW*.226f,std::max(100.f,float(r.measure(dest.name,14,0,true).width)+54));
         float px=cx,py=cy-ph-(world?17.f:23.f);
         if(room) {
             const auto other=location(map_,1-n);
             const bool leftSide=loc.x==other.x?n==0:loc.x<other.x;
-            const float shift=std::min(W()*.135f,175.f);
+            const float shift=std::min(viewW*.135f,175.f);
             px+=leftSide?-shift:shift;
             py=cy-ph-37;
         }
+        if(park || city) {
+            const float outer=(cx<viewW*.47f?-1.f:1.f);
+            px=cx+outer*std::min(.135f*viewW,loc.width*kx*.6f);
+            py=cy-ph-(park?65.f:38.f);
+            if(park && n==3) py=cy+38;
+        }
         if(building) py=n==0?cy-ph-67:cy+37;
         if(py<top()+66 && cy>top()+31) py=cy+18;
-        if(cy<top()-10 || cy>bottom()+10 || cx<1 || cx>W()-1) continue;
-        px=std::max(pw/2+9,std::min(W()-pw/2-9,px));
+        if(cy<top()-10 || cy>bottom()+10 || cx<1 || cx>viewW-1) continue;
+        px=std::max(pw/2+9,std::min(viewW-pw/2-9,px));
         py=std::max(top()+63,std::min(bottom()-ph-64,py));
+        // Keep the label visually linked to the projected target, even when
+        // the book is resized. Prefer the closest free vertical slot.
+        for(int pass=0;pass<12;++pass) {
+            float candidate=py+((pass+1)/2)*(pass%2?-1.f:1.f)*(ph+5);
+            if(candidate<top()+61 || candidate+ph>bottom()-63) continue;
+            bool free=true;
+            for(int j=0;j<n;++j) if(pins[j].w && std::abs(pins[j].x-px)<(pins[j].w+pw)/2+4 &&
+                std::abs(pins[j].y-candidate)<ph+4) free=false;
+            if(free) {py=candidate;break;}
+        }
         const float hw=std::max(43.f,loc.width*kx),hh=loc.height*ky;
         const float begin=loc.cap>0?cy+(loc.foot+loc.cap)*ky-hh:cy-hh*.66f;
         const Rect object{cx-hw/2,begin,hw,hh};
@@ -279,8 +296,33 @@ void App::spatialView() {
         if(over) map_.highlight=n;
     }
     r.landscape({left,y0,artW,artH},viewport,map_,clock());
-    r.gradient(0,top(),W(),76,alpha(Night,103),alpha(Night,0));
-    r.gradient(0,bottom()-93,W(),93,alpha(Night,0),alpha(Night,103));
+    if(!surface_->native() && !world) {
+        // Keep the same weather and clock controls on the low memory path.
+        // All decoration stays below the pins and management book.
+        const int weather=gfx::skyFor(game_->graphics.weather,s.week);
+        const float hour=sunHour();
+        const float light=std::min(1.f,std::max(0.f,std::min(hour-5,20-hour)/3));
+        r.rectangle(0,top(),viewW,height,alpha(rgb(15,28,59),int((1-light)*161)));
+        if(hour>16.5f && hour<20) r.gradient(0,top(),viewW,height,
+            alpha(rgb(247,156,79),65),alpha(Honey,0));
+        if(weather==2) r.gradient(0,top(),viewW,height,alpha(White,105),alpha(White,35));
+        if(park || city) {
+            if(gfx::seasonOf(s.week)==2) r.rectangle(0,top(),viewW,height,alpha(rgb(185,107,47),22));
+            if(gfx::seasonOf(s.week)==3) r.rectangle(0,top(),viewW,height,alpha(White,30));
+            if(weather>=3) {
+                const bool snow=weather==4;
+                const float sec=clock();
+                for(int i=0;i<186;++i) {
+                    const float yy=std::fmod(i*317.4f+sec*(snow?42:375),height);
+                    const float xx=std::fmod(i*451.8f+viewW-yy*.13f,viewW);
+                    if(snow) r.dot(xx,top()+yy,1.72f,alpha(White,148));
+                    else r.line(xx,top()+yy,xx-1.35f,top()+yy+9,alpha(White,76),1);
+                }
+            }
+        }
+    }
+    r.gradient(0,top(),viewW,76,alpha(Night,103),alpha(Night,0));
+    r.gradient(0,bottom()-93,viewW,93,alpha(Night,0),alpha(Night,103));
     // Labels and hit rectangles share the projected object, including after pan/zoom.
     for(int j=0;j<count;++j) {
         const auto& p=pins[j];if(!p.w) continue;
@@ -303,14 +345,14 @@ void App::spatialView() {
         r.dot(p.cx,p.cy,8,White,1.6f);
         r.dot(p.cx,p.cy,4.5f,p.active||p.important?Gold:Mint);
         if(p.active || (world && p.important)) r.dot(p.cx,p.cy,13+std::sin(clock()*2)*2,alpha(White,192),1.4f);
-        r.shadow(x,y,p.w,p.h,10,65);r.round(x,y,p.w,p.h,10,bg);
-        r.round(x,y,p.w,p.h,10,p.active?White:alpha(Paper,180),p.active?2.f:1.f);
-        r.icon(dest.icon,x+19,y+p.h/2,19,p.active||p.important?Ink:Honey);
-        r.label(dest.name,x+34,y+p.h/2,p.w-57,15,fg,Align::Center,true);
-        if(!big()) r.label(to_string(j+1),x+p.w-20,y+p.h/2,16,11,p.active||p.important?Brass:Dim,Align::Center,true);
+        r.shadow(x,y,p.w,p.h,5,49);r.round(x,y,p.w,p.h,5,bg);
+        r.round(x,y,p.w,p.h,5,p.active?White:alpha(Paper,180),p.active?2.f:1.f);
+        r.icon(dest.icon,x+16,y+p.h/2,17,p.active||p.important?Ink:Honey);
+        r.label(dest.name,x+29,y+p.h/2,p.w-(big()?34.f:49.f),14,fg,Align::Center,true);
+        if(!big()) r.label(to_string(j+1),x+p.w-18,y+p.h/2,16,11,p.active||p.important?Brass:Dim,Align::Center,true);
         if(warn) {r.dot(x+p.w-3,y+3,9,Warn);r.label("!",x+p.w-10,y+3,14,11,White,Align::Center,true);}
     }
-    if(ease>0) r.rectangle(0,top(),W(),height,alpha(Night,int(82*ease*ease)));
+    if(ease>0) r.rectangle(0,top(),viewW,height,alpha(Night,int(82*ease*ease)));
     r.clearClip();
     const float edge=18,ty=top()+14;
     const float control=big()?47.f:42.f;
@@ -319,7 +361,8 @@ void App::spatialView() {
     const auto& market=markets()[map_.region];
     float crumbX=edge;
     auto crumb=[&](const std::string& name,Icon icon,bool here,Action act) {
-        const float width=float(r.measure(name,14,0,true).width)+50;
+        if((building || room) && viewW<990 && name!=buildingName(map_.building) && name!="企业园区" && !here) return;
+        const float width=std::min(float(r.measure(name,14,0,true).width)+50,(viewW-210)/3);
         button(name,crumbX,ty,width,control,std::move(act),here?Style::Gold:Style::Glass,icon,false,14);
         crumbX+=width+7;
     };
@@ -328,25 +371,25 @@ void App::spatialView() {
     if(!world && !city) crumb("企业园区",Icon::Buildings,park,[this]{place(Place::Campus);});
     if(building || room) crumb(buildingName(map_.building),Icon::Briefcase,building,[this]{place(Place::Building);});
     if(room) crumb(roomName(map_.room,map_.workshop),Icon::Desk,true,[this]{centerMap();});
-    if(park) button("我的办公桌",W()-edge-161,ty,161,control,[this]{place(Place::Desk);},Style::Glass,Icon::Desk);
-    else button(world?"返回园区":city?"返回世界":building?"返回园区":"返回楼层",W()-edge-147,ty,147,control,[this]{
+    if(park) button("我的办公桌",viewW-edge-161,ty,161,control,[this]{place(Place::Desk);},Style::Glass,Icon::Desk);
+    else button(world?"返回园区":city?"返回世界":building?"返回园区":"返回楼层",viewW-edge-147,ty,147,control,[this]{
             if(map_.where==Place::World) place(Place::Campus);else leavePlace();
         },Style::Glass,Icon::Left);
     const float foot=bottom()-control-17;
-    iconButton(Icon::Pin,game_->labels?"收起地名":"显示地名",W()-edge-4*control-21,foot,control,
+    iconButton(Icon::Pin,game_->labels?"收起地名":"显示地名",viewW-edge-4*control-21,foot,control,
                [this]{game_->setLabels(!game_->labels);},game_->labels?Style::Glass:Style::Gold);
-    iconButton(Icon::Minus,"缩小地图",W()-edge-3*control-13,foot,control,[this]{zoom(-.22f,W()/2,(top()+bottom())/2);},Style::Glass,zoom_<=1.001f);
-    iconButton(Icon::Refresh,"复位镜头",W()-edge-2*control-6,foot,control,[this]{centerMap();},Style::Glass);
-    iconButton(Icon::Plus,"放大地图",W()-edge-control,foot,control,[this]{zoom(.22f,W()/2,(top()+bottom())/2);},Style::Glass,zoom_>=2.149f);
+    iconButton(Icon::Minus,"缩小地图",viewW-edge-3*control-13,foot,control,[this]{zoom(-.22f,mapWidth()/2,(top()+bottom())/2);},Style::Glass,zoom_<=1.001f);
+    iconButton(Icon::Refresh,"复位镜头",viewW-edge-2*control-6,foot,control,[this]{centerMap();},Style::Glass);
+    iconButton(Icon::Plus,"放大地图",viewW-edge-control,foot,control,[this]{zoom(.22f,mapWidth()/2,(top()+bottom())/2);},Style::Glass,zoom_>=3.349f);
     if(city) {
         button("当地行业",edge,foot,146,control,[this]{showDialog(Dialog::Market);},Style::Primary,Icon::Globe);
         button("回到总部",edge+155,foot,145,control,[this]{place(Place::Campus);},Style::Glass,Icon::Sail);
-    } else if(park) {
+    } else if(park && !bookWidth()) {
         const bool risk=map_.danger;
         const std::string text=s.ended?"查看挑战结果":risk?"业务 #"+to_string(risk_.company)+" 预计缺 "+cash(risk_.shortfall):
             !map_.owned?"查看投资权益":
             map_.signedOrder?"已签约  ·  查看合同":map_.pendingManager?"经理提案待审批":"本周订单待洽谈";
-        const float width=std::min(W()*.39f,float(r.measure(text,14,0,true).width)+83);
+        const float width=std::min(viewW*.39f,float(r.measure(text,14,0,true).width)+83);
         button(text,edge,foot,width,control,[this,risk]{
             if(risk && !game_->state().ended) {
                 selectCompany(risk_.company);amount_=risk_.shortfall;navigate(Page::Finance);
@@ -358,7 +401,7 @@ void App::spatialView() {
         button("经理来信",edge+width+8,foot,134,control,[this]{navigate(Page::Manager);},Style::Glass,Icon::Mail,false,14);
     } else if(world) {
         const auto& port=markets()[map_.highlight<0?map_.region:map_.highlight];
-        const float width=std::min(W()-2*edge-control*4-42,big()?710.f:580.f);
+        const float width=std::min(viewW-2*edge-control*4-42,big()?710.f:580.f);
         std::string industries;
         for(const char* id:port.sectors) {
             if(!industries.empty()) industries+="   /   ";
@@ -371,8 +414,8 @@ void App::spatialView() {
         r.label(area,edge+46,foot+control*.5f,split-48,14,Honey,Align::Left,true);
         r.rectangle(edge+split,foot+6,1,control-12,alpha(White,90));
         r.label(industries,edge+split+16,foot+control*.5f,width-split-30,14,White);
-    } else {
-        const float h=row(148),cw=std::min(W()*.245f,big()?310.f:266.f);
+    } else if(!bookWidth()) {
+        const float h=row(148),cw=std::min(viewW*.245f,big()?310.f:266.f);
         const float yy=bottom()-h-17;
         r.round(edge,yy,cw,h,12,alpha(Night,220));
         r.round(edge,yy,cw,h,12,alpha(White,57),1);
@@ -387,11 +430,22 @@ void App::spatialView() {
             r.label(values[i],edge+cw*.44f,cy,cw*.56f-16,14,White,Align::Right,true);
         }
     }
-    if(!world && !big() && W()>1140) {
-        const std::string hint=zoom_>1.01f && map_.highlight<0?"拖动平移   ·   滚轮缩放   ·   0 复位":activity(map_);
-        float width=float(r.measure(hint,13).width)+38;
-        r.round(W()/2-width/2,foot+4,width,34,17,alpha(Night,182));
-        r.label(hint,W()/2-width/2,foot+21,width,13,White,Align::Center);
+    if(bookWidth()) {
+        journal(viewW);
+        if(!world && !city) {
+            const auto label=std::string(gfx::seasonName(gfx::seasonOf(s.week)))+"季  ·  "+
+                gfx::skyName(gfx::skyFor(game_->graphics.weather,s.week))+"   "+(sunHour()<10?"0":"")+
+                to_string(int(sunHour()))+":"+(int(sunHour()*60)%60<10?"0":"")+to_string(int(sunHour()*60)%60);
+            button(label,edge,foot,183,control,[this]{graphicTab_=1;showDialog(Dialog::Settings);},Style::Glass,Icon::Sun);
+            if(viewW>790 && map_.highlight>=0)
+                r.label(activity(map_),220,foot+control*.5f,viewW-440,13,White,Align::Center,true);
+        }
+    } else {
+        const float px=viewW-65;
+        iconButton(Icon::Book,"本周管理簿",px,ty+control+10,44,[this]{
+            if(haveSpace_) {game_->graphics.panels=1;game_->storeDisplay();centerMap();}
+            else showDialog(Dialog::Journal);
+        },Style::Glass);
     }
 }
 } // namespace gui

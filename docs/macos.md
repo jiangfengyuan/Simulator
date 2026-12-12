@@ -1,6 +1,6 @@
 # Apple 芯片 Mac 的构建、试玩与恢复
 
-Simulator 0.3.0 沿用 C++14、内置 SQLite、SDL 3.2.16 与 SDL_ttf 3.2.2。GUI 指定 Metal。工程版本来自根目录 `CMakeLists.txt`，应用标识是 `com.jiangfengyuan.Simulator`。`11.0` 是本次 Mach-O 的部署目标。支持范围只按实际系统和设备记录。
+MimiEnterprise 0.4.0 使用 C++14 经营内核、内置 SQLite、SDL 3.2.16 和 SDL_ttf 3.2.2。原生 Metal 层单独使用 Objective-C++20。MetalFX 按系统和设备支持情况启用，`--compat` 可切换至 SDL3 的 Metal 二维路径。工程版本来自根目录 `CMakeLists.txt`，应用标识是 `com.jiangfengyuan.Simulator`。`11.0` 是本次 Mach-O 的部署目标。支持范围只按实际系统和设备记录。
 
 ## 开发构建
 
@@ -24,7 +24,7 @@ python3 frontend/tools/validate_assets.py
 cmake --preset mac-arm64-gui
 cmake --build --preset mac-arm64-gui --parallel
 ctest --preset mac-arm64-gui --output-on-failure
-app=build/mac-arm64-gui/frontend/Simulator.app
+app=build/mac-arm64-gui/frontend/MimiEnterprise.app
 python3 scripts/package-macos.py verify "$app"
 open "$app"
 ```
@@ -42,7 +42,7 @@ Finder 中打开「前往 → 前往文件夹」，输入 `~/Library/Application
 - `gui-<槽名>.sqlite3` 保存进度和分支。`simulator_gui.cfg` 记录显示偏好及最近槽。重开后点「继续经营」。手动截图在 `Screenshots`，默认验收数据在独立的 `Acceptance` 子目录。
 - `--save` 指定已有文件或新游戏目标。列表、分支与对照跟随指定文件所在目录。`--preferences` 指定独立的 `.cfg`，`--output-dir` 指定截图及验收目录。Windows 图形版和两个平台的命令行客户端沿用原工作目录约定。
 - 交换或升级前，关闭所有读写该存档的窗口，备份整个数据目录。若有 `-journal`、`-shm`、`-wal` 等文件，保留它们与主库，先用原客户端在副本上恢复并正常退出。不要删除日志或只传主文件。
-- 在「读取存档 → 导入副本…」选择已关闭的集团档或经典 `.sav`。也可执行 `"$app/Contents/MacOS/Simulator" --import "$old" --slot migrated`，槽名须未使用。源文件只读，集团分支保留原来的来源。不要用 `--save` 直接试玩唯一的旧档。
+- 在「读取存档 → 导入副本…」选择已关闭的集团档或经典 `.sav`。也可执行 `"$app/Contents/MacOS/MimiEnterprise" --import "$old" --slot migrated`，槽名须未使用。源文件只读，集团分支保留原来的来源。不要用 `--save` 直接试玩唯一的旧档。
 
 下面的可选工具只处理指定目录顶层的 `.sav`、`.sqlite3`、`.sqlite`、`.db`、`.cfg`，包含分支与偏好，截图与子目录另行保存。给每次操作使用新的目标。工具会检查副本的经典档 CRC、SQLite 标识与完整性、外键及逐文件 SHA-256，并拒绝同名目录、残留日志、文件变化和不完整备份。
 
@@ -76,7 +76,7 @@ python3 scripts/save-backup.py restore "$work/before" --output "$work/restored"
 
 ## 打包与签名
 
-- **A · 开发构建**。上方生成 `Simulator.app`。本地 ad hoc 签名验证包完整性。
+- **A · 开发构建**。上方生成 `MimiEnterprise.app`。本地 ad hoc 签名验证包完整性。
 - **B · 受控内部测试**。以下命令输出源码 ZIP、应用 ZIP 与 SHA-256。用 `ditto` 解压应用保留权限和 Framework 链接。确认「应用程序」中没有待保留的同名版本后再移动应用。下载到其他 Mac 时 Gatekeeper 可能阻止 ad hoc 包启动。保留系统安全设置。
 - **C · 公开发行**。仅在另行授权、验收完成且持有 Developer ID Application 和钥匙串公证配置后执行。任何存档差异、依赖缺失或关键测试失败均应阻止候选版分发。
 
@@ -102,18 +102,23 @@ ditto -x -k out/*-source.zip "$src"
 
 ```sh
 root="$(mktemp -d)"
-exe="$app/Contents/MacOS/Simulator"
+exe="$app/Contents/MacOS/MimiEnterprise"
 "$exe" --acceptance --output-dir "$root/acceptance"
-python3 tests/macos_desktop.py out/*-internal-adhoc.zip --output-dir "$root/offline"
+python3 tests/macos_desktop.py out/*-internal-adhoc.zip --graphics --output-dir "$root/offline"
 "$exe" --benchmark --output-dir "$root/performance" --sample-seconds 300
 ```
 
 `tests/macos_desktop.py` 仅用于可信本地构建。它使用 `sandbox-exec` 禁止进程联网和写入应用包或真实玩家目录，另建模拟 HOME、工作目录和应用副本。可附加 `--previous-classic` 和 `--previous-group` 指向旧版本机客户端，自动生成升级前测试档并验证回退。旧系统或无沙盒工具时需另做断网实测。
 
+- `--graphics` 运行三维沙盘、三种画质策略和设备支持的重建器，校验 Metal 后端、帧计数和截图像素。构建期间 `metal_shaders` 测试会尝试编译两种着色器。缺少 Metal 编译工具时会明确跳过。
 - 可选 `--windows-seed exchange/seed` 需要 Windows 原生程序由上述双向流程生成的测试目录。GUI 会导入新槽、重开，再逐表检查 12 张表和源档摘要。
 - 可选 `--applications` 额外在 `/Applications` 下新建临时子目录并通过 LaunchServices 启动两次，检查资源、用户路径、进度及签名，结束后清理临时副本。需要该目录写权限。LaunchServices 测试使用独立模拟 HOME，与之前沙盒断网测试分开。保留 Finder 双击的人工验收。
 
 性能程序生成专用 108 周档，依次记录办公室、世界地图及长周报的帧间隔 P95、绘制到提交的耗时 P95、CPU 时间占单核的百分比、常驻内存与最小化后的绘制频率，另切换 24 次并回看首周。静态页面等待事件时，帧间隔包含空闲等待。窗口状态不符会返回失败。`performance-incomplete.csv` 只供诊断。
+
+## 0.3 版的历史记录
+
+以下数据来自旧版的 SDL3 Metal 绘制路径。0.4 原生 Metal、光追和 MetalFX 需按上面的命令重新验收。
 
 2026-12-12 在 macOS 27.3、Apple Clang 21、SDK 27.2、CMake 3.28.2 和 2× 屏上验证了 arm64、Metal、中文渲染、900×600 逻辑窗口、100% 与 150% 文字、重复结算保护、独立窗口过期操作和应用替换。输入法组合、光标位置、焦点及快捷键由 SDL 事件驱动，复制粘贴使用隔离剪贴板。还需手测系统拼音候选窗、剪贴板、触控板、外接屏拖动、睡眠唤醒和 Finder 双击。锁屏桌面没有完成最小化测试。macOS 15.8.3 的原生 CI 验证了构建与无窗口回归，未据此推断 Metal 实机表现。
 

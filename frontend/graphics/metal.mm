@@ -1,0 +1,407 @@
+// Apple Silicon. The interface and the miniature share one CAMetalLayer.
+// All GPU references live on one serial queue. Only per-frame CPU uploads need
+// a ring, static geometry and history textures are retained by the commands.
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
+#import <MetalFX/MetalFX.h>
+#include <SDL3/SDL_metal.h>
+#include <cstring>
+#include <stdexcept>
+#include <sys/sysctl.h>
+#include "scene.hpp"
+#include "library.h"
+
+namespace gui { namespace gfx {
+namespace {
+using Cmd=id<MTLCommandBuffer>;
+using Tex=id<MTLTexture>;
+using Buf=id<MTLBuffer>;
+using Pipe=id<MTLRenderPipelineState>;
+using Pass=id<MTLRenderCommandEncoder>;
+constexpr auto display=MTLPixelFormatBGRA8Unorm;
+constexpr auto hdrColour=MTLPixelFormatRGBA16Float;
+constexpr auto velocity=MTLPixelFormatRG16Float;
+constexpr auto zformat=MTLPixelFormatDepth32Float;
+static_assert(sizeof(SDL_Vertex)==32 && sizeof(int)==4,"Metal UI layout");
+
+void require(bool ok,const char* what,NSError* err=nil) {
+    if(!ok) throw std::runtime_error(std::string("Metal · ")+what+
+        (err?" · "+std::string(err.localizedDescription.UTF8String):""));
+}
+void finish(Cmd cmd) {
+    if(!cmd) return;
+    [cmd waitUntilCompleted];
+    require(cmd.status==MTLCommandBufferStatusCompleted,"GPU",cmd.error);
+}
+struct Slot {
+    Cmd last=nil;
+    Buf vertices=nil,indices=nil,mask=nil;
+};
+struct AppleView {
+    SDL_MetalView view=nullptr;
+    ~AppleView() { if(view) SDL_Metal_DestroyView(view); }
+};
+struct Metal final : Device {
+    AppleView host;
+    CAMetalLayer* layer=nil;
+    id<MTLDevice> gpu=nil;
+    id<MTLCommandQueue> queue=nil;
+    id<MTLDepthStencilState> depthTest=nil;
+    id<MTLAccelerationStructure> acceleration=nil;
+    id<MTLFXTemporalScaler> scaler=nil;
+    Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,resolve=nil,finalPass=nil;
+    Buf world=nil,ids=nil;
+    Tex glyph=nil,shadows=nil,raw=nil,motion=nil,depth=nil,history[2]={nil,nil};
+    Slot frames[3];
+    unsigned next=0;
+    Scene scene;
+
+    explicit Metal(SDL_Window*,Telemetry&);
+    ~Metal() override {
+        for(auto& f:frames) [f.last waitUntilCompleted];
+    }
+    SDL_Surface* render(Frame&,Telemetry&,bool) override;
+    void present() override {} // presentDrawable is encoded before commit
+    Pipe pipeline(id<MTLLibrary>,NSString*,NSString*,MTLPixelFormat,bool=false,bool=false,bool=false);
+    Tex texture(MTLPixelFormat,int,int,MTLTextureUsage extra=MTLTextureUsageUnknown);
+    void targets(Telemetry&);
+    void drawModel(Cmd,const Frame&,Telemetry&);
+    void upload(Slot&,Cmd,Frame&);
+    void compose(Slot&,Cmd,Tex,const Frame&,Telemetry&);
+    void geometry(Cmd,Telemetry&);
+    void triangles(Pass,Pipe,Telemetry&);
+    void uploadBytes(Buf& buf,const void* data,NSUInteger bytes) {
+        if(!bytes) return;
+        if(!buf || buf.length<bytes)
+            buf=[gpu newBufferWithLength:(bytes+4095)&~NSUInteger(4095) options:MTLResourceStorageModeShared];
+        require(buf!=nil,"shared buffer");
+        std::memcpy(buf.contents,data,bytes);
+    }
+};
+
+Pipe Metal::pipeline(id<MTLLibrary> lib,NSString* vs,NSString* ps,MTLPixelFormat fmt,
+                     bool z,bool mv,bool alpha) {
+    MTLRenderPipelineDescriptor* p=[MTLRenderPipelineDescriptor new];
+    p.label=ps?:vs;
+    p.vertexFunction=[lib newFunctionWithName:vs];
+    if(ps) p.fragmentFunction=[lib newFunctionWithName:ps];
+    require(p.vertexFunction && (!ps || p.fragmentFunction),p.label.UTF8String);
+    auto a=p.colorAttachments[0];
+    a.pixelFormat=fmt;
+    if(mv) p.colorAttachments[1].pixelFormat=velocity;
+    if(z) p.depthAttachmentPixelFormat=zformat;
+    if(alpha) {
+        a.blendingEnabled=YES;
+        a.sourceRGBBlendFactor=MTLBlendFactorSourceAlpha;
+        a.destinationRGBBlendFactor=MTLBlendFactorOneMinusSourceAlpha;
+        a.sourceAlphaBlendFactor=MTLBlendFactorOne;
+        a.destinationAlphaBlendFactor=MTLBlendFactorOneMinusSourceAlpha;
+    }
+    NSError* err=nil;
+    Pipe result=[gpu newRenderPipelineStateWithDescriptor:p error:&err];
+    require(result!=nil,p.label.UTF8String,err);
+    return result;
+}
+
+Tex Metal::texture(MTLPixelFormat fmt,int w,int h,MTLTextureUsage extra) {
+    auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt width:w height:h mipmapped:NO];
+    d.storageMode=MTLStorageModePrivate;
+    d.usage=MTLTextureUsage(MTLTextureUsageShaderRead|extra|
+        (fmt==MTLPixelFormatR8Unorm?0:MTLTextureUsageRenderTarget));
+    Tex t=[gpu newTextureWithDescriptor:d];
+    require(t!=nil,"texture");
+    return t;
+}
+
+Metal::Metal(SDL_Window* window,Telemetry& meter) {
+    @autoreleasepool {
+        gpu=MTLCreateSystemDefaultDevice();
+        require(gpu!=nil,"MTLCreateSystemDefaultDevice");
+        host.view=SDL_Metal_CreateView(window);
+        require(host.view!=nullptr,SDL_GetError());
+        layer=(__bridge CAMetalLayer*)SDL_Metal_GetLayer(host.view);
+        require(layer!=nil,"CAMetalLayer");
+        layer.device=gpu;layer.pixelFormat=display;
+        layer.framebufferOnly=NO;
+        queue=[gpu newCommandQueue];
+        require(queue!=nil,"command queue");
+        auto& c=meter.caps;
+        c.api="Metal";c.gpu=gpu.name.UTF8String;
+        c.memoryMiB=float(gpu.recommendedMaxWorkingSetSize)/1048576.f;
+        c.uma=gpu.hasUnifiedMemory;
+        c.driver=NSProcessInfo.processInfo.operatingSystemVersionString.UTF8String;
+        char brand[256]={};size_t size=sizeof(brand)-1;
+        c.cpu=sysctlbyname("machdep.cpu.brand_string",brand,&size,nullptr,0)==0?brand:"Apple Silicon";
+        if(@available(macOS 13.0,*)) c.filters[5]=[MTLFXTemporalScalerDescriptor supportsDevice:gpu];
+        NSError* err=nil;
+        auto opts=[MTLCompileOptions new];
+        auto src=[NSString stringWithUTF8String:metalSource];
+        id<MTLLibrary> lib=nil;
+        if(@available(macOS 12.0,*)) {
+            if(gpu.supportsRaytracing && gpu.supportsRaytracingFromRender) {
+                opts.preprocessorMacros=@{@"MIMI_METAL_RAYS":@1};
+                lib=[gpu newLibraryWithSource:src options:opts error:&err];
+                if(lib) try {
+                    trace=pipeline(lib,@"buildingVS",@"tracePS",hdrColour,true,true);
+                    c.ray=true;
+                } catch(const std::exception& e) { c.reason=e.what(); }
+                if(!lib && err) c.reason=err.localizedDescription.UTF8String;
+            }
+        }
+        if(!lib) {
+            opts.preprocessorMacros=@{};
+            lib=[gpu newLibraryWithSource:src options:opts error:&err];
+        }
+        require(lib!=nil,"shader library",err);
+        hud=pipeline(lib,@"hudVS",@"hudPS",display,false,false,true);
+        shadow=pipeline(lib,@"shadowVS",nil,MTLPixelFormatInvalid,true);
+        buildings=pipeline(lib,@"buildingVS",@"buildingPS",hdrColour,true,true);
+        resolve=pipeline(lib,@"planeVS",@"resolvePS",hdrColour);
+        finalPass=pipeline(lib,@"planeVS",@"finishPS",display);
+        auto d=[MTLDepthStencilDescriptor new];
+        d.depthWriteEnabled=YES;d.depthCompareFunction=MTLCompareFunctionLessEqual;
+        depthTest=[gpu newDepthStencilStateWithDescriptor:d];
+        require(depthTest!=nil,"depth compare");
+        glyph=texture(MTLPixelFormatR8Unorm,Board::width,Board::height);
+    }
+}
+
+void Metal::targets(Telemetry& t) {
+    auto& m=scene.mode;
+    MTLTextureUsage in=MTLTextureUsageUnknown,z=in,mv=in,out=in;
+    if(@available(macOS 13.0,*)) {
+        scaler=nil;
+        if(m.filter==5) {
+            auto d=[MTLFXTemporalScalerDescriptor new];
+            d.inputWidth=m.width;d.inputHeight=m.height;
+            d.outputWidth=m.outW;d.outputHeight=m.outH;
+            d.colorTextureFormat=hdrColour;d.depthTextureFormat=zformat;
+            d.motionTextureFormat=velocity;d.outputTextureFormat=hdrColour;
+            d.autoExposureEnabled=YES;
+            scaler=[d newTemporalScalerWithDevice:gpu];
+            if(scaler) {
+                in=scaler.colorTextureUsage;z=scaler.depthTextureUsage;
+                mv=scaler.motionTextureUsage;out=scaler.outputTextureUsage;
+            } else {
+                // Do not continue showing a MetalFX label on the local TAA path.
+                t.caps.filters[5]=false;m.filter=1;
+                t.notes="MetalFX 无法建立本次输出尺寸，已回退到本地时域重建。";
+            }
+        }
+    }
+    if(!shadows || int(shadows.width)!=m.shadow)
+        shadows=texture(zformat,m.shadow,m.shadow);
+    raw=texture(hdrColour,m.width,m.height,in);
+    motion=texture(velocity,m.width,m.height,mv);
+    depth=texture(zformat,m.width,m.height,z);
+    history[0]=texture(hdrColour,m.outW,m.outH,out);
+    history[1]=texture(hdrColour,m.outW,m.outH,out);
+}
+void Metal::geometry(Cmd cmd,Telemetry& t) {
+    const auto& mesh=scene.mesh;
+    if(scene.changed) {
+        // Do not overwrite geometry still in use by a previously submitted frame.
+        world=nil;ids=nil;acceleration=nil;
+        uploadBytes(world,mesh.vertices.data(),mesh.vertices.size()*sizeof(Vertex));
+        uploadBytes(ids,mesh.indices.data(),mesh.indices.size()*sizeof(uint));
+    }
+    if(scene.mode.light<=1 || acceleration) return;
+    if(@available(macOS 12.0,*)) {
+        if(mesh.staticIndices>=3) {
+            auto triangle=[MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+            triangle.vertexBuffer=world;triangle.vertexStride=sizeof(Vertex);
+            triangle.indexBuffer=ids;triangle.indexType=MTLIndexTypeUInt32;
+            triangle.triangleCount=mesh.staticIndices/3;triangle.opaque=YES;
+            auto d=[MTLPrimitiveAccelerationStructureDescriptor descriptor];
+            d.geometryDescriptors=@[triangle];
+            auto sizes=[gpu accelerationStructureSizesWithDescriptor:d];
+            acceleration=[gpu newAccelerationStructureWithSize:sizes.accelerationStructureSize];
+            Buf scratch=[gpu newBufferWithLength:std::max<NSUInteger>(sizes.buildScratchBufferSize,256)
+                                         options:MTLResourceStorageModePrivate];
+            if(scratch && acceleration) {
+                auto as=[cmd accelerationStructureCommandEncoder];
+                as.label=@"District · static geometry";
+                [as buildAccelerationStructure:acceleration descriptor:d scratchBuffer:scratch scratchBufferOffset:0];
+                [as endEncoding];
+                return;
+            }
+        }
+    }
+    acceleration=nil;t.caps.ray=false;
+    scene.mode.light=1;scene.u.quality.z=1;
+    t.notes="无法分配光线追踪结构，本次运行使用常规光照。";
+}
+void Metal::triangles(Pass e,Pipe pipe,Telemetry& t) {
+    [e setRenderPipelineState:pipe];
+    [e setDepthStencilState:depthTest];
+    [e setVertexBuffer:world offset:0 atIndex:0];
+    [e setVertexBytes:&scene.u length:sizeof(Uniforms) atIndex:1];
+    [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:scene.mesh.indices.size()
+                   indexType:MTLIndexTypeUInt32 indexBuffer:ids indexBufferOffset:0];
+    [e endEncoding];++t.draws;
+}
+void setDepth(MTLRenderPassDescriptor* pass,Tex d) {
+    auto a=pass.depthAttachment;
+    a.texture=d;a.loadAction=MTLLoadActionClear;a.clearDepth=1;
+    a.storeAction=MTLStoreActionStore;
+}
+void setTarget(MTLRenderPassDescriptor* pass,int index,Tex target,MTLClearColor clear) {
+    auto a=pass.colorAttachments[index];
+    a.texture=target;a.loadAction=MTLLoadActionClear;a.clearColor=clear;a.storeAction=MTLStoreActionStore;
+}
+void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
+    if(scene.reallocate) targets(t);
+    geometry(cmd,t);
+    scene.report(f,t);
+    auto d=[MTLRenderPassDescriptor renderPassDescriptor];
+    setDepth(d,shadows);
+    Pass e=[cmd renderCommandEncoderWithDescriptor:d];
+    e.label=@"Sun · shadow map";
+    triangles(e,shadow,t);
+    d=[MTLRenderPassDescriptor renderPassDescriptor];
+    setDepth(d,depth);
+    const auto& u=scene.u;
+    setTarget(d,0,raw,MTLClearColorMake(.073+.47*u.sky.x,.091+.47*u.sky.y,.077+.47*u.sky.z,1));
+    setTarget(d,1,motion,MTLClearColorMake(0,0,0,0));
+    e=[cmd renderCommandEncoderWithDescriptor:d];
+    e.label=@"Miniature · colour, depth and motion";
+    [e setFragmentTexture:shadows atIndex:1];
+    [e setFragmentBytes:&u length:sizeof(Uniforms) atIndex:1];
+    Pipe pipe=buildings;
+    if(@available(macOS 12.0,*)) {
+        if(scene.mode.light>1 && acceleration && trace) {
+            [e setFragmentAccelerationStructure:acceleration atBufferIndex:2];
+            [e setFragmentBuffer:world offset:0 atIndex:3];
+            [e setFragmentBuffer:ids offset:0 atIndex:4];
+            pipe=trace;
+        }
+    }
+    triangles(e,pipe,t);
+    Tex current=history[scene.counter&1];
+    if(@available(macOS 13.0,*)) {
+        if(scaler) {
+            scaler.colorTexture=raw;scaler.motionTexture=motion;scaler.depthTexture=depth;
+            scaler.outputTexture=current;
+            scaler.motionVectorScaleX=1;scaler.motionVectorScaleY=1;
+            scaler.jitterOffsetX=u.temporal.x;scaler.jitterOffsetY=u.temporal.y;
+            scaler.reset=scene.reset;scaler.depthReversed=NO;
+            [scaler encodeToCommandBuffer:cmd];++t.draws;
+            return;
+        }
+    }
+    d=[MTLRenderPassDescriptor renderPassDescriptor];
+    setTarget(d,0,current,MTLClearColorMake(0,0,0,0));
+    e=[cmd renderCommandEncoderWithDescriptor:d];
+    e.label=@"Temporal resolve";
+    [e setRenderPipelineState:resolve];
+    [e setFragmentBytes:&u length:sizeof(Uniforms) atIndex:1];
+    [e setFragmentTexture:raw atIndex:2];[e setFragmentTexture:depth atIndex:3];
+    [e setFragmentTexture:motion atIndex:4];[e setFragmentTexture:history[1-(scene.counter&1)] atIndex:5];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [e endEncoding];++t.draws;
+}
+
+void Metal::upload(Slot& slot,Cmd cmd,Frame& f) {
+    uploadBytes(slot.vertices,f.vertices.data(),f.vertices.size()*sizeof(SDL_Vertex));
+    uploadBytes(slot.indices,f.indices.data(),f.indices.size()*sizeof(int));
+    auto& a=f.atlas;
+    if(a.dirtyEnd<=a.dirtyBegin) return;
+    const int rows=a.dirtyEnd-a.dirtyBegin;
+    uploadBytes(slot.mask,&a.pixels[a.width*a.dirtyBegin],rows*a.width);
+    auto blit=[cmd blitCommandEncoder];
+    blit.label=@"Journal · updated glyphs";
+    [blit copyFromBuffer:slot.mask sourceOffset:0 sourceBytesPerRow:a.width
+     sourceBytesPerImage:rows*a.width sourceSize:MTLSizeMake(a.width,rows,1)
+               toTexture:glyph destinationSlice:0 destinationLevel:0
+       destinationOrigin:MTLOriginMake(0,a.dirtyBegin,0)];
+    [blit endEncoding];
+    a.dirtyBegin=a.height;a.dirtyEnd=0;
+}
+void Metal::compose(Slot& slot,Cmd cmd,Tex dst,const Frame& f,Telemetry& t) {
+    auto d=[MTLRenderPassDescriptor renderPassDescriptor];
+    setTarget(d,0,dst,MTLClearColorMake(f.clear.r/255.,f.clear.g/255.,f.clear.b/255.,1));
+    Pass e=[cmd renderCommandEncoderWithDescriptor:d];
+    e.label=@"Output · viewport and full resolution type";
+    auto& u=scene.u;
+    [e setVertexBytes:&u length:sizeof(u) atIndex:1];
+    [e setFragmentBytes:&u length:sizeof(u) atIndex:1];
+    [e setFragmentTexture:glyph atIndex:0];
+    const MTLViewport full={0,0,double(f.outW),double(f.outH),0,1};
+    for(const auto& draw:f.batches) {
+        if(draw.view && !scene.active) continue;
+        SDL_Rect r=draw.view?scene.viewport:f.physical(draw.clip);
+        if(r.w<=0 || r.h<=0) continue;
+        MTLScissorRect sc={NSUInteger(r.x),NSUInteger(r.y),NSUInteger(r.w),NSUInteger(r.h)};
+        [e setScissorRect:sc];
+        if(draw.view) {
+            const MTLViewport vp={double(r.x),double(r.y),double(r.w),double(r.h),0,1};
+            [e setViewport:vp];
+            [e setRenderPipelineState:finalPass];
+            [e setFragmentTexture:history[scene.counter&1] atIndex:6];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [e setViewport:full];
+        } else {
+            [e setRenderPipelineState:hud];
+            [e setVertexBuffer:slot.vertices offset:0 atIndex:0];
+            [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:draw.count
+                indexType:MTLIndexTypeUInt32 indexBuffer:slot.indices indexBufferOffset:draw.start*sizeof(int)];
+        }
+        ++t.draws;
+    }
+    [e endEncoding];
+}
+SDL_Surface* Metal::render(Frame& f,Telemetry& t,bool capture) {
+    @autoreleasepool {
+        Slot& s=frames[next++%3];
+        if(s.last) {
+            finish(s.last);
+            t.gpuTime=float((s.last.GPUEndTime-s.last.GPUStartTime)*1000);
+            s.last=nil;
+        }
+        if(layer.drawableSize.width!=f.outW || layer.drawableSize.height!=f.outH)
+            layer.drawableSize=CGSizeMake(f.outW,f.outH);
+        if(layer.displaySyncEnabled!=BOOL(f.options.vsync)) layer.displaySyncEnabled=f.options.vsync;
+        scene.plan(f,t);
+        scene.prepare(f,t);
+        id<CAMetalDrawable> drawable=[layer nextDrawable];
+        if(!drawable || int(drawable.texture.width)!=f.outW || int(drawable.texture.height)!=f.outH) {
+            scene.invalidate();
+            // The next frame must be able to rebuild the mesh and render targets.
+            scene=Scene{};
+            return nullptr;
+        }
+        Cmd cmd=[queue commandBuffer];
+        require(cmd!=nil,"command buffer");
+        cmd.label=@"MimiEnterprise";
+        upload(s,cmd,f);
+        if(scene.active) drawModel(cmd,f,t);
+        compose(s,cmd,drawable.texture,f,t);
+        const NSUInteger stride=(NSUInteger(f.outW)*4+255)&~NSUInteger(255);
+        Buf copy=nil;
+        if(capture) {
+            copy=[gpu newBufferWithLength:stride*f.outH options:MTLResourceStorageModeShared];
+            require(copy!=nil,"readback");
+            auto blit=[cmd blitCommandEncoder];
+            [blit copyFromTexture:drawable.texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
+               sourceSize:MTLSizeMake(f.outW,f.outH,1) toBuffer:copy destinationOffset:0
+               destinationBytesPerRow:stride destinationBytesPerImage:stride*f.outH];
+            [blit endEncoding];
+        }
+        [cmd presentDrawable:drawable];
+        [cmd commit];s.last=cmd;
+        t.caps.usedMiB=float(gpu.currentAllocatedSize)/1048576.f;
+        if(!capture) return nullptr;
+        finish(cmd);
+        auto* image=SDL_CreateSurface(f.outW,f.outH,SDL_PIXELFORMAT_BGRA32);
+        if(image) for(int y=0;y<f.outH;++y)
+            std::memcpy(static_cast<unsigned char*>(image->pixels)+y*image->pitch,
+                        static_cast<const unsigned char*>(copy.contents)+y*stride,f.outW*4);
+        return image;
+    }
+}
+} // namespace
+std::unique_ptr<Device> createDevice(SDL_Window* w,Telemetry& t) {
+    return std::make_unique<Metal>(w,t);
+}
+}} // namespace gui::gfx

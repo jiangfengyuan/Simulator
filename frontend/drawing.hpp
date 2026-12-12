@@ -46,7 +46,9 @@ class ScenePass {
     SDL_Texture* active=nullptr;
     Rect visible;
 public:
-    ScenePass(SDL_Renderer* r,SDL_Texture*& buffer,Rect& scene,float density):renderer(r),visible(scene) {
+    ScenePass(gfx::Canvas* canvas,SDL_Texture*& buffer,Rect& scene,float density):renderer(canvas->sdl()),visible(scene) {
+        auto* r=renderer;
+        if(!r) return;
         if(SDL_GetRenderTarget(r)) return;
         if(SDL_RenderClipEnabled(r)) {
             SDL_Rect c{};
@@ -87,9 +89,10 @@ public:
 // Batches the scene as plain, untextured triangles. Clip and restore the
 // previous scrolling viewport even when an illustration extends off screen.
 class Drawing {
-    SDL_Renderer* renderer;
-    std::vector<SDL_Vertex> vertices;
-    std::vector<int> indices;
+    gfx::Canvas* renderer;
+    // Drawings are submitted sequentially. Retain capacity between frame batches.
+    std::vector<SDL_Vertex>& vertices;
+    std::vector<int>& indices;
     SDL_Rect oldClip{};
     bool clipped;
     float sx,sy,x0,y0;
@@ -104,11 +107,14 @@ class Drawing {
 public:
     Surface surface;
     Rect extent{};
-    Drawing(SDL_Renderer* r,Rect a,float width=1280,float height=720,int reserve=1024,Rect viewport={})
-        :renderer(r),clipped(SDL_RenderClipEnabled(r)),sx(a.w/width),sy(a.h/height),x0(a.x),y0(a.y) {
+    Drawing(gfx::Canvas* r,GeometryBuffer& buffer,Rect a,float width=1280,float height=720,int reserve=1024,Rect viewport={})
+        :renderer(r),vertices(buffer.vertices),indices(buffer.indices),
+         clipped(r->clipped()),sx(a.w/width),sy(a.h/height),x0(a.x),y0(a.y) {
+        vertices.clear();
+        indices.clear();
         vertices.reserve(reserve);
         indices.reserve(reserve*2);
-        SDL_GetRenderClipRect(r,&oldClip);
+        oldClip=r->clip();
         if(viewport.w<=0 || viewport.h<=0) viewport=a;
         extent={(viewport.x-a.x)/sx,(viewport.y-a.y)/sy,viewport.w/sx,viewport.h/sy};
         SDL_Rect bounds{int(std::floor(viewport.x)),int(std::floor(viewport.y)),int(std::ceil(viewport.w)),int(std::ceil(viewport.h))};
@@ -117,14 +123,14 @@ public:
             if(!SDL_GetRectIntersection(&oldClip,&bounds,&both)) both={0,0,0,0};
             bounds=both;
         }
-        SDL_SetRenderClipRect(r,&bounds);
+        r->clip(&bounds);
     }
     Drawing(const Drawing&)=delete;
     Drawing& operator=(const Drawing&)=delete;
     ~Drawing() {
         if(!indices.empty())
-            SDL_RenderGeometry(renderer,nullptr,vertices.data(),int(vertices.size()),indices.data(),int(indices.size()));
-        SDL_SetRenderClipRect(renderer,clipped?&oldClip:nullptr);
+            renderer->geometry(vertices.data(),int(vertices.size()),indices.data(),int(indices.size()));
+        renderer->clip(clipped?&oldClip:nullptr);
     }
     void shape(std::initializer_list<Point> pts,Paint color) {
         const int i=next();

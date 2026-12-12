@@ -1,0 +1,9 @@
+#pragma once
+// Embed shader source in the executable. A Mac equipped with the command line
+// tools can build a self-contained app without downloading a shader compiler.
+inline constexpr char metalSource[] = R"METAL(
+#include <metal_stdlib>
+using namespace metal;
+@shared_math@
+@metal_program@
+)METAL";

@@ -14,6 +14,15 @@ int main(){
     const auto parent=path("retail"), fork=path("branch"), factory=path("factory");
     play::Session a,b;
     group::Command order; order.verb="order"; order.arg="standard";
+    // Restoring another slot over the same path can preserve both week and revision.
+    const auto replaced=path("replaced"), backup=path("backup");
+    CHECK(a.create(replaced,"retail",err));
+    auto obsolete=a.preview(order);
+    CHECK(std::rename(replaced.c_str(),backup.c_str())==0);
+    CHECK(b.create(replaced,"manufacturing",err));
+    CHECK(!a.commit(obsolete,err) && a.query().revision==0 && a.query().contracts.empty());
+    CHECK(!a.settleWeek(0,err) && !a.forkTo(path("foreign"),err));
+    CHECK(b.open(replaced,err) && b.query().revision==0 && b.query().companies[0].sector=="manufacturing");
     CHECK(a.create(parent,"retail",err));
     auto originalDesk=a.query(1);
     CHECK(originalDesk.thisWeek.available && originalDesk.thisWeek.report.close==117600);

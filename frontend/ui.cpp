@@ -6,7 +6,10 @@ namespace gui {
 using namespace theme;
 using std::to_string;
 
-float App::clock() const {return (!game_->motion||acceptance_)?0.f:(SDL_GetTicks()%900000)/1000.f;}
+float App::clock() const {
+    if(options_.graphicsCheck) return inspectionTime_;
+    return (!game_->motion||acceptance_)?0.f:(SDL_GetTicks()%1200000)/1000.f;
+}
 float App::margin() const {return std::max(24.f,(W()-1450.f)/2);}
 void App::finish(float bottomY) {contentEnd_=std::max(contentEnd_,bottomY);}
 void App::scrollArea(float start,float end,int& value) {
@@ -21,6 +24,7 @@ void App::endArea(int& value,int& maximum) {
     renderer_->clearClip();
     inScroll_=false;
     maximum=std::max(0,int(std::ceil(contentEnd_-clipBottom_)));
+    if(value>maximum) refreshSoon_=true;
     value=std::min(value,maximum);
 }
 void App::scrollbar(float x,float y,float h,int value,int maximum) {
@@ -30,7 +34,8 @@ void App::scrollbar(float x,float y,float h,int value,int maximum) {
     renderer_->round(x,y+(h-thumb)*value/maximum,4,thumb,2,alpha(Teal,155));
 }
 void App::panel(float x,float y,float w,float h,Color color,float radius) {
-    renderer_->shadow(x,y,w,h,radius,16);
+    radius=std::min(radius,6.f);
+    renderer_->shadow(x,y,w,h,radius,19);
     renderer_->round(x,y,w,h,radius,color);
     renderer_->round(x,y,w,h,radius,alpha(Ink,25),1);
 }
@@ -51,7 +56,8 @@ void App::pageTitle(const std::string& name,const std::string& sub) {
 void App::badge(const std::string& txt,float x,float cy,float w,Color fg,Color bg,Icon icon) {
     auto& r=*renderer_;
     const float h=row(25);
-    r.round(x,cy-h/2,w,h,h/2,bg);
+    r.round(x,cy-h/2,w,h,4,bg);
+    renderer_->round(x+2,cy-h/2+2,w-4,h-4,2,alpha(fg,120),1);
     if(icon!=Icon::None) { r.icon(icon,x+16,cy,15,fg); x+=20;w-=20; }
     r.label(txt,x+5,cy,w-10,12,fg,Align::Center,true);
 }
@@ -83,7 +89,7 @@ bool App::hot(const std::string& name,Rect rect,Action action,bool disabled,Rect
     const Point p{mouseX_,mouseY_};
     if(inScroll_) finish(rect.y+rect.h-renderer_->offsetY()+5);
     const bool hit=SDL_PointInRectFloat(&p,&rect) ||
-        (mouseY_>=top() && mouseY_<bottom() && hotspots_.back().overObject(p));
+        (mouseX_<mapWidth() && mouseY_>=top() && mouseY_<bottom() && hotspots_.back().overObject(p));
     if(!disabled && (!inScroll_ || (mouseY_>=clipTop_ && mouseY_<clipBottom_)) && hit) {
         hover_=index;
         return true;
@@ -94,7 +100,7 @@ bool App::hot(const std::string& name,Rect rect,Action action,bool disabled,Rect
 void App::button(const std::string& label,float x,float y,float w,float h,Action action,
                  Style style,Icon icon,bool disabled,int size) {
     const bool over=hot(label,{x,y,w,h},std::move(action),disabled);
-    Color fg=Ink,bg=over?Foam:White,edge=over?Teal:rgb(198,211,204);
+    Color fg=Ink,bg=over?Foam:White,edge=over?Teal:rgb(197,179,149);
     switch(style) {
         case Style::Primary: fg=White;bg=over?Pine:Teal;edge=bg;break;
         case Style::Dark: fg=White;bg=over?Pine:Navy;edge=bg;break;
@@ -108,7 +114,7 @@ void App::button(const std::string& label,float x,float y,float w,float h,Action
     }
     if(disabled) {bg=rgb(235,237,232);fg=rgb(128,143,142);edge=rgb(222,227,221);}
     auto& r=*renderer_;
-    const float radius=std::min(9.f,h*.24f);
+    const float radius=std::min(5.f,h*.24f);
     if(bg.a) r.round(x,y,w,h,radius,bg);
     if(edge.a) r.round(x,y,w,h,radius,edge,1.15f);
     if(style==Style::Gold && !disabled) r.rectangle(x+8,y+1,w-16,1,alpha(White,105));
@@ -188,7 +194,7 @@ void App::topBar() {
     r.rectangle(80,cy-18,1,36,alpha(White,48));
     const float actionW=big()?158.f:148.f,weekW=big()?152.f:142.f;
     const float right=W()-22-actionW, timeX=right-weekW;
-    const float left=98,companyW=std::min(360.f,W()*.215f);
+    const float left=98,companyW=std::min(360.f,W()*(W()<1170?.18f:.215f));
     const auto* c=game_->company(game_->selectedCompany);
     const bool over=hot("选择公司",{left-7,8,companyW,h-16},[this]{showDialog(Dialog::Companies);});
     if(over) r.round(left-7,8,companyW,h-16,8,alpha(White,18));
@@ -207,7 +213,8 @@ void App::topBar() {
         if(hovered) r.round(x,8,cell,h-16,8,alpha(White,18));
         r.icon(glyphs[i],x+12,cy-row(13),16,colors[i]);
         r.label(names[i],x+26,cy-row(13),cell-36,12,Dim);
-        r.label(cash(values[i]),x+4,cy+row(10),cell-14,18,values[i]<0?Coral:White,Align::Left,true);
+        if(i) r.rectangle(x-5,cy-14,1,28,alpha(White,31));
+        r.label(cash(values[i]),x+4,cy+row(10),cell-20,cell<141?16:18,values[i]<0?Coral:White,Align::Left,true);
         x+=cell;
     }
     bool info=hot("挑战与进度",{timeX,7,weekW-8,h-14},[this]{navigate(Page::Reports,1);});
@@ -283,10 +290,10 @@ void App::toast() {
 }
 
 void App::frame() {
+    refreshSoon_=false;
     auto& r=*renderer_;
     r.beginFrame();
-    SDL_SetRenderDrawColor(sdlRenderer_,236,240,235,255);
-    SDL_RenderClear(sdlRenderer_);
+    surface_->begin(game_->graphics,game_->loaded()?game_->state().week:1,rgb(236,240,235));
     hotspots_.clear(); hover_=-1;
     const int layer=input_!=Input::None?200+int(input_):game_->pending()?100:int(dialog_);
     if(layer!=lastLayer_ || game_->page!=lastPage_ || game_->view!=lastView_) {
@@ -302,6 +309,9 @@ void App::frame() {
         desk_=game_->desk();
         if(reset) {
             risk_=desk_.thisWeek.risk;
+            contractOrder_.clear();
+            contractDetail_={};
+            comparisonHistory_={};
             fetchedReport_=fetchedLedger_=-1;
             reportPage_=ledgerPage_=0;
             origin_={}; originError_.clear();
@@ -315,7 +325,7 @@ void App::frame() {
         const bool room=game_->page==Page::Dashboard && game_->view==View::Office;
         if(room) spatialView();
         else {
-            r.gradient(0,top(),W(),bottom()-top(),rgb(228,237,232),rgb(243,242,234));
+            r.gradient(0,top(),W(),bottom()-top(),rgb(230,217,193),rgb(239,231,211));
             scrollArea(top(),bottom(),scroll_);
             switch(game_->page) {
                 case Page::Dashboard:terminalDashboard();break;
@@ -362,6 +372,7 @@ void App::frame() {
         SDL_SetCursor(hand?pointer_:SDL_GetDefaultCursor());
         hand_=hand;
     }
+    if(stats_ && !layer) telemetryPanel();
     toast();
 }
 } // namespace gui
