@@ -107,7 +107,7 @@ int App::graphicsCheck() {
         p.inspection=true;
         map_.room=Room::Director;map_.building=Facility::Headquarters;
         struct Setup {const char* name;Place where;int hour,sky;};
-        const Setup views[]={{"plaza",Place::Campus,3,3},{"avenue",Place::City,4,3},
+        const Setup views[]={{"plaza",Place::Campus,3,5},{"avenue",Place::City,4,3},
                              {"window",Place::Department,2,1},{"lamp",Place::Desk,4,1}};
         for(const auto& v:views) {
             for(int i=0;i<(t.caps.fullPath?7:t.caps.ray?6:1);++i) {
@@ -189,8 +189,8 @@ int App::graphicsCheck() {
             }
         }
         p.filter=1;p.light=1;p.priority=0;
-        for(int i=1;i<=4;++i) {
-            p.weather=i;p.clock=i;
+        for(int i=1;i<=5;++i) {
+            p.weather=i;p.clock=i==5?3:i;
             sample("weather-"+std::to_string(i),Place::City,16);
         }
         p.weather=1;p.clock=4;sample("night",Place::Campus,24);

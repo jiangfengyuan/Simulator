@@ -90,6 +90,14 @@ void Builder::campusEdge(int j) {
         }
         if(k%2==0 && k) {
             lamp(k*31.f,233,1.84f,25);
+            if(detail>=2) {
+                // Cast drain grates and a bevel at the road's low point.
+                const float u=k*31.f;
+                box(u,239,.13f,10,3.62f,.16f,{0x272f32,Steel});
+                for(int n=-4;n<=4;++n)
+                    box(u+n,239,.29f,.47f,3.36f,.14f,{0x556065,Steel});
+                box(u,237,.15f,11,.45f,1.47f,stone);
+            }
             if(detail) {
                 box(k*32.f,309,1.5f,19,14,.72f,stone);
                 tree(k*32.f,309,2.23f,vary(26,40));

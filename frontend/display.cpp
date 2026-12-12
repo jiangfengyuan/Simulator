@@ -280,7 +280,7 @@ void App::settingsDialog() {
     } else if(graphicTab_==1) {
         section("时段与天气");
         choose("时段",p.clock,{"循环","清晨","白天","黄昏","夜晚"});
-        choose("天气",p.weather,{"随季节","晴朗","薄雾","小雨","降雪"});
+        choose("天气",p.weather,{"随季节","晴朗","薄雾","小雨","降雪","雨后"});
         option("镜头过渡",p.transition);
         toggle("环境动效",game_->motion,x,y+22,w,[this]{game_->setMotion(!game_->motion);});y+=55;
         tip("时段和天气切换即时生效。每 13 个经营周换季，只有确认结算才推进经营周。");

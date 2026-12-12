@@ -19,7 +19,8 @@ inline V3 cross(V3 a,V3 b) {return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*
 // Fixed layout shared by D3D12 IA, Metal and inline ray queries. Colour is
 // sRGB. The high byte identifies the procedural surface finish.
 enum Material : uint {Paint,Stone,Concrete,Steel,Glass,Grass,Leaves,Wood,Asphalt,
-                      Water,Bulb,Brick,Slate,Fabric,Paper,Screen,Tile,Marble,Trim,OceanChart,LandChart,TradeRoute};
+                      Water,Bulb,Brick,Slate,Fabric,Paper,Screen,Tile,Marble,Trim,OceanChart,LandChart,TradeRoute,
+                      Enamel,TintedGlass};
 struct Vertex {V3 p,n;uint colour,object;};
 static_assert(sizeof(Vertex)==32,"scene vertex layout");
 // A contiguous range of triangles translated together by the animation.

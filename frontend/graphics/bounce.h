@@ -21,7 +21,7 @@ float4 cameraPath(Finish m,float3 position,float2 pixel RAY_ARGS) {
         if(d.historyInfo.w>.5) next+=localLight(m,p,v,randomPair(seed,12,d) RAY_PASS);
         sum+=energy*next;
         if(i>=int(d.samples.y)) break;
-        float3 f0=blend(float3(.04,.04,.04),m.base,m.metal);
+        float3 f0=specularF0(m);
         float nv=saturate(dot(n,v));
         float3 F=f0+(1-f0)*pow(1-nv,5.0f);
         float s=dot(F,float3(.299,.587,.114));
@@ -58,4 +58,17 @@ float4 cameraPath(Finish m,float3 position,float2 pixel RAY_ARGS) {
         m=materialAt(p,normal,hit.code,hit.tag,1.0f/(d.camera.z*d.size.x),d);
     }
     return float4(atmosphere(position,min(sum,float3(16,16,16)),d),specularDistance);
+}
+
+// Reuse the full-resolution camera intersection across independent paths.
+// Retain the bounce limit and full precision even during camera moves.
+float4 cameraSamples(Finish m,float3 p,float2 pixel RAY_ARGS) {
+    int paths=d.historyInfo.z>4.5?3:(d.trace.y>1.5 && d.lens.w<.5?2:1);
+    float4 c=cameraPath(m,p,pixel RAY_PASS);
+    UNROLL_PATH for(int i=1;i<paths;++i) {
+        float4 next=cameraPath(m,p,pixel+float2(59.419f,137.045f)*float(i) RAY_PASS);
+        c.xyz+=next.xyz;
+        if(c.w<=0) c.w=next.w;
+    }
+    return float4(c.xyz/float(paths),c.w);
 }

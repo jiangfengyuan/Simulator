@@ -170,7 +170,13 @@ void Builder::furnishing(Room id,int station) {
         return;
     }
     bool director=(id==Room::Director && station==0);
-    if(director) box(0,3,.05f,81,64,.38f,felt);
+    if(director) {
+        box(0,3,.05f,81,64,.38f,felt);
+        for(float k:{-1.f,1.f}) {
+            box(k*38,3,.44f,.47f,59,.08f,brass);
+            box(0,3+k*29.5f,.44f,76,.49f,.08f,brass);
+        }
+    }
     for(int i:{-1,1}) {
         if(i<0) {
             box(-19,0,0,11,18,15,walnut);
@@ -216,8 +222,22 @@ void Builder::room(Room id,int n) {
             box(i*34.f,-91.4f,15,1.4f,.61f,42,legs);
             box(i*34.f,-90.98f,45,32,.7f,1.3f,legs);
             box(i*34.f,-91,13.3f,34,5,1.4f,casing);
-            if(detail && !factory) for(int j=0;j<3;++j)
-                box(i*34.f,-90.4f,51+j*2.2f,32,1,1,{0xcebd9e,Fabric});
+            if(detail && !factory) {
+                // Real slats and rails. Different openings break up the
+                // reflected sky and let the window light through the gaps.
+                const float u=i*34.f;
+                const int count=3+((i+2)*3+side)%5;
+                box(u,-90.5f,56,33,3,1.22f,brass);
+                for(int j=0;j<count;++j) {
+                    const float z=54.36f-j*2.5f;
+                    box(u,-90.44f,z,32,2.07f,.55f,{0xdbc79d,Fabric});
+                    box(u,-89.52f,z-.34f,32,.27f,.48f,oak);
+                }
+                for(float sign:{-1.f,1.f}) {
+                    box(u+sign*11,-89.24f,56-count*2.5f,.16f,.22f,count*2.5f,brass);
+                    box(u+sign*16.6f,-91.92f,8,1.33f,3.9f,51,walnut);
+                }
+            }
         }
     }
     // The chart hangs on its own wall panel, away from the window reveal.
@@ -351,13 +371,13 @@ void Builder::desktop() {
     // Glazed porcelain, a saucer, dark coffee and an annulus of crema.
     {
         Group cup(pose,{138,-52,0});
-        const Palette ceramic{0xf0e8d6,Marble};
+        const Palette ceramic{0xf0e8d6,Enamel};
         tube({0,0,0},{0,0,1.66f},16,ceramic,32,1.12f);
         tube({0,0,1.65f},{0,0,2.1f},16,brass,32);
         tube({0,0,2.1f},{0,0,2.39f},15.45f,ceramic,32);
         tube({0,0,2.38f},{0,0,24},9,ceramic,32,1.31f);
         tube({0,0,24},{0,0,24.15f},10.66f,{0x925422,Trim},32);
-        tube({0,0,24.15f},{0,0,24.3f},9.7f,{0x371d0e,Trim},32);
+        tube({0,0,24.15f},{0,0,24.3f},9.7f,{0x371d0e,Enamel},32);
         for(int n=0;n<19;++n) {
             auto handle=[](float a){float x=7.6f+8.6f*std::cos(a);
                 return V3{x,-x*.48f,13.3f+7.3f*std::sin(a)};};
@@ -372,13 +392,69 @@ void Builder::desktop() {
     tube({75,82,1.5f},{80.6f,85,1.5f},1.53f,brass,10,.22f);
     tube({44,65.48f,1.55f},{55,71.33f,1.55f},1.81f,brass,12);
     tube({47,66.78f,3.33f},{56,71.57f,3.33f},.42f,brass,5);
-    // The tray and lamp cast contact shadows onto the desk surface.
-    tube({-113,-109,-1},{-113,-109,3},22,legs,20);
-    tube({-113,-109,3},{-131,-108,47},2.53f,brass,9);
-    tube({-131,-108,47},{-100,-95,73},2.53f,brass,9);
-    tube({-100,-95,58},{-100,-95,74},21,legs,18,.39f);
-    tube({-100,-95,57},{-100,-95,58},20,lampShade,18);
-    fixture({-100,-95,54.5f},203,{1.68f,.89f,.32f,1});
-    houseplant(-165,-34,-1,2.12f);
+    // Articulated reading lamp. Pivot, reflector, diffuser and emitter all
+    // fit the close-up, including in the crop below the office navigation.
+    {
+        Group base(pose,{129,-112,-1});
+        const Palette enamel{0x126049,Enamel},bakelite{0x222622,Enamel};
+        tube({0,0,0},{0,0,1.27f},19,bakelite,36);
+        tube({0,0,1.27f},{0,0,2.8f},18.82f,brass,36,.96f);
+        tube({0,0,2.8f},{0,0,6},18,enamel,36,.81f);
+        tube({0,0,6},{0,0,9},6,brass,24,.82f);
+        tube({7,6,6},{7,6,7.9f},2.1f,legs,16);
+        tube({7,6,7.9f},{7,6,9.9f},1.67f,lampShade,12);
+        V3 ankle{0,0,10},elbow{-11,-11,51},fork{-26,36,74};
+        for(const auto& joint:{ankle,elbow,fork}) {
+            tube(joint-V3{3.9f,0,0},joint+V3{3.9f,0,0},4.4f,enamel,20);
+            tube(joint+V3{3.9f,0,0},joint+V3{4.6f,0,0},3.12f,brass,20);
+            tube(joint+V3{4.6f,0,0},joint+V3{4.98f,0,0},1.5f,legs,16);
+        }
+        for(float sign:{-1.f,1.f}) {
+            const V3 shift{sign*2.28f,0,0};
+            tube(ankle+shift,elbow+shift,1.1f,brass,10);
+            tube(elbow+shift,fork+shift,1.16f,brass,10);
+        }
+        if(detail) {
+            tube(ankle,elbow,.57f,bakelite);
+            tube(elbow,fork,.57f,bakelite);
+            for(int n=0;n<13;++n) {
+                V3 p=ankle+(elbow-ankle)*(.19f+n*.024f);
+                tube(p,p+(elbow-ankle)*.012f,1.48f,legs,9);
+            }
+            tube({0,0,.9f},{-35,-29,.9f},.75f,bakelite,8);
+            tube({-35,-29,.9f},{-111,-31,.9f},.75f,bakelite,8);
+            tube({-111,-31,.9f},{-184,-84,.9f},.75f,bakelite,8);
+        }
+        Group head(pose,{-26,36,53});
+        tube({0,0,0},{0,0,2.3f},20.6f,lampShade,40);
+        oval(0,0,.24f,13,13,3.28f,lampShade,7,28);
+        tube({0,0,2.29f},{0,0,3.6f},21.2f,brass,40);
+        tube({0,0,3.6f},{0,0,14.52f},21,enamel,40,.54f);
+        tube({0,0,14.52f},{0,0,15.82f},11.6f,brass,40,.96f);
+        tube({0,0,15.82f},{0,0,18.72f},10.91f,enamel,36,.65f);
+        tube({0,0,18.72f},{0,0,19.27f},6.75f,brass,32);
+        if(detail>=2) for(int k=0;k<18;++k) {
+            Group vent(pose,{},k*pi/9);
+            tube({9.87f,0,16.42f},{8,0,18.02f},.48f,bakelite,5);
+        }
+        fixture({0,0,-4.2f},180,{1.47f,.8f,.335f,1});
+    }
+    // A receipt and a round-handled seal under the lamp, clear of the HUD.
+    if(detail) {
+        Group pad(pose,{160,-11,0},-.18f);
+        box(0,0,0,34,47,1.28f,leather);
+        box(0,.4f,1.3f,30,43,.51f,sheet);
+        box(-5,-17,1.83f,15,2,.19f,felt);
+        for(int i=0;i<7;++i) {
+            box(-5,-12+i*3.28f,1.83f,12.f-i%3*2,.61f,.12f,ink);
+            box(8,-12+i*3.28f,1.83f,7,.61f,.12f,ink);
+        }
+        tube({-6,14,1.83f},{-6,14,1.94f},4,seal,20);
+        tube({7,13,1.83f},{7,13,4.22f},5.5f,brass,24);
+        tube({7,13,4.22f},{7,13,5},4.75f,walnut,24,.76f);
+        tube({7,13,5},{7,13,11},2.4f,walnut,16,.82f);
+        oval(7,13,12,3.42f,3.42f,3.6f,{0x812d1d,Enamel},8,18);
+    }
+    houseplant(-90,-73,-1,1.43f);
 }
 }} // namespace gui::gfx

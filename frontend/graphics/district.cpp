@@ -66,7 +66,7 @@ void Builder::car(float x,float y,float z,float angle,bool van) {
     box(0,0,.8f,span,7.5f,1.45f,iron);
     box(0,0,1.8f,span+.15f,8.1f,2.6f,body);
     const float cab=van?7.6f:-.7f,w=van?6.f:10.f;
-    box(cab,0,4.4f,w,7.3f,van?3.8f:2.85f,{0x234455,Glass});
+    box(cab,0,4.4f,w,7.3f,van?3.8f:2.85f,{0x234455,TintedGlass});
     box(cab,0,van?8.2f:7.25f,w-.5f,7,.52f,body);
     box(cab-1,0,4.4f,.62f,7.45f,2.9f,body);
     if(van) {
@@ -239,7 +239,32 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
                 }
             }
         }
-        if(hero && side==0) {
+        if(hq && (side==0 || side==3)) {
+            // Double-height vestibule. Framed glazing, a pair of pull
+            // handles and a glazed cantilever all reflect the plaza.
+            box(0,outer+2.64f,.61f,48,1.14f,27.39f,{0x173c49,Glass});
+            for(int i=-3;i<=3;++i) {
+                box(i*8.f,outer+3.3f,.6f,.91f,1.22f,27.4f,bronze);
+                if(i) box(i*8.f,outer+4,1.4f,.41f,.47f,23.25f,iron);
+            }
+            for(int i:{-1,1}) {
+                tube({i*1.4f,outer+4.3f,4.2f},{i*1.4f,outer+4.3f,9.5f},.39f,bronze,8);
+                box(i*15.f,outer+14,.4f,1.36f,1.36f,14.6f,bronze);
+                tube({i*18.f,outer+3.5f,24},{i*18.f,outer+15,15.5f},.4f,iron,6);
+                box(i*15.f,outer+12,.62f,2.8f,6.3f,.73f,slate);
+                box(i*17.f,outer+5.1f,15.67f,4,3.9f,10,bronze);
+            }
+            box(0,outer+3,27.85f,49,2.57f,1.2f,bronze);
+            box(0,outer+9,14.5f,42,13,.84f,{0x275256,TintedGlass});
+            box(0,outer+15.3f,14.47f,42,.87f,1.11f,bronze);
+            for(int i=-2;i<=2;++i) {
+                box(i*9.6f,outer+9,15.35f,.68f,13,.58f,iron);
+                box(i*9.6f,outer+9,14.08f,.74f,13,.41f,lit);
+            }
+            for(int i=0;i<3;++i)
+                box(0,outer+6.f+i*4,0,36+i*3.f,8,1.2f-.36f*i,{0xcdc8b3,Marble});
+            fixture({0,outer+11,13.52f},43,{1.94f,1.15f,.53f,0});
+        } else if(hero && side==0) {
             box(0,outer+1.65f,0,20,1.6f,13,{0x354551,Glass});
             for(float i:{-1.f,1.f}) {
                 box(i*11,outer+7,0,1,1,14,iron);
@@ -379,6 +404,17 @@ void Builder::campus() {
     box(0,0,1.5f,461,461,.08f,{0x708151,Grass});
     box(0,0,1.59f,475,63,.21f,{0xd6cbb4,Tile});
     box(0,0,1.6f,59,475,.19f,{0xc7bda9,Tile});
+    if(detail>=2) for(int i=0;i<4;++i) {
+        Group strip(pose,{},i*pi/2);
+        for(float sign:{-1.f,1.f}) {
+            box(124,sign*29,1.81f,186,1.66f,.1f,iron);
+            box(124,sign*27.96f,1.82f,186,.38f,.16f,bronze);
+            for(int n=0;n<7;++n) {
+                box(40+n*27.f,sign*29,1.93f,4.71f,1.28f,.12f,rails);
+                box(40+n*27.f,sign*29,2.05f,3.89f,.69f,.17f,lit);
+            }
+        }
+    }
     for(int i:{-1,1}) for(int j:{-1,1}) crossings(i*265.f,j*265.f,.18f,true);
     for(int i=0;i<4;++i) {
         const auto& lot=iso::campusLots[i];

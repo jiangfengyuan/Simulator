@@ -133,8 +133,8 @@ Pixel tracePS(Corner f) {
     float hitDistance=0;
     if(d.samples.w>.5) {
         if(!active) return o;
-        float4 full=cameraPath(m,world,f.p.xy);
-        o.colour=float4(full.xyz,1);hitDistance=full.w;
+        float4 full=cameraSamples(m,world,f.p.xy);
+        o.colour=float4(full.xyz,d.passInfo.y==1?m.rough:1);hitDistance=full.w;
     } else {
         float sun=(active && d.sun.w>.001 && d.lighting.x<1.5)?visibility(world,m.n):0;
         Irradiance light=traceLighting(m,world,f.p.xy,active,key,data.x,footprint,sun);
@@ -148,7 +148,7 @@ Pixel tracePS(Corner f) {
     o.motion=(projectUV(old,d.oldCamera)-projectUV(world,d.camera))*d.size.xy;
 #ifdef GUIDES
     o.diffuse=float4(m.base*(1-m.metal),1);
-    float3 f0=lerp(float3(.04,.04,.04),m.base,m.metal);
+    float3 f0=specularF0(m);
     o.specular=float4(f0+(1-f0)*pow(1-saturate(dot(m.n,eyeDirection())),5.0),1);
     o.normal=float4(m.n,m.rough);
     o.distance=hitDistance;
@@ -171,12 +171,14 @@ float contact(float2 uv,float z) {
     return saturate(1.0-sum*(d.lighting.z>2.5?.054:.032));
 }
 
+#include "reconstruct.h"
 float4 resolvePS(Corner f):SV_TARGET {
     float2 uv=f.uv;
     float2 at=uv+d.temporal.xy/d.size.xy;
     float depth=depthMap.SampleLevel(nearest,at,0);
     if(depth>=.9999) return float4(background(uv,d),1);
     float3 c=radiance.SampleLevel(linearClamp,at,0).rgb;
+    if(d.samples.w>.5) c=pathFilter(at,c,d);
     float2 velocity=vectors.SampleLevel(nearest,at,0);
     float2 last=uv+velocity/d.size.xy;
     float4 old=previous.SampleLevel(linearClamp,last,0);

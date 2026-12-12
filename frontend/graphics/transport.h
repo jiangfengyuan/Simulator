@@ -112,12 +112,7 @@ float3 emittedAt(uint code,float3 p,float3 n,float3 base,CONST d) {
     uint id=code>>24;
     if(id==10u) return base*(.64f+3.94f*(1-d.sky.w));
     if(id==15u) return base*1.43f;
-    if(id==4u) {
-        if(d.player.y>=3.0) return d.sky.xyz*(d.sky.w*1.4f+.15f);
-        float2 pane=float2(abs(n.x)>.62?p.y:p.x,p.z+1);
-        float lit=step(.38f,hash1(floor(pane/float2(11,16))));
-        return float3(1.57,1.06,.49)*(lit*(1.4f-d.sky.w*1.37f));
-    }
+    if(id==4u) return paneEmission(p,n,d);
     return float3(0,0,0);
 }
 float4 integrate(float3 origin,float3 dir,float2 pixel,int bounces RAY_ARGS) {
@@ -140,7 +135,7 @@ float4 integrate(float3 origin,float3 dir,float2 pixel,int bounces RAY_ARGS) {
         if(i==0 && d.historyInfo.w>.5 && d.player.y>=3.0) {
             Finish diffuse;
             diffuse.n=n;diffuse.base=colour;diffuse.metal=0;diffuse.rough=.78;
-            diffuse.ao=1;diffuse.emit=float3(0,0,0);
+            diffuse.ao=1;diffuse.coat=0;diffuse.emit=float3(0,0,0);
             next+=localLight(diffuse,hit,-dir,randomPair(pixel,9,d) RAY_PASS);
         }
         value+=throughput*next;

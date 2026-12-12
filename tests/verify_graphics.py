@@ -18,7 +18,7 @@ def validate(directory, required=(), backend=None):
     all_names = {r["scenario"] for r in rows}
     check(len(rows) == len(all_names), "report", "duplicate scenario")
     expected = {"01-raster", "profile-0", "profile-1", "profile-2", "night",
-                "weather-1", "weather-2", "weather-3", "weather-4", "city",
+                "weather-1", "weather-2", "weather-3", "weather-4", "weather-5", "city",
                 "atlas", "headquarters", "director", "office"}
     matrix = "base-plaza" in all_names
     if matrix:

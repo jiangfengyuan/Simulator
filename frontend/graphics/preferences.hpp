@@ -59,7 +59,7 @@ inline const char* seasonName(int season) {
     const char* n[]={"春","夏","秋","冬"};return n[season];
 }
 inline const char* skyName(int sky) {
-    const char* n[]={"随季节","晴朗","薄雾","小雨","降雪"};return n[sky];
+    const char* n[]={"随季节","晴朗","薄雾","小雨","降雪","雨后"};return n[sky];
 }
 struct GraphicsCapabilities {
     std::string gpu,cpu,driver,api,reason;

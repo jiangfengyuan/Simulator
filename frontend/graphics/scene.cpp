@@ -93,7 +93,7 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
     const float angle=(hour-sunrise)*pi/(24-2*sunrise);
     const float altitude=std::sin(angle);
     const float daylight=std::max(0.f,std::min(1.f,(altitude+.10f)*4.1f));
-    const float clear=weather==1?1.f:weather==3?.37f:.64f;
+    const float clear=weather==1?1.f:weather==3?.37f:weather==5?.82f:.64f;
     const V3 light=normalize({-.82f-std::cos(angle)*.37f,.5f+std::cos(angle)*1.26f,
                     std::max(.26f,altitude)*(season==3?.76f:1.36f)});
     const V4 camera={(v.area.x+cam.x*kx-v.clip.x)/v.clip.w,(v.area.y+cam.y*ky-v.clip.y)/v.clip.h,
@@ -105,6 +105,8 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
           zoomDelta>.29f || pan>.24f || u.world.w!=float(weather) ||
           u.trace.x!=p.rt || u.trace.y!=p.pt || u.samples.w!=p.fullPath || u.samples.y!=p.bounces ||
           u.lighting.w!=p.local || u.surface.x!=p.materials || u.samples.x!=p.sampling ||
+          u.lighting.x!=p.soft || u.lighting.y!=p.ao || u.lighting.z!=p.contact ||
+          u.trace.z!=p.reflectQuality || u.trace.w!=p.rayRange || u.surface.y!=p.texture ||
           std::abs(u.sun.y-light.y)>.12f ||
           u.quality.y!=p.reflections || std::abs(u.sky.w-daylight)>.08f;
     if(reset) counter=0;

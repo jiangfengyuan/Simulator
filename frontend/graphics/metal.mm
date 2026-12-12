@@ -210,7 +210,9 @@ void Metal::targets(Telemetry& t) {
     raw=texture(hdrColour,m.width,m.height,in);
     motion=texture(velocity,m.width,m.height,mv);
     depth=texture(zformat,m.width,m.height,z);
-    visibility=m.light>1?texture(MTLPixelFormatRG32Uint,m.width,m.height):nil;
+    // resolvePS reads triangle identifiers only in full-path mode. Supply
+    // a valid one-texel binding for the raster-only Metal library as well.
+    visibility=texture(MTLPixelFormatRG32Uint,m.light>1?m.width:1,m.light>1?m.height:1);
     history[0]=texture(hdrColour,m.outW,m.outH,out);
     history[1]=texture(hdrColour,m.outW,m.outH,out);
 }
@@ -381,6 +383,7 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     [e setRenderPipelineState:resolve];
     [e setFragmentBytes:&u length:sizeof(Uniforms) atIndex:1];
     [e setFragmentTexture:raw atIndex:2];[e setFragmentTexture:depth atIndex:3];
+    [e setFragmentTexture:visibility atIndex:11];
     [e setFragmentTexture:motion atIndex:4];[e setFragmentTexture:history[1-(scene.counter&1)] atIndex:5];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [e endEncoding];++t.draws;

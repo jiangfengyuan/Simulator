@@ -18,7 +18,7 @@ struct Finish {
     float3 base;
     float3 emit;
     float3 n;
-    float rough,metal,ao;
+    float rough,metal,ao,coat;
 };
 
 float hash1(float2 xy) {
@@ -101,6 +101,27 @@ float3 sunColour(CONST d) {
     return blend(float3(1.06,.973,.866),float3(1.32,.592,.231),warm);
 }
 
+float3 paneEmission(float3 p,float3 n,CONST d) {
+    if(d.player.y>=3.0) {
+        // A translucent daylight panel is separate from the window rails.
+        float height=saturate((p.z-15)*.025f);
+        return d.sky.xyz*(.11f+d.sky.w*(.42f+.84f*height));
+    }
+    float2 q=float2(abs(n.x)>.62?p.y:p.x,p.z+1)/float2(11,16);
+    float2 cell=floor(q);
+    float room=hash1(cell);
+    float lit=smoothstep(.42f,.56f,room);
+    float3 tint=blend(float3(1.65,1.02,.47),float3(.6,1.19,1.51),step(.77f,hash1(cell.yx+21.0f)));
+    float strip=smoothstep(.48f,.87f,fract01(q.y));
+    return tint*(lit*(.013f+1.54f*(1-d.sky.w))*(.34f+.66f*strip));
+}
+float3 specularF0(Finish m) {
+    // The outer interface of a wet or coated surface reflects before
+    // light reaches the aggregate, paint or glass underneath.
+    float3 f=blend(float3(.04,.04,.04),m.base,m.metal);
+    return f+(1-f)*m.coat;
+}
+
 Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) {
     uint id=code>>24;
     float3 base=rgbOf(code);
@@ -116,7 +137,7 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
     grain=blend(.5,grain,fade);
     if(d.surface.y>2.5) footprint=max(.032,footprint*1.22);
     float fine=(grain-.5)*saturate(1.65-footprint*.47);
-    float rough=.68,metal=0,ao=1;
+    float rough=.68,metal=0,ao=1,coat=0;
     float3 emit=float3(0,0,0);
     base*=.965+.07*patina;
     if(id==19u || id==20u) {
@@ -165,23 +186,21 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
         metal=id==3u?.68:.26;
         rough=.25+.17*patina+.07*fine;
         base*=1+.14*fine;
-    } else if(id==4u) {
-        float2 pane=floor((uv+float2(0,1))/float2(11,16));
-        float r=hash1(pane);
+    } else if(id==4u || id==23u) {
+        float r=hash1(floor((uv+float2(0,1))/float2(11,16)));
         float blinds=edgeLine(uv.y*.77,.09,footprint*.52);
-        rough=.16+.11*patina;
-        base*=.48+r*.82;
-        float indoor=d.player.y>=3?1.0:0.0;
-        float3 reflection=reflect(-eyeDirection(),n);
-        float roof=hash1(float2(floor(uv.x/18.0),13.55));
-        float band=smoothstep(-.65,.65,uv.y-15-48*roof);
-        float3 glassLight=blend(float3(.065,.12,.124),environment(reflection,d)*.8,band);
-        emit=glassLight*(.13+.25*r)+d.sky.xyz*indoor*.48;
-        if(r>.38 && indoor<.5) {
-            emit+=float3(1.57,1.06,.49)*(.03+night*1.66)*(.53+.41*patina)*(.97-.35*blinds);
-        }
-        base*=1-.24*blinds;
-        metal=.22;
+        rough=.115+.073*patina;
+        base*=.38+r*.64;
+        if(id==4u) {
+            emit=paneEmission(p,n,d)*(.97-.21*blinds);
+            base*=1-.24*blinds;
+            coat=.276;
+        } else coat=.21;
+        metal=.15;
+    } else if(id==22u) {
+        coat=.116;
+        rough=.143+.045*patina;
+        base*=.98+.02*grain;
     } else if(id==5u || id==6u) {
         float variation=.55*(noise2(p.xy*.08)-.5)+.27*fine;
         base*=1+variation;
@@ -205,7 +224,7 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
         float grit=noise2(uv*.76);
         float stain=noise2(uv*.07);
         base*=.64+.34*stain+.24*grit+.28*fine;
-        rough=weather==3?.22+stain*.21:.79;
+        rough=.79;
     } else if(id==9u) {
         float t=d.world.x;
         float ripples=sin(uv.x*.4+t)*.039+sin(uv.y*.195-t)*.028;
@@ -222,10 +241,27 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
         rough=.91;
     }
     if(d.player.y<3.0 && d.player.y>.5 && id!=9u) {
-        if(weather==3.0 && n.z>.55) {
-            base*=.78;rough*=.57;
+        bool wet=weather==3.0 || weather==5.0;
+        if(wet && n.z>.55) {
+            bool pavement=id==8u || id==16u || id==2u || id==1u;
+            float cover=0;
+            if(pavement) {
+                // Pool in broad depressions. Only the dry aggregate carries
+                // high-frequency grain. Patches stay fixed while panning.
+                float basin=noise2(p.xy*.025f)+.24f*noise2(p.xy*.08f);
+                float threshold=weather==3.0?.33f:.485f;
+                cover=smoothstep(threshold,threshold+.25f,basin);
+                if(id!=8u && id!=16u) cover*=.68f;
+                float ripple=(patina-.5f)*cover*(weather==3.0?.038f:.008f);
+                n=normalize(n+float3(ripple,-ripple,0));
+                base*=.68-.43*cover;
+                coat=blend(.055,.32,cover);
+                rough=blend(.415f+.095f*patina,.093f+.035f*patina,cover);
+            } else if(id!=5u && id!=6u && id!=10u) {
+                base*=.81;rough*=.77;coat=max(coat,.044f);
+            }
         }
-        if(weather==4.0 || season==3.0) {
+        if(weather==4.0 || (season==3.0 && !wet)) {
             float cover=saturate(n.z*1.65-.77+patina*.52);
             if(id==8u || id==16u) cover*=.37;
             base=blend(base,float3(.81,.865,.89),cover);
@@ -235,7 +271,7 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
         emit+=float3(.13,.075,.018)*(.68+.77*pow(1.0-saturate(dot(n,eyeDirection())),3.0));
     }
     Finish value;
-    value.base=base;value.rough=rough;value.metal=metal;value.ao=ao;
+    value.base=base;value.rough=rough;value.metal=metal;value.ao=ao;value.coat=coat;
     value.emit=emit;value.n=n;
     return value;
 }
@@ -249,7 +285,7 @@ float3 directLight(Finish m,float3 v,float3 l) {
     float D=a2/(3.14159265*b*b+.00001);
     float k=(m.rough+1)*(m.rough+1)*.125;
     float V=.25/((nv*(1-k)+k)*(nl*(1-k)+k)+.0004);
-    float3 f0=blend(float3(.04,.04,.04),m.base,m.metal);
+    float3 f0=specularF0(m);
     float3 F=f0+(1-f0)*pow(1-vh,5.0);
     return nl*((1-F)*(1-m.metal)*m.base*.31831+D*F*V);
 }
@@ -262,7 +298,10 @@ int keyFixture(float3 p,float3 n,CONST d) {
         float3 to=source.xyz-p;
         float nDot=dot(n,to);
         float f=dot(to,to)/(source.w*source.w);
-        float priority=nDot>0?d.power[i].y*saturate(1-f)/(f+.064):0;
+        // "to" points at the source. Reject receivers behind a desk
+        // lamp or a screen before they can hide a nearer facing light.
+        float facing=d.power[i].w<1.5?to.z:-to.y;
+        float priority=nDot>0 && facing>0?d.power[i].y*saturate(1-f)/(f+.064):0;
         if(priority>gain) {gain=priority;best=i;}
     }
     return best;
@@ -274,7 +313,7 @@ float3 fixtureRadiance(Finish m,float3 p,float3 v,int i,float3 delta,CONST d) {
     float3 dir=offset*rsqrt(d2);
     float t=d2/(source.w*source.w);
     float window=saturate(1-t);
-    float cone=energy.w<1.5?saturate(-dir.z+.22):saturate(-dir.y+.15);
+    float cone=energy.w<1.5?saturate(dir.z*1.42):saturate(-dir.y*1.38);
     float falloff=window*window*cone/(t+.082f);
     return min(float3(7,6,5),energy.xyz*directLight(m,v,dir)*falloff);
 }
@@ -291,7 +330,8 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     float room=d.player.y>=3.0?1.0:0.0;
     float3 fill=d.sky.xyz*(.42+.28*m.n.z+.10*m.n.x)+float3(.079,.058,.04);
     fill+=float3(.15,.092,.048)*(1-nl)*shadow*d.sky.w;
-    fill+=room*float3(.154,.111,.083)*(1.18-d.sky.w*.61)*(d.lighting.w<1.5?.28:1.0);
+    fill*=1.0-.35*room*(1-d.sky.w);
+    fill+=room*float3(.072,.056,.043)*(1.18-d.sky.w*.61)*(d.lighting.w<1.5?.28:1.0);
     if(d.quality.z<1.5) {
         int light=keyFixture(p,m.n,d);
         if(light>=0) key+=fixtureRadiance(m,p,v,light,float3(0,0,0),d);
@@ -303,11 +343,11 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
         float2 range=gap*gap+along*along;
         fill+=float3(1.9,1.02,.37)*exp(-min(range.x,range.y)*.0031)*(1-d.sky.w);
     }
-    float3 bounce=m.base*(fill+indirect)*(d.lighting.y<1.5?1.0:m.ao)*(1-m.metal*.66);
+    float3 bounce=m.base*(fill+indirect)*(d.lighting.y<1.5?1.0:m.ao)*(1-m.metal*.66)*(1-m.coat);
     float3 R=reflect(-v,m.n);
     float3 env=environment(R,d);
     float nv=saturate(dot(v,m.n));
-    float3 F=blend(float3(.054,.054,.054),m.base,m.metal);
+    float3 F=specularF0(m);
     F+=(1.0-F)*pow(1.0-nv,5.0);
     if(d.quality.y>.5)
         key+=(reflection+env)*F*(1-m.rough*.94);

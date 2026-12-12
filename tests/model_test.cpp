@@ -44,7 +44,7 @@ int main() {
         for(auto i:s.mesh.indices) assert(i<s.mesh.vertices.size());
         for(const auto& v:s.mesh.vertices) {
             assert(std::isfinite(v.p.x+v.p.y+v.p.z) && std::isfinite(v.n.x+v.n.y+v.n.z));
-            assert((v.colour>>24)<=TradeRoute);
+            assert((v.colour>>24)<=TintedGlass);
             if((v.object&255u)>0) selectable|=1u<<((v.object&255u)-1);
         }
         assert((selectable&((1u<<count)-1))==((1u<<count)-1));
@@ -82,6 +82,14 @@ int main() {
         map.room=Room(j);map.workshop=Workshop(type);check(2);
     }
     map.where=Place::Desk;check(0);
+    bool lampVisible=false;
+    for(const auto& emitter:s.mesh.fixtures) if(emitter.power.w==1) {
+        const auto p=emitter.position;
+        const auto c=iso::deskCamera;
+        const float x=c.x+(p.x-p.y)*c.k,y=c.y+((p.x+p.y)*.482f-p.z)*c.k;
+        lampVisible=x>950 && x<1200 && y>155 && y<480;
+    }
+    assert(lampVisible);
     f.options.light=3;
     s.plan(f,t);assert(s.mode.light==1);
     t.caps.ray=true;t.caps.recommended=4;
@@ -137,6 +145,12 @@ int main() {
     s.plan(f,t);s.prepare(f,t);assert(!s.reset && s.u.lens.w==1);
     f.options.weather=4;
     s.prepare(f,t);assert(s.reset && s.u.world.w==4);
+    f.options.weather=5;
+    s.prepare(f,t);assert(s.reset && s.u.world.w==5 && !s.changed);
+    assert(skyFor(5,52)==5 && storage::DisplayConfig::valid("weather","5"));
+    assert(!storage::DisplayConfig::valid("weather","6"));
+    s.prepare(f,t);assert(!s.reset);
+    f.options.texture=1;s.plan(f,t);s.prepare(f,t);assert(s.reset);
     // The same request is resolved independently of the current card. Locked
     // values survive every performance step, a profile switch and a fallback.
     Preferences requested;

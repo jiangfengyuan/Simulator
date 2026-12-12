@@ -309,7 +309,7 @@ void App::spatialView() {
         if(park || city) {
             if(gfx::seasonOf(s.week)==2) r.rectangle(0,top(),viewW,height,alpha(rgb(185,107,47),22));
             if(gfx::seasonOf(s.week)==3) r.rectangle(0,top(),viewW,height,alpha(White,30));
-            if(weather>=3) {
+            if(weather==3 || weather==4) {
                 const bool snow=weather==4;
                 const float sec=clock();
                 for(int i=0;i<186;++i) {

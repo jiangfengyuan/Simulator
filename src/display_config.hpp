@@ -18,7 +18,7 @@ struct DisplayConfig {
     int screen=0,windowMode=0,resolution=0,refresh=0;
     template<typename F> void fields(F f) {
         f("priority",priority,0,2); f("light",light,0,3); f("filter",filter,0,5);
-        f("frames",frameGen,0,2); f("solar",clock,0,4); f("weather",weather,0,4);
+        f("frames",frameGen,0,2); f("solar",clock,0,4); f("weather",weather,0,5);
         f("detail",detail,0,5); f("book",book,26,42); f("panels",panels,0,1);
         f("shadow",shadow,0,5); f("reflections",reflections,0,2); f("vsync",vsync,0,1);
         f("limit",cap,0,7); f("hdr",hdr,0,1); f("transition",transition,0,1);

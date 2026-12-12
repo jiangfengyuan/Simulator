@@ -90,7 +90,7 @@ fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)
     float3 colour;
     if(d.samples.w>.5) {
         if(!active) return {float4(0),float2(0)};
-        colour=cameraPath(m,w,f.p.xy RAY_PASS).xyz;
+        colour=cameraSamples(m,w,f.p.xy RAY_PASS).xyz;
     } else {
         float sun=active && d.sun.w>.001 && d.lighting.x<1.5?visibility(w,m.n,shadows,d):0;
         Irradiance light=traceLighting(m,w,f.p.xy,active,key,a.colour,footprint,sun RAY_PASS);
@@ -101,17 +101,20 @@ fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)
     float3 old=w;
     if((a.tag&0xff00u)!=0) old+=motionAt(float3(0),a.tag,d.world.y)-motionAt(float3(0),a.tag,d.world.x);
     float2 velocity=(projectUV(old,d.oldCamera)-projectUV(w,d.camera))*d.size.xy;
-    return {float4(colour,1),velocity};
+    return {float4(colour,d.passInfo.y==1 && d.samples.w>.5?m.rough:1),velocity};
 }
 #endif
 
+#include "reconstruct.h"
 fragment float4 resolvePS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1)]],
         texture2d<float> image [[texture(2)]],depth2d<float> depth [[texture(3)]],
-        texture2d<float> velocity [[texture(4)]],texture2d<float> history [[texture(5)]]) {
+        texture2d<float> velocity [[texture(4)]],texture2d<float> history [[texture(5)]],
+        texture2d<uint,access::read> faces [[texture(11)]]) {
     float2 at=f.uv+d.temporal.xy/d.size.xy;
     float z=depth.sample(nearestTap,at);
     if(z>=.9999) return float4(background(f.uv,d),1);
     float3 c=image.sample(bilinear,at).rgb;
+    if(d.samples.w>.5) c=pathFilter(at,c,d,image,faces);
     float sum=0;
     for(int i=0;i<8;++i) {
         float a=i*2.39996;
