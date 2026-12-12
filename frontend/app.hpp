@@ -54,6 +54,7 @@ private:
     void frame();
     bool drawFrame();
     int graphicsCheck();
+    int graphicsStudy();
     void waitForInput() const;
 #ifdef __APPLE__
     int benchmark();

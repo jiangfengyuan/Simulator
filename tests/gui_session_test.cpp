@@ -21,6 +21,12 @@ int main() {
     CHECK(!parse({"gui","--graphics-check","--output-dir","root","--slot","main"}));
     CHECK(!parse({"gui","--graphics-check","--acceptance","--output-dir","root"}));
     CHECK(!parse({"gui","--graphics-check"}));
+    CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--study-runs","3"})
+          && parsed.studyFrames==600 && parsed.studyRuns==3);
+    CHECK(!parse({"gui","--study-frames","600"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-runs","2"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","59"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--study-runs","6"}));
     CHECK(!parse({"gui","--save","--acceptance"}) && !error.empty());
     CHECK(!parse({"gui","--output-dir",""}));
     CHECK(!parse({"gui","--quit-after-frames","0"}));

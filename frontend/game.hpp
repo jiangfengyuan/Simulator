@@ -35,6 +35,7 @@ struct Options {
     int benchmarkSeconds = 0;
     bool compatibility = false;
     bool graphicsCheck = false;
+    int studyFrames = 0,studyRuns = 0;
     bool acceptance = false;
     bool direct = false;
 };

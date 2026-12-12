@@ -74,7 +74,9 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
                 if (n < 100 || n > 200 || n%25) return fail("--text-scale 支持 100、125、150、175、200。");
                 options.explicitScale = true;
                 options.textScale = n;
-            } else if (arg == "--acceptance-limit") options.acceptanceLimit = n;
+            } else if (arg == "--study-frames" && n>=60 && n<=3600) options.studyFrames=n;
+            else if (arg == "--study-runs" && n<=5) options.studyRuns=n;
+            else if (arg == "--acceptance-limit") options.acceptanceLimit = n;
             else if (arg == "--quit-after-frames") options.quitAfterFrames = n;
             else if (arg == "--expect-week" && n <= sim::maxWeek) options.expectedWeek = n;
 #ifdef __APPLE__
@@ -83,6 +85,8 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
             else return fail("未知选项或数值超出范围 " + arg);
         }
     }
+    if((options.studyFrames && !options.graphicsCheck) || (options.studyRuns && !options.studyFrames))
+        return fail("帧时间研究需要 --graphics-check --study-frames 60–3600，可选 --study-runs 1–5。");
     if(options.graphicsCheck) {
         if(options.direct || options.acceptance || options.quitAfterFrames || options.benchmarkSeconds ||
            options.outputDirectory.empty() || !options.preferencePath.empty() || !options.importPath.empty())

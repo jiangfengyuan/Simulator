@@ -271,7 +271,7 @@ bool App::drawFrame() {
 #endif
     frameStart_=SDL_GetTicksNS();
     frame();
-    const auto cpu=(SDL_GetTicksNS()-frameStart_)/1e6;
+    const Uint64 built=SDL_GetTicksNS();
     if (!screenshotPath_.empty()) {
         std::string error;
         if (!renderer_->screenshot(screenshotPath_, error)) {
@@ -285,7 +285,9 @@ bool App::drawFrame() {
         screenshotPath_.clear();
     }
     surface_->present();
-    trackFrame(cpu);
+    const auto submitted=SDL_GetTicksNS();
+    perf_.submitTime=float(submitted-built)/1e6f;
+    trackFrame((built-frameStart_)/1e6);
 #ifdef __APPLE__
     if(options_.benchmarkSeconds) {
         renderTimeNS_=SDL_GetTicksNS()-start;

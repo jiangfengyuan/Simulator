@@ -19,6 +19,7 @@ int App::graphicsCheck() {
     auto& p=game_->graphics;
     p={};p.clock=2;p.weather=1;p.vsync=0;p.filter=1;p.frameGen=1;
     game_->view=View::Office;game_->page=Page::Dashboard;
+    if(options_.studyFrames) return graphicsStudy();
     std::ostringstream out;
     out<<std::fixed<<std::setprecision(2)
        <<"scenario,backend,output_w,output_h,internal_w,internal_h,lighting,scaler,framegen,"
@@ -139,6 +140,110 @@ int App::graphicsCheck() {
     } else sample("compat",Place::Campus);
     std::string error;
     if(!storage::writeNewFile(joinPath(options_.outputDirectory,"graphics.csv"),out.str(),error))
+        throw std::runtime_error(error);
+    return 0;
+}
+
+// Reproducible motion, including first frames after entering another scene.
+// Capture and disk writes are outside all measured intervals. Never drive a
+// real campaign, a player's preferences or a synthetic frame generator.
+int App::graphicsStudy() {
+    if(!surface_->native()) throw std::runtime_error("帧时间研究需要原生渲染器");
+    auto& p=game_->graphics;
+    auto& t=perf_;
+    const auto original=game_->state().revision;
+    const int frames=options_.studyFrames,runs=std::max(1,options_.studyRuns);
+    std::ostringstream out,raw;
+    out<<std::fixed<<std::setprecision(4)
+       <<"scenario,run,real_frames,render_fps,frame_p95_ms,frame_p99_ms,low_1_fps,max_ms,over_50ms,"
+         "gpu_mean_ms,submit_ms,peak_mib,output_w,output_h,internal_w,internal_h,lighting,scaler,"
+         "gpu_setup_ms,gpu_shadow_ms,gpu_shading_ms,gpu_resolve_ms,gpu_compose_ms,gpu_fg_input_ms\n";
+    raw<<std::fixed<<std::setprecision(4)
+       <<"scenario,run,frame,interval_ms,gpu_ms,submit_ms,place,internal_w,internal_h,lighting,scaler\n";
+    struct Shot { const char* name; Place where; int hour,weather,motion; };
+    const Shot shots[]={
+        {"campus",Place::Campus,2,1,0},{"pan",Place::Campus,2,1,1},
+        {"zoom",Place::Campus,2,1,2},{"rain",Place::City,3,3,1},
+        {"twilight",Place::Campus,3,1,0},{"night",Place::Campus,4,3,0},
+        {"window",Place::Department,3,1,0},{"lamp",Place::Desk,4,1,0},
+        {"enter",Place::Campus,2,1,3}
+    };
+    map_.building=Facility::Headquarters;map_.room=Room::Director;
+    for(int run=1;run<=runs;++run) for(int light=1;light<=(t.caps.ray?3:1);++light) {
+        p.light=light;p.priority=0;p.filter=1;p.vsync=0;p.frameGen=1;
+        for(const auto& shot:shots) {
+            const std::string name=std::string(light==1?"base-":light==2?"rt-":"pt-")+shot.name;
+            p.clock=shot.hour;p.weather=shot.weather;
+            inspectionTime_=0;place(shot.where);
+            for(int i=0;i<48;++i) {surface_->beforeInput();drawFrame();}
+            struct Record {
+                double dt;
+                float gpu,submit;
+                int location,w,h;
+            };
+            std::vector<Record> rows;rows.reserve(frames);
+            std::vector<double> times;times.reserve(frames);
+            double gpu=0,submit=0,peak=-1;
+            gfx::Telemetry::PhaseTimes phases{};
+            int phaseCount=0;
+            auto begin=SDL_GetTicksNS(),before=begin;
+            for(int j=0;j<frames;++j) {
+                SDL_Event event;
+                while(SDL_PollEvent(&event)) {
+                    if(event.type==SDL_EVENT_QUIT || event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
+                       (event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE))
+                        throw std::runtime_error("已停止帧时间研究");
+                }
+                if(shot.motion) inspectionTime_=(j+1)/60.f;
+                if(shot.motion==1) {
+                    panX_=mapWidth()*.103f*std::sin(inspectionTime_*1.68f);
+                    panY_=(bottom()-top())*.061f*std::sin(inspectionTime_*1.42f);
+                } else if(shot.motion==2) {
+                    zoom_=1.f+.6f*(1.f-std::cos(inspectionTime_*2.f));
+                } else if(shot.motion==3) {
+                    const Place route[]={Place::Campus,Place::Building,Place::Department,Place::Desk,Place::Department,Place::Campus};
+                    const Place next=route[(j/std::min(45,frames/6))%6];
+                    if(map_.where!=next) place(next);
+                }
+                surface_->beforeInput();drawFrame();
+                const auto now=SDL_GetTicksNS();
+                if(t.presented>1 || t.lighting!=(light==1?"常规光照":light==2?"光线追踪":"路径追踪"))
+                    throw std::runtime_error("帧时间研究发生意外回退或插帧");
+                rows.push_back({(now-before)*1.e-6,t.gpuTime,t.submitTime,int(map_.where),t.internalW,t.internalH});
+                before=now;
+                times.push_back(rows.back().dt);
+                gpu+=t.gpuTime;submit+=t.submitTime;peak=std::max(peak,double(t.caps.usedMiB));
+                if(t.phaseTimesValid) {
+                    ++phaseCount;
+                    for(std::size_t i=0;i<phases.size();++i) phases[i]+=t.phases[i];
+                }
+            }
+            std::sort(times.begin(),times.end());
+            auto pct=[&](double q){return times[std::size_t(std::ceil(frames*q))-1];};
+            double slow=0;
+            const int tail=(frames+99)/100;
+            for(int k=0;k<tail;++k) slow+=times[frames-1-k];
+            const double hz=1.e9*frames/double(before-begin);
+            out<<name<<','<<run<<','<<frames<<','<<hz<<','<<pct(.95)<<','<<pct(.99)<<','<<1000*tail/slow
+               <<','<<times.back()<<','<<(times.end()-std::upper_bound(times.begin(),times.end(),50.0))
+               <<','<<gpu/frames<<','<<submit/frames<<','<<peak<<','<<t.outputW<<','<<t.outputH<<','
+               <<t.internalW<<','<<t.internalH<<','<<t.lighting<<','<<t.scaler;
+            for(auto sum:phases) {out<<',';if(phaseCount) out<<sum/phaseCount;}
+            out<<'\n';
+            for(int j=0;j<frames;++j) {
+                const auto& a=rows[j];
+                raw<<name<<','<<run<<','<<j<<','<<a.dt<<','<<a.gpu<<','<<a.submit<<','<<a.location<<','
+                   <<a.w<<','<<a.h<<','<<t.lighting<<','<<t.scaler<<'\n';
+            }
+            if(game_->state().revision!=original || game_->state().week!=1 || game_->desk().cash!=120000)
+                throw std::runtime_error("采样不应改变经营数据");
+            std::cout<<name<<" #"<<run<<" "<<hz<<" FPS, P95 "<<pct(.95)<<" ms"<<std::endl;
+            if(run==1 && shot.motion!=3) {capture(name);drawFrame();}
+        }
+    }
+    std::string error;
+    if(!storage::writeNewFile(joinPath(options_.outputDirectory,"study.csv"),out.str(),error) ||
+       !storage::writeNewFile(joinPath(options_.outputDirectory,"frames.csv"),raw.str(),error))
         throw std::runtime_error(error);
     return 0;
 }

@@ -20,7 +20,7 @@ static int runGame(int argc, char** argv) {
                      "              [--width 1280 --height 720] [--preferences path.cfg] [--output-dir dir] [--acceptance [--acceptance-limit n]]\n"
                      "              [--quit-after-frames n [--expect-week w] [--expect-cash amount]]\n"
                      "              [--import old.sav|old.sqlite3 --slot unused-name] [--compat]\n"
-                     "              [--graphics-check --output-dir dir]\n"
+                     "              [--graphics-check --output-dir dir [--study-frames 600 [--study-runs 3]]]\n"
 #ifdef __APPLE__
                      "              [--benchmark --output-dir dir [--sample-seconds 300]]\n"
 #endif

@@ -81,3 +81,15 @@ python tests/verify_graphics.py out/graphics-compat
 `MIMI_D3D_DEBUG=1` 请求 Windows 图形工具中的调试层。消息写入标准错误，设备错误会中断验收。性能复测前请关闭调试层。Direct3D 12 的六段时间戳分别记录准备、阴影、场景着色、时域重建、合成和插帧输入准备。合计不包含 SDK 在呈现时额外提交的命令、CPU 等待或屏幕扫描。不可用的阶段留空。
 
 使用已安装的 [Microsoft PIX](https://devblogs.microsoft.com/pix/pixtool/) 启动游戏即可在 GPU 捕获中查找 `MimiEnterprise /` 前缀的事件。首次可用默认无厂商组件的 x64 构建，在固定白天的园区对照几何上传、阴影、追踪、时域重建和管理簿的 GPU 工作。游戏运行和内置计时不依赖 PIX。捕获、测试存档、截图、驱动信息和性能报告只保留在本机。
+### 可复现的真实帧对照
+
+使用同一台设备、驱动、供电模式及窗口尺寸。用单独的空目录运行，测试期间保持窗口可见。每个场景预热 48 帧，测量时关闭插帧与垂直同步。测试期间按 Esc 中止。
+
+```powershell
+& $exe --graphics-check --width 3840 --height 2160 --study-frames 600 --study-runs 3 --output-dir build/perf-new
+python tests/verify_study.py build/perf-new --frames 600 --runs 3 --rays --baseline build/perf-old
+```
+
+首次采样省略 `--baseline`。场景覆盖园区、平移、缩放、雨天城市、黄昏、夜间、总经理室、办公桌以及连续进楼返回。场景切换的第一帧保留在统计中。每组画面在计时结束后只保存一次。帧数范围为 60 到 3600，轮次为 1 到 5。兼容渲染器使用常规 `--graphics-check`。
+
+`frames.csv` 记录帧间隔、GPU 完成后读回的时间样本、CPU 录制及提交等待、镜头位置和实际设置。GPU 读回通常落后若干帧。提交耗时包含 CPU 侧的等待，与 GPU 时间可能重叠。`study.csv` 记录 P95、P99、最慢 1% 帧的平均耗时换算的 FPS、超过 50 毫秒次数与峰值内存。校验脚本从逐帧数据重新计算统计量，并按场景比较各轮中位数。
