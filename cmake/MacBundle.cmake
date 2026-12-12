@@ -40,6 +40,8 @@ add_custom_command(TARGET simulator_gui POST_BUILD
     COMMENT "Embed, sign locally and verify the arm64 application" VERBATIM)
 if(BUILD_TESTING)
     add_test(NAME macos_bundle COMMAND "${Python3_EXECUTABLE}" "${pack}" verify "$<TARGET_BUNDLE_DIR:simulator_gui>")
+    add_test(NAME macos_packaging_safety COMMAND "${Python3_EXECUTABLE}"
+        "${PROJECT_SOURCE_DIR}/tests/macos_package.py" "$<TARGET_BUNDLE_DIR:simulator_gui>")
     add_test(NAME gui_assets COMMAND "${Python3_EXECUTABLE}" "${check}" --macos --runtime "$<TARGET_BUNDLE_DIR:simulator_gui>/Contents/Resources/assets")
 endif()
 install(TARGETS simulator_gui BUNDLE DESTINATION .)

@@ -39,10 +39,14 @@ def digest(path):
 
 
 def links(root):
+    boundary = root.resolve(strict=True)
     for path in root.rglob("*"):
         if path.is_symlink():
-            check(not os.path.isabs(os.readlink(path)) and path.resolve(strict=True).is_relative_to(root.resolve()),
-                  f"Invalid or external link: {path}")
+            try:
+                valid = not os.path.isabs(os.readlink(path)) and path.resolve(strict=True).is_relative_to(boundary)
+            except (OSError, RuntimeError) as error:
+                raise ValueError(f"Invalid or external link: {path} ({error})") from error
+            check(valid, f"Invalid or external link: {path}")
 
 
 def sign(app, identity="-"):

@@ -85,7 +85,8 @@ def inspect(framework, name):
     metadata = plistlib.loads((framework / "Resources/Info.plist").read_bytes())
     if metadata.get("CFBundleShortVersionString") != FRAMEWORKS[name][1] or metadata.get("DTPlatformName") != "macosx":
         raise ValueError(f"Unexpected SDK at {framework}. Choose a clean --framework-dir.")
-    subprocess.run(["lipo", "-verify_arch", "arm64", framework / name], check=True)
+    # cctools lipo treats every argument after -verify_arch as an architecture.
+    subprocess.run(["lipo", framework / name, "-verify_arch", "arm64"], check=True)
     print(f"Verified {framework} {metadata['CFBundleShortVersionString']} macOS arm64")
 
 
