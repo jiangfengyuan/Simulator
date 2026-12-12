@@ -118,11 +118,14 @@ jobs:
           python3 scripts/package-macos.py package build/mac-arm64-gui/frontend/Simulator.app
           python3 scripts/package-local.py
           cache="$PWD/build/deps/downloads"
+          native="$PWD/build/mac-arm64-gui/simulator_group"
           ditto -x -k out/*-source.zip "$RUNNER_TEMP/source build"
           cd "$RUNNER_TEMP/source build"
+          test "$(cat SOURCE_REVISION.txt)" = "$GITHUB_SHA"
           python3 scripts/prepare-macos.py --cache "$cache" --offline
           cmake --preset mac-arm64-gui
           cmake --build --preset mac-arm64-gui --parallel 3
+          test "$(build/mac-arm64-gui/simulator_group --build-info)" = "$("$native" --build-info)"
           ctest --preset mac-arm64-gui --output-on-failure --no-tests=error
 
   windows-gui:

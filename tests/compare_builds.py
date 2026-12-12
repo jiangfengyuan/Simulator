@@ -86,8 +86,8 @@ def row(tables, name, index=0):
     return dict(zip(table["columns"], table["rows"][index]))
 
 
-def generate(exe, out, build=None):
-    build = build or info(exe)
+def generate(exe, out):
+    build = info(exe)
     out.mkdir(parents=True, exist_ok=False)
     run(exe, out, SEED, "--start", "manufacturing")
     file = out / SAVE
@@ -99,7 +99,7 @@ def generate(exe, out, build=None):
     save_json(out / "seed.json", {"generator": build, "scenario": SCENARIO, "seed_sha256": digest(file)})
 
 
-def lock_check(exe, work, verify_preview=True):
+def lock_check(exe, work):
     file = work / SAVE
     before = records(file)
     with closing(sqlite3.connect(file)) as blocker:
@@ -109,15 +109,14 @@ def lock_check(exe, work, verify_preview=True):
             # Cancel explicitly before testing the independent settlement failure.
             log = run(exe, work, "order standard\nyes\nweek\ncancel\nweek\ndesk\nquit\n")
             check(log.lower().count("database is locked") >= 2, f"Both write transactions must fail:\n{log}")
-            if verify_preview:
-                check("请先 yes 确认或 cancel 放弃当前方案" in log, "Failed order dropped the pending preview")
+            check("请先 yes 确认或 cancel 放弃当前方案" in log, "Failed order dropped the pending preview")
         finally:
             blocker.rollback()
     check(records(file) == before, "Write-lock failure changed at least one stored field")
 
 
-def resume(exe, seed, out, build=None, verify_preview=True):
-    build = build or info(exe)
+def resume(exe, seed, out):
+    build = info(exe)
     manifest = read_json(seed / "seed.json")
     check(manifest["scenario"] == SCENARIO, "Different campaign commands")
     for key in ("version", "commit", "source"):
@@ -130,7 +129,7 @@ def resume(exe, seed, out, build=None, verify_preview=True):
     with original.open("rb") as src, file.open("xb") as dst:
         shutil.copyfileobj(src, dst)
     check(digest(file) == manifest["seed_sha256"], "Seed copy changed in transit")
-    lock_check(exe, out, verify_preview)
+    lock_check(exe, out)
     run(exe, out, ACTIONS)
     tables = records(file)
     check(len(tables["reports"]["rows"]) == 26 and row(tables, "meta")["week"] == 27,
@@ -200,16 +199,15 @@ def compare(left, right, cross=False):
 
 
 def local(left, right):
-    # Preserve the existing two-executable invocation, including pre-metadata clients.
+    # Preserve the two-executable invocation and enforce the same lock invariants.
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         seed = root / "seed"
-        legacy = dict(platform=platform.system(), version="local comparison", commit="unverified", source="local")
-        generate(left, seed, legacy)
+        generate(left, seed)
         results = []
         for side, exe in (("left", left), ("right", right)):
             work, output = root / side, root / (side + ".json")
-            resume(exe, seed, work, legacy, verify_preview=False)
+            resume(exe, seed, work)
             export(work, output)
             results.append(read_json(output))
         compare(*results)

@@ -33,19 +33,26 @@ double residentMiB() {
 struct Sample {
     Uint64 start=SDL_GetTicksNS(),last=start;
     double cpu=cpuSeconds(),rss=residentMiB(),peak=rss;
-    std::vector<double> intervals;
-    void tick(bool drawn) {
+    std::vector<double> intervals,render;
+    void tick(bool drawn, Uint64 renderNS) {
         const auto now=SDL_GetTicksNS();
-        if(drawn) intervals.push_back((now-last)/1e6);
+        if(drawn) {
+            intervals.push_back((now-last)/1e6);
+            render.push_back(renderNS/1e6);
+        }
         last=now;
         peak=std::max(peak,residentMiB());
     }
     void append(std::ostream& out) {
         const double elapsed=(last-start)/1e9,used=cpuSeconds()-cpu,finalRSS=residentMiB();
         std::sort(intervals.begin(),intervals.end());
+        std::sort(render.begin(),render.end());
         out<<elapsed<<','<<intervals.size()<<','<<intervals.size()/elapsed<<',';
-        if(!intervals.empty()) out<<intervals[std::size_t(std::ceil(intervals.size()*.95))-1];
-        out<<','<<100*used/elapsed<<','<<rss<<','<<peak<<','<<finalRSS<<'\n';
+        const auto n=std::size_t(std::ceil(intervals.size()*.95));
+        if(n) out<<intervals[n-1];
+        out<<','<<100*used/elapsed<<','<<rss<<','<<peak<<','<<finalRSS<<',';
+        if(n) out<<render[n-1];
+        out<<'\n';
     }
 };
 } // namespace
@@ -69,7 +76,7 @@ int App::benchmark() {
     std::ostringstream output;
     output<<std::fixed<<std::setprecision(3)
           <<"renderer,window,pixels,scale,scene,phase,seconds,frames,fps,p95_ms,cpu_pct_one_core,"
-            "rss_start_mib,rss_peak_mib,rss_end_mib\n";
+            "rss_start_mib,rss_peak_mib,rss_end_mib,render_p95_ms\n";
     auto step=[&](bool minimized=false) {
         bool quit=false;
         events(quit);
@@ -108,7 +115,10 @@ int App::benchmark() {
     const char* names[]={"office","world","reports"};
     auto measure=[&](int i,const std::string& phase,Uint64 duration,bool minimized=false) {
         Sample sample;
-        while(sample.last-sample.start<duration) sample.tick(step(minimized));
+        while(sample.last-sample.start<duration) {
+            const bool drawn=step(minimized);
+            sample.tick(drawn,renderTimeNS_);
+        }
         int pw=0,ph=0;
         if(!minimized && (!SDL_GetRenderOutputSize(sdlRenderer_,&pw,&ph) || pw!=w || ph!=h))
             throw std::runtime_error("Render size changed during measurement");

@@ -68,6 +68,11 @@ void App::buildAcceptance() {
         }
         accept(!peer->game_->pending() && peer->game_->desk().cash==112400,
                "重新加载后第二窗口只看见一次扣款");
+#ifdef __APPLE__
+        accept(SDL_HideWindow(peer->window_) && (SDL_GetWindowFlags(peer->window_)&SDL_WINDOW_HIDDEN)
+               && !peer->drawFrame(), "隐藏第二窗口后停止绘制");
+        accept(SDL_ShowWindow(peer->window_) && peer->drawFrame(), "再次显示第二窗口后恢复绘制");
+#endif
         accept(!game_->commit(error) && game_->desk().cash == 112400 && game_->state().contracts.size() == 1, "重复确认被拒绝且不会重复扣款");
         dialog_ = Dialog::Settle;
         screenshotStep("settle-confirmation");
@@ -199,8 +204,47 @@ void App::buildAcceptance() {
                "900×600，150% 字号下输入法矩形与可见光标坐标一致");
         injectKey(SDL_SCANCODE_A,SDL_KMOD_GUI);
     });
-    acceptanceSteps_.push_back([this] {
+    // Dispatch normal SDL shortcut events with an isolated in-memory clipboard.
+    const auto clipboard=std::make_shared<std::string>();
+    acceptanceSteps_.push_back([this,clipboard] {
         accept(selectAll_ && inputValue_=="拼音 港","Command+A 保留并选中中文文本");
+        writeClipboard_=[clipboard](const char* text) { *clipboard=text; return true; };
+        readClipboard_=[clipboard] { return SDL_strdup(clipboard->c_str()); };
+        injectKey(SDL_SCANCODE_C,SDL_KMOD_GUI);
+    });
+    acceptanceSteps_.push_back([this,clipboard] {
+        accept(*clipboard=="拼音 港" && inputValue_==*clipboard,"Command+C 复制中文选区到隔离剪贴板");
+        injectKey(SDL_SCANCODE_X,SDL_KMOD_GUI);
+    });
+    acceptanceSteps_.push_back([this,clipboard] {
+        accept(*clipboard=="拼音 港" && inputValue_.empty() && cursor_==0,"Command+X 剪切选区并重置光标");
+        injectKey(SDL_SCANCODE_V,SDL_KMOD_GUI);
+        injectKey(SDL_SCANCODE_V,SDL_KMOD_GUI,true);
+    });
+    acceptanceSteps_.push_back([this,clipboard] {
+        accept(inputValue_==*clipboard && cursor_==clipboard->size(),"Command+V 仅粘贴一次，忽略长按重复事件");
+        *clipboard="多行\n文本";
+        injectKey(SDL_SCANCODE_A,SDL_KMOD_GUI);
+        injectKey(SDL_SCANCODE_V,SDL_KMOD_GUI);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(selectAll_ && inputValue_=="拼音 港" && !inputError_.empty(),"拒绝多行粘贴，保留原选区");
+        writeClipboard_=SDL_SetClipboardText;
+        readClipboard_=SDL_GetClipboardText;
+        SDL_Event e{};
+        e.type=SDL_EVENT_TEXT_EDITING;
+        e.edit.windowID=SDL_GetWindowID(window_);
+        e.edit.text="shang";e.edit.start=5;
+        SDL_PushEvent(&e);
+        e={}; e.window.windowID=SDL_GetWindowID(window_);
+        e.type=SDL_EVENT_WINDOW_FOCUS_LOST;
+        SDL_PushEvent(&e);
+        e.type=SDL_EVENT_WINDOW_FOCUS_GAINED;
+        SDL_PushEvent(&e);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(editing_.empty() && inputValue_=="拼音 港" && SDL_TextInputActive(window_),
+               "模拟焦点切换后取消未完成的拼音，保留已提交文字并恢复输入");
         cancelInput();
         activateInput(Input::Alias,"岚岫城市生活服务与跨境供应链控股集团有限公司总部");
         screenshotStep("company-rename");

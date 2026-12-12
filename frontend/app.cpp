@@ -244,12 +244,15 @@ void App::injectKey(SDL_Scancode key, SDL_Keymod modifiers,bool repeat) {
 }
 
 bool App::drawFrame() {
-    if(SDL_GetWindowFlags(window_)&SDL_WINDOW_MINIMIZED) {
+    if(SDL_GetWindowFlags(window_)&(SDL_WINDOW_MINIMIZED|SDL_WINDOW_HIDDEN)) {
         SDL_WaitEventTimeout(nullptr,150);
         return false;
     }
     if(selection_) finishImport();
     if (acceptance_ && !acceptanceDone_) runAcceptanceStep();
+#ifdef __APPLE__
+    const auto start=options_.benchmarkSeconds?SDL_GetTicksNS():0;
+#endif
     frame();
     if (!screenshotPath_.empty()) {
         std::string error;
@@ -264,7 +267,16 @@ bool App::drawFrame() {
         screenshotPath_.clear();
     }
     if(!SDL_RenderPresent(sdlRenderer_)) throw std::runtime_error(SDL_GetError());
-    if(!acceptance_) SDL_Delay(game_->motion && (home_ || (game_->page==Page::Dashboard && game_->view==View::Office)) ? 12 : 25);
+    const bool animated=game_->motion && (home_ || (game_->page==Page::Dashboard && game_->view==View::Office));
+#ifdef __APPLE__
+    if(options_.benchmarkSeconds) renderTimeNS_=SDL_GetTicksNS()-start;
+    // A static report or ledger only needs an occasional refresh for a toast.
+    // Leave events in the queue and wake immediately for input or a display change.
+    if(!acceptance_ && !animated) SDL_WaitEventTimeout(nullptr,150);
+    else if(!acceptance_) SDL_Delay(12);
+#else
+    if(!acceptance_) SDL_Delay(animated ? 12 : 25);
+#endif
     return true;
 }
 
@@ -617,15 +629,16 @@ void App::editKey(const SDL_KeyboardEvent& e) {
     if(e.mod&(SDL_KMOD_CTRL|SDL_KMOD_GUI)) {
         if(k==SDL_SCANCODE_A) { selectAll_=true; cursor_=inputValue_.size(); }
         if((k==SDL_SCANCODE_C || k==SDL_SCANCODE_X) && selectAll_) {
-            if(!SDL_SetClipboardText(inputValue_.c_str())) inputError_=SDL_GetError();
+            if(!writeClipboard_(inputValue_.c_str())) inputError_=SDL_GetError();
             else if(k==SDL_SCANCODE_X) { inputValue_.clear(); cursor_=0; selectAll_=false; }
         }
         if(k==SDL_SCANCODE_LEFT || k==SDL_SCANCODE_RIGHT) {
             cursor_=k==SDL_SCANCODE_LEFT?0:inputValue_.size();selectAll_=false;
         }
         if(k==SDL_SCANCODE_V) {
-            char* data=SDL_GetClipboardText();
-            if(data) { type(data); SDL_free(data); }
+            std::unique_ptr<char,decltype(&SDL_free)> data(readClipboard_(),SDL_free);
+            if(data) type(data.get());
+            else inputError_=SDL_GetError();
         }
         return;
     }

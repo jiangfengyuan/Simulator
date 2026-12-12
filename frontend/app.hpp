@@ -171,6 +171,9 @@ private:
     SDL_Window* window_=nullptr;
     SDL_Renderer* sdlRenderer_=nullptr;
     SDL_Cursor* pointer_=nullptr;
+#ifdef __APPLE__
+    Uint64 renderTimeNS_=0;
+#endif
     std::unique_ptr<Renderer> renderer_;
     std::unique_ptr<Game> game_;
     Options options_;
@@ -197,6 +200,9 @@ private:
     View lastView_=View::Office;
     bool quitting_=false, home_=true, drawingModal_=false, inScroll_=false;
     Input input_=Input::None;
+    // Desktop acceptance supplies an isolated clipboard, never the player's.
+    std::function<bool(const char*)> writeClipboard_=SDL_SetClipboardText;
+    std::function<char*()> readClipboard_=SDL_GetClipboardText;
     std::string inputValue_,editing_,inputError_;
     size_t cursor_=0;
     int compositionStart_=-1;

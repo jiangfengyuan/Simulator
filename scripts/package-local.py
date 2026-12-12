@@ -2,7 +2,10 @@
 
 import argparse
 import hashlib
+import re
+import shutil
 import struct
+import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
@@ -73,6 +76,30 @@ def sources(names):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
     files.update("frontend/assets/" + n for n in (*names, *NOTICES))
     return {name: check_file(ROOT, ROOT / name) for name in files}
+
+
+def archive_revision(entries, stage):
+    # Keep --build-info usable after extraction without inheriting a parent
+    # checkout. Uncommitted builds can still be tested locally.
+    stamp = "SOURCE_REVISION.txt"
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+        if git("status", "--porcelain", "--", "CMakeLists.txt", "CMakePresets.json", "cmake",
+               "src", "frontend", "scripts", "tests", "third_party/sqlite"):
+            print("Local changes: no Git revision stamp for cross-host validation.")
+            return
+        revision = git("rev-parse", "--verify", "HEAD")
+    elif (ROOT / stamp).is_file():
+        revision = check_file(ROOT, ROOT / stamp).read_text(encoding="ascii").strip()
+    else:
+        return
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+        raise ValueError("Invalid Git source revision")
+    path = stage / stamp
+    path.write_bytes((revision + "\n").encode("ascii"))
+    entries[stamp] = path
 
 
 def pe_file(directory, name, arch):
@@ -152,6 +179,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".package-", dir=out) as work:
         stage = Path(work)
+        archive_revision(packages[f"{STEM}-source.zip"], stage)
         hashes = []
         for name, entries in packages.items():
             path = stage / name

@@ -1,9 +1,12 @@
 # 本地打包与离线交付
 
-在仓库根目录运行 Python 3 的 `scripts/package-local.py`。它从根 `CMakeLists.txt` 的 `project(Simulator VERSION ...)` 读取版本，打包已有的程序和当前源码。默认输出到 `out/`。用 `--output-dir` 可以在独立目录试包；一次命令生成的所有 ZIP 共用一份同版本 SHA-256 清单。
+源码和 Windows 包使用 `scripts/package-local.py`。它从根 `CMakeLists.txt` 的 `project(Simulator VERSION ...)` 读取版本，打包已有的程序和当前源码。默认输出到 `out/`。用 `--output-dir` 可以在独立目录试包；一次命令生成的所有 ZIP 共用一份同版本 SHA-256 清单。
+
+macOS 应用另用 `scripts/package-macos.py`，通过 `ditto` 保留可执行权限和框架符号链接。操作与公证条件见 [macOS 打包](macos.md#打包与签名)。
 
 ## 给玩家的包
 
+- `Simulator-<版本>-macos-arm64-internal-adhoc.zip` 用于本机与受控测试。包内是 `Simulator.app`，配套的 `.zip.sha256` 单独核验。
 - `Simulator-<版本>-gui-windows-<架构>.zip` 适合图形试玩。完整解压到可写目录，在那里启动 `simulator_gui.exe`。将 `assets/`、`SDL3.dll`、`SDL3_ttf.dll` 保留在程序旁。运行资源只有中文字体与三份许可。办公室、地图和图标由程序实时绘制。
 - `Simulator-<版本>-windows-<架构>.zip` 提供 `simulator_group.exe`、`simulator.exe`、`dx12_probe.exe`，分别用于集团版、经典版和 DirectX 12 检测。
 - `Simulator-<版本>-source.zip` 可复制到开发用的 MacBook。内含 CLI 和 GUI 源码、测试、项目脚本、场景绘制代码、Noto 中文字体及完整 OFL，另含内置的 SQLite C 源码及说明。源包中保留仓库的相对路径，Windows 的已编译 SDK 单独保存在开发机。
@@ -44,7 +47,7 @@ Expand-Archive -LiteralPath third_party/SDL3_ttf-devel-3.2.2-VC.zip -Destination
 
 解压后应分别出现 `third_party/SDL3-3.2.16/cmake/SDL3Config.cmake` 和 `third_party/SDL3_ttf-3.2.2/cmake/SDL3_ttfConfig.cmake`。SDL 发布版本的来源见 [SDL 3.2.16](https://github.com/libsdl-org/SDL/releases/tag/release-3.2.16) 和 [SDL_ttf 3.2.2](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-3.2.2)。
 
-MacBook 上可直接使用源码包内的字体和绘制代码。离线构建 GUI 前，在 Mac 上备好上述两个版本的 **arm64 macOS 开发包**、对应依赖、Apple 命令行工具与 CMake。将 `SIMULATOR_SDL3_ROOT` 和 `SIMULATOR_SDL3_TTF_ROOT` 设为各自包含 CMake 配置文件的目录。具体命令见[前端构建说明](../frontend/README.md)。CLI 构建使用源码包中的 SQLite，SQLite 的来源和校验值见[SQLite 说明](../third_party/sqlite/README.md)。
+Mac 可使用源码包内的字体和场景绘制代码。用 `python3 scripts/prepare-macos.py` 校验并提取固定版本的 macOS 框架。自备开发包时将 `SIMULATOR_FRAMEWORK_DIR` 指向含两个 `.framework` 目录的父目录。CLI 构建使用源码包中的 SQLite，SQLite 的来源和校验值见[SQLite 说明](../third_party/sqlite/README.md)。
 
 若字体或 OFL 在工作副本中缺失，可以从完好的源码包恢复 `frontend/assets/` 中相应文件，以下命令使用开发机留存的原件。
 

@@ -43,17 +43,20 @@ ctest --test-dir build/x64 -C Release --output-on-failure
 
 ## Apple 芯片 MacBook
 
-使用 Apple 芯片 Mac、Xcode 命令行工具和 CMake。以下命令使用单配置生成器，仅生成 arm64 程序。示例将部署目标设为 macOS 11.0，供最低版本验证使用。构建机上的 SDK 和链接器须接受该部署目标。
+使用 Apple 芯片 Mac、Xcode 命令行工具、CMake 3.21 或更高版本和 Python 3.9 或更高版本。以下命令使用单配置生成器，仅生成 arm64 程序。示例将部署目标设为 macOS 11.0，供最低版本验证使用。构建机上的 SDK 和链接器须接受该部署目标。
 
 ```sh
-cmake -S . -B build/mac-arm64 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-cmake --build build/mac-arm64 --parallel
-ctest --test-dir build/mac-arm64 --output-on-failure
+cmake --preset mac-arm64
+cmake --build --preset mac-arm64 --parallel
+ctest --preset mac-arm64 --output-on-failure
+lipo -archs build/mac-arm64/simulator
 lipo -archs build/mac-arm64/simulator_group
 ./build/mac-arm64/simulator_group --slot first --start retail
 ```
 
 `lipo` 应仅输出 `arm64`。最低系统版本仍需用相应 macOS 的 Apple 芯片机器实测。Mac 开发与运行验证可参阅 [Apple 的二进制架构说明](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)。
+
+GUI 另用 `mac-arm64-gui` 预设。首次构建需要固定版本的 macOS 框架，详见 [Metal 构建与桌面验收](macos.md)。Python 参与三项跨进程测试，完整核心回归应有 13 项。`first_week_22` 原样使用原始两项报价，并对照 `1918c9e` 的其他 20 个行业实测记录。
 
 ## 各平台的最小验收记录
 
@@ -74,11 +77,11 @@ ctest --test-dir build/gui-x64 -C Release --output-on-failure
 .\build\gui-x64\frontend\Release\simulator_gui.exe --acceptance --output-dir out/gui-acceptance
 ```
 
-Windows x64 主机上的图形验收覆盖园区四栋楼、12 个部门、8 座城市、缩放与返回路径、零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS arm64 / Metal 未验证。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
+Windows x64 主机上的图形验收覆盖园区四栋楼、12 个部门、8 座城市、缩放与返回路径、零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS 的 Metal 实测范围见[验收记录](macos.md)。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
 
 ## 本地打包和跨架构对照
 
-安装 Python 的开发机可运行以下辅助脚本。两个输入的对照程序都须能在当前系统上执行。将同一个制造业存档分别交给两种架构继续至第 26 周，逐表对照所有记录，另用 SQLite 写锁验证保存失败不会损坏原档。
+安装 Python 的开发机可运行以下辅助脚本。下方两个位置参数保留同机对照用法。跨系统时使用[双向交换协议](macos.md#双向续玩)，每端只执行本平台原生程序。将同一个制造业存档分别交给两种架构继续至第 26 周，逐表对照所有记录，另用 SQLite 写锁验证保存失败不会损坏原档。
 
 ```powershell
 python tests/compare_builds.py build/x64/Release/simulator_group.exe build/win32/Release/simulator_group.exe

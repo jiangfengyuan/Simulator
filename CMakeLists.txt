@@ -89,8 +89,10 @@ if(BUILD_TESTING)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/first_week.py" "$<TARGET_FILE:simulator_group>")
     add_test(NAME save_exchange COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_exchange.py" "$<TARGET_FILE:simulator_group>")
+    add_test(NAME save_backup COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_backup.py" "$<TARGET_FILE:simulator>" "$<TARGET_FILE:simulator_group>")
   else()
-    message(STATUS "Python 3.9+ unavailable; save exchange requires a separate Python test run.")
+    message(WARNING "Install Python 3.9+ for the full first-week, save exchange and backup tests.")
   endif()
 endif()
 install(TARGETS simulator simulator_group RUNTIME DESTINATION bin)

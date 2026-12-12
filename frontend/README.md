@@ -68,19 +68,19 @@ cmake -S . -B build/gui-arm64 -G "Visual Studio 18 2026" -A ARM64 -DSIMULATOR_BU
 cmake --build build/gui-arm64 --config Release --parallel
 ```
 
-Apple 芯片 macOS 需要先在本地安装完全一致的 SDL 版本，再传入包目录；程序指定 Metal 和 arm64：
+Apple 芯片 macOS 使用固定版本的 arm64 框架和 Metal。开发构建按下列步骤进行，离线准备与用户目录见 [macOS 说明](../docs/macos.md)。
 
 ```sh
-cmake -S . -B build/gui-mac-arm64 -G "Unix Makefiles" \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DSIMULATOR_BUILD_GUI=ON \
-  -DSIMULATOR_SDL3_ROOT=/opt/homebrew/lib/cmake/SDL3 \
-  -DSIMULATOR_SDL3_TTF_ROOT=/opt/homebrew/lib/cmake/SDL3_ttf
-cmake --build build/gui-mac-arm64 --parallel
-./build/gui-mac-arm64/frontend/simulator_gui --slot main --start retail
+python3 scripts/prepare-macos.py
+cmake --preset mac-arm64-gui
+cmake --build --preset mac-arm64-gui --parallel
+ctest --preset mac-arm64-gui --output-on-failure
+open build/mac-arm64-gui/frontend/Simulator.app
 ```
 
-`SIMULATOR_BUILD_GUI` 默认关闭，原 CLI、SQLite 和 CTest 不需要 SDL。构建后目标目录包含 `assets/`、`SDL3.dll` 与 `SDL3_ttf.dll`，可从该目录离线启动。运行时不访问网络、远程字体、账号或浏览器服务。
+Mac 上可按 Command+逗号打开设置，按 Command+Shift+S 保存截图，也可点击设置页的「保存截图」。名称输入支持 Command+A、C、X、V 以及 Command+左右方向键。拼音组合期间回车交由输入法处理。点击底部导航、右上角结算、设置和帮助按钮即可使用没有独立功能键的键盘。
+
+`SIMULATOR_BUILD_GUI` 默认关闭，原 CLI、SQLite 和 CTest 不需要 SDL。Windows 构建后目标目录包含 `assets/`、`SDL3.dll` 与 `SDL3_ttf.dll`，可从该目录离线启动。运行时不访问网络、远程字体、账号或浏览器服务。
 
 在解压后的便携目录中启动零售样例。
 
@@ -107,7 +107,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 .\build\gui-x64\frontend\Release\simulator_gui.exe --acceptance --output-dir out/gui-acceptance
 ```
 
-验收入口驱动同一个窗口与按钮逻辑，创建独立的真实 SQLite 槽，并用 SQLite 独占写锁制造保存失败。它不是演示适配器，不使用固定经营状态，也不读写玩家槽。结果写入 `out/gui-acceptance/acceptance.txt`，截图写入同一目录。x86 对应目录为 `out/gui-acceptance-x86/`。
+验收入口驱动同一个窗口与按钮逻辑，创建独立的真实 SQLite 槽，并用 SQLite 独占写锁制造保存失败。它不是演示适配器，不使用固定经营状态，也不读写玩家槽。每次运行选择新的空输出目录，截图和报告遇到同名文件会停止。结果写入 `out/gui-acceptance/acceptance.txt`，截图写入同一目录。x86 对应目录为 `out/gui-acceptance-x86/`。
 
 另用两个独立进程验证了退出恢复：第一个进程以 `--acceptance-limit 5 --save out/restart-check.sqlite3` 完成首周后退出，第二个进程以 `--expect-week 2 --expect-cash 125080 --quit-after-frames 5` 打开同一文件，实际输出 `Resume check: week=2 cash=125080`。
 
@@ -120,9 +120,9 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 - 办公室预览、终端确认、手动结算；跨视图取消、重复确认、资金不足、锁库保存失败、重开恢复。
 - 纯键盘合同流程、720×480、900×600、720×880、1440×540、150% 文字和长中文公司名。
 - 仅授权零售补货、经理审批和实际日志；自建公司、并入预览、同周分支对照。
-- Windows 11 x64 主机上，x64 与 x86 图形构建均通过全部 10 项 CTest。独立窗口验收使用 Direct3D 12。
-- 独立构建在 `SIMULATOR_BUILD_GUI=OFF` 下通过全部 9 项 CTest。
-- ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。macOS arm64 / Metal 未验证。
+- Windows 11 的历史 x64、x86 窗口验收使用 Direct3D 12。当前跨平台 CI 单独检查编译、打包和会话测试。
+- 含 Python 的独立核心构建有 13 项 CTest。
+- ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。Apple 芯片实测见 [macOS 记录](../docs/macos.md)。
 
 ## 实现与运行资源
 
@@ -138,7 +138,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 | `orders.cpp`、`pages.cpp`、`records.cpp`、`dialogs.cpp` | 订单、资金、经理、集团、报表与确认 |
 | `acceptance.cpp` | 原生窗口、场景交互和真实经营验收 |
 
-画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。运行目录 `assets/` 仅需 Noto 字体和三份许可。旧版绘图脚本和原画未接入构建与分发。
+画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。Windows 运行目录 `assets/` 使用 Noto 字体和三份许可。Mac 的 `Contents/Resources/assets` 另附框架内置组件的许可。旧版绘图脚本和原画未接入构建与分发。
 
 ```powershell
 python frontend/tools/validate_assets.py
@@ -147,7 +147,7 @@ python frontend/tools/validate_assets.py --runtime build/gui-x64/frontend/Releas
 
 ## 公司名称与旧存档
 
-按 F2，选择「公司更名」。Enter 保存，Esc 取消，留空恢复默认名称。旧界面只按业务编号保存别名，无法确定来自哪个存档。若当前工作目录有旧的 `simulator_gui.cfg`，可选择「填入旧别名」核对后保存。新名称保存在当前 SQLite 文件中，分支继承创建时的名称，之后独立更改。更名不改变合同的法人或业务编号。旧版 v2 存档可直接打开，第一次成功保存时在事务内添加名称字段；升级后请继续用新版客户端读写。
+按 F2，选择「公司更名」。Enter 保存，Esc 取消，留空恢复默认名称。旧界面只按业务编号保存别名，无法确定来自哪个存档。若当前偏好目录有旧的 `simulator_gui.cfg`，可选择「填入旧别名」核对后保存。新名称保存在当前 SQLite 文件中，分支继承创建时的名称，之后独立更改。更名不改变合同的法人或业务编号。旧版 v2 存档可直接打开，第一次成功保存时在事务内添加名称字段；升级后请继续用新版客户端读写。
 
 验收只允许新建测试槽。已有文件不能作为 `--acceptance --save` 目标。界面偏好另存于独立的 `.cfg` 文件。
 

@@ -46,15 +46,16 @@ def main():
     sandbox = shutil.which("sandbox-exec")
     check(sandbox, "This offline test requires sandbox-exec. Do not count an unrestricted run as offline.")
     root = args.output_dir.resolve()
+    data_rel = Path("Library/Application Support/Jiangfengyuan/Simulator")
+    real_data = (Path.home() / data_rel).resolve()
+    check(not root.is_relative_to(real_data), "Use an independent output directory")
+    package = args.bundle.resolve(strict=True)
+    check(not root.is_relative_to(package), "Do not write inside the application")
     root.mkdir(parents=True, exist_ok=False)
     home, cwd = root / "模拟 用户", root / "无资源工作目录"
     home.mkdir()
     cwd.mkdir()
-    data_rel = Path("Library/Application Support/Jiangfengyuan/Simulator")
     data = home / data_rel
-    real_data = Path.home() / data_rel
-    check(not root.is_relative_to(real_data.resolve()), "Use an independent output directory")
-    package = args.bundle.resolve(strict=True)
     app = root / "副本 Applications/Simulator.app"
     script = Path(__file__).resolve().parents[1] / "scripts/package-macos.py"
 

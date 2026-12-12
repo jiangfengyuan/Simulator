@@ -6,7 +6,11 @@
 
 ## 先玩图形版
 
-将 `Simulator-0.3.0-gui-windows-*.zip` 完整解压到可写目录，启动 `simulator_gui.exe`。在主菜单创办企业，从 22 个行业中选择零售。进入园区后，点击**交易中心 → 销售部 → 洽谈新订单 → 预览普通单**。确认后余额为 112,400 元。点击右上角「结算本周」，复核收支、确认后期末应有 125,080 元。按 Esc 可从周报回到销售部。
+Apple 芯片 Mac 可从[本机构建与试玩说明](docs/macos.md)生成 `Simulator.app`。应用包内含 Metal 客户端、SDL 框架和中文字体。当前包使用本地临时签名，跨机器分发需另行签名和公证。
+
+Windows 将 `Simulator-0.3.0-gui-windows-*.zip` 完整解压到可写目录，启动 `simulator_gui.exe`。
+
+在主菜单创办企业，从 22 个行业中选择零售。进入园区后，点击**交易中心 → 销售部 → 洽谈新订单 → 预览普通单**。确认后余额为 112,400 元。点击右上角「结算本周」，复核收支、确认后期末应有 125,080 元。按 Esc 可从周报回到销售部。
 
 | 入口 | 能去哪里 |
 | --- | --- |
@@ -64,11 +68,12 @@ cmake --build build/gui-x64 --config Release --parallel
 
 ## 存档和开发
 
-在当前工作目录中，图形版默认使用 `gui-main.sqlite3`，集团文字版默认使用 `group-main.sqlite3`。图形版可用 `--save group-main.sqlite3` 打开已有集团档。旧版 `simulator` 及 `SIMULATOR 1` 文件格式均保留。运行 `simulator_group --slot migrated --import simulator-main.sav` 将旧档导入新槽。已知余额和应收照实迁移，未知来源和历史缺口会保留。Git 仓库使用 SHA-256 对象格式，本地存档没有加密。
+Mac 图形版在用户资源库的 `Application Support/Jiangfengyuan/Simulator` 下保存进度和偏好。Windows 图形版沿用工作目录下的 `gui-main.sqlite3`。两端集团文字版都在工作目录使用 `group-main.sqlite3`。从主菜单的「读取存档 → 导入副本」可将旧档或另一平台的已关闭存档导入新槽。图形版可用 `--save group-main.sqlite3` 打开已有集团档。旧版 `simulator` 及 `SIMULATOR 1` 文件格式均保留。运行 `simulator_group --slot migrated --import simulator-main.sav` 将旧档导入新槽。已知余额和应收照实迁移，未知来源和历史缺口会保留。Git 仓库使用 SHA-256 对象格式，本地存档没有加密。
 
 | 开发入口 | 内容 |
 | --- | --- |
 | [架构与规则](docs/architecture.md) | 模块、现金和资源归属、结算顺序、经理决策与通关条件 |
 | [会话接口与样例](docs/group-session.md) | 客户端如何查询、比较、确认和结算，以及如何区分预测、实绩与无历史 |
 | [原生图形版](frontend/README.md) | 场景导航、键鼠操作、本地依赖和可复现的窗口验收 |
+| [macOS 试玩与存档交换](docs/macos.md) | 原生打包、离线重启、备份恢复和双向逐表比较 |
 | [平台构建与验收](docs/build.md) | Windows 三种架构与 Apple 芯片 Mac 的命令、已验证范围 |
