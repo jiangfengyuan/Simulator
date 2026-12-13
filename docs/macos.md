@@ -39,12 +39,13 @@ open "$app"
 
 Finder 中打开「前往 → 前往文件夹」，输入 `~/Library/Application Support/Jiangfengyuan/Simulator`。GUI 用 [SDL_GetBasePath](https://wiki.libsdl.org/SDL3/SDL_GetBasePath) 读取包内 `Contents/Resources/assets`，用 [SDL_GetPrefPath](https://wiki.libsdl.org/SDL3/SDL_GetPrefPath) 获取用户目录。初始化失败会提示，不会在 Finder 工作目录另建一份存档。
 
-- `gui-<槽名>.sqlite3` 保存进度和分支。`simulator_gui.cfg` 记录显示偏好及最近槽。重开后点「继续经营」。手动截图在 `Screenshots`，默认验收数据在独立的 `Acceptance` 子目录。
+- 当前源码默认使用经营世界，进度存入 `Worlds/world-<槽名>.sqlite3`。在主菜单可以新建或继续经营。随包的 `Contents/Resources/docs` 包含[试玩手册](world-guide.md)及数据许可。用 `--world-check --output-dir 新目录` 单独验收新界面。`tests/compare_builds.py` 同时交换营业中的新世界和周结算版制造业进度。
+- 加 `--legacy` 进入原周结算模式，使用 `gui-<槽名>.sqlite3` 保存进度和分支。`simulator_gui.cfg` 记录显示偏好及最近槽。手动截图在 `Screenshots`，默认旧版验收数据在独立的 `Acceptance` 子目录。以下导入操作仅用于原周结算模式。
 - `--save` 指定已有文件或新游戏目标。列表、分支与对照跟随指定文件所在目录。`--preferences` 指定独立的 `.cfg`，`--output-dir` 指定截图及验收目录。Windows 图形版和两个平台的命令行客户端沿用原工作目录约定。
 - 交换或升级前，关闭所有读写该存档的窗口，备份整个数据目录。若有 `-journal`、`-shm`、`-wal` 等文件，保留它们与主库，先用原客户端在副本上恢复并正常退出。不要删除日志或只传主文件。
 - 在「读取存档 → 导入副本…」选择已关闭的集团档或经典 `.sav`。也可执行 `"$app/Contents/MacOS/MimiEnterprise" --import "$old" --slot migrated`，槽名须未使用。源文件只读，集团分支保留原来的来源。不要用 `--save` 直接试玩唯一的旧档。
 
-下面的可选工具只处理指定目录顶层的 `.sav`、`.sqlite3`、`.sqlite`、`.db`、`.cfg`，包含分支与偏好，截图与子目录另行保存。给每次操作使用新的目标。工具会检查副本的经典档 CRC、SQLite 标识与完整性、外键及逐文件 SHA-256，并拒绝同名目录、残留日志、文件变化和不完整备份。
+备份工具处理指定目录顶层的 `.sav`、`.sqlite3`、`.sqlite`、`.db`、`.cfg` 和 `Worlds/world-*.sqlite3`。截图及其他子目录另行保存。每次使用新的目标目录。工具会检查经典档 CRC、世界快照指纹、SQLite 标识、完整性、外键及逐文件 SHA-256，并拒绝同名目录、残留日志、文件变化和不完整备份。
 
 ```sh
 data="$HOME/Library/Application Support/Jiangfengyuan/Simulator"

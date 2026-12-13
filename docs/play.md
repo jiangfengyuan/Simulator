@@ -1,4 +1,10 @@
-# 集团经营版快速试玩
+# 经营世界快速试玩
+
+在可写目录运行 `simulator_group --world --slot shop --start retail`。依次输入 `suggest` 和 `yes`，重复三次完成进货、确认需求和开工。输入 `decision` 等到收银，输入 `suggest` 和 `yes` 交付，再用 `next`、`reports` 看日结。下次运行 `simulator_group --world --slot shop` 继续。图形和文字界面共用新世界规则。新建时可加 `--difficulty realistic` 选择拟真经营，或加 `--challenge` 参加 26 周挑战。输入 `compare` 对照客户报价，`jobs` 看交付状态，`insights` 复盘近一周和近一个月的经营。详见[经营世界试玩手册](world-guide.md)。
+
+详细操作见 [试玩手册](world-guide.md)和[数据说明](world-sources.md)。文字便携包内两份文件位于 `docs` 文件夹。
+
+## 原集团经营版快速试玩
 
 解压到可写文件夹，打开 `simulator_group.exe`。在行业列表中输入 `retail` 开一家零售公司。若之前已有默认存档，会直接回到上次的进度。
 

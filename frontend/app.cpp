@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "business/desk.hpp"
 #include "paths.hpp"
 #include <algorithm>
 #include <cmath>
@@ -104,6 +105,7 @@ bool App::initialize(const Options& options, std::string& error) {
         return false;
     }
     if(!resolvePaths(options_,error)) return false;
+    if(world_ && !world_->prepare(error)) return false;
     window_ = SDL_CreateWindow("MimiEnterprise   ·   企业经营模拟", width_, height_, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
 #ifdef __APPLE__
         | SDL_WINDOW_METAL
@@ -123,6 +125,8 @@ bool App::initialize(const Options& options, std::string& error) {
 #else
     const char* backend = nullptr;
 #endif
+    if(world_ && (world_->checking || options.quitAfterFrames) && options.compatibility && SDL_GetCurrentVideoDriver() &&
+       SDL_strcmp(SDL_GetCurrentVideoDriver(),"dummy")==0) backend="software";
     surface_.reset(new gfx::Canvas());
     if(!surface_->open(window_,backend,options.compatibility,perf_,error)) return false;
     backend_=surface_->name();
@@ -142,7 +146,10 @@ bool App::initialize(const Options& options, std::string& error) {
     renderer_->setTextScale(game_->textScale);
     home_=!(options.direct || options.acceptance);
     newSlot_=options.slot;
-    if(home_) {
+    if(world_) {
+        home_=false;
+        if(!world_->initialize(error)) return false;
+    } else if(home_) {
         scanSlots();
         if(options_.rememberSlot && game_->hasLastSlot() && exists(game_->savePath())) pickSlot(game_->savePath());
         else if(!slots_.empty()) pickSlot(game_->branchPath(slots_.front().name));
@@ -169,7 +176,7 @@ bool App::initialize(const Options& options, std::string& error) {
     }
     if(game_->loaded()) afterLoad();
     std::cout << "Renderer: " << backend_ << "\nDevice: " << perf_.caps.api << " " << perf_.caps.gpu
-              << " DXR/RT=" << perf_.caps.ray << " " << perf_.caps.reason << "\nSave: " << game_->savePath()
+              << " DXR/RT=" << perf_.caps.ray << " " << perf_.caps.reason << "\nSave: " << (world_?world_->directory:game_->savePath())
               << "\nPreferences: " << game_->options().preferencePath << "\nAssets: " << assets << std::endl;
     return true;
 }
@@ -250,7 +257,7 @@ void App::waitForInput() const {
     if(editor_.expires) {SDL_WaitEventTimeout(nullptr,100);return;}
     // A null event leaves the queue intact for events(). Keep advancing
     // animations and incremental archive searches even without user input.
-    const bool animated=game_->motion && !lastLayer_ &&
+    const bool animated=world_?world_->animated():game_->motion && !lastLayer_ &&
         (home_ || game_->page==Page::Industries ||
          (game_->page==Page::Dashboard && game_->view==View::Office));
     int timeout=(refreshSoon_ || selection_) ? 12 : 1000;
@@ -265,6 +272,7 @@ void App::waitForInput() const {
         const auto dt=double(SDL_GetTicksNS()-frameStart_)/1e6;
         timeout=std::max(0,int(1000.0/game_->graphics.target()-dt+.45));
     }
+    if(world_) timeout=std::min(timeout,world_->nextUpdateMs());
     if(timeout) SDL_WaitEventTimeout(nullptr,timeout);
 }
 
@@ -282,6 +290,7 @@ bool App::drawFrame() {
     const auto start=options_.benchmarkSeconds?SDL_GetTicksNS():0;
 #endif
     frameStart_=SDL_GetTicksNS();
+    if(world_) world_->update();
     frame();
     const Uint64 built=SDL_GetTicksNS();
     if (!screenshotPath_.empty()) {
@@ -313,6 +322,7 @@ bool App::drawFrame() {
 }
 
 int App::run() {
+    if(world_ && world_->checking) return world_->check();
     if(options_.graphicsCheck) return graphicsCheck();
 #ifdef __APPLE__
     if(options_.benchmarkSeconds) return benchmark();
@@ -328,7 +338,8 @@ int App::run() {
         if (options_.quitAfterFrames > 0 && ++frames >= options_.quitAfterFrames) {
             if (options_.expectedWeek > 0 && (!game_->loaded() || game_->state().week != options_.expectedWeek)) throw std::runtime_error("进程重启后的周次不符合预期");
             if (options_.checkCash && (!game_->loaded() || game_->desk().cash != options_.expectedCash)) throw std::runtime_error("进程重启后的现金不符合预期");
-            std::cout << "Resume check: week=" << (game_->loaded() ? game_->state().week : 0) << " cash=" << (game_->loaded() ? game_->desk().cash : 0) << "\n";
+            if(world_) std::cout << world_->resumeStatus() << "\n";
+            else std::cout << "Resume check: week=" << (game_->loaded() ? game_->state().week : 0) << " cash=" << (game_->loaded() ? game_->desk().cash : 0) << "\n";
             quit = true;
         }
         if (acceptanceDone_) quit = true;
@@ -554,6 +565,7 @@ void App::events(bool& quit) {
         } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST || e.type==SDL_EVENT_WINDOW_MINIMIZED ||
                   e.type==SDL_EVENT_WILL_ENTER_BACKGROUND) {
             editor_.drag=false;
+            if(world_) world_->pause();
             cancelPointer();
             focus_=-1;
             if(input_!=Input::None) {
@@ -704,6 +716,8 @@ void App::key(const SDL_KeyboardEvent& e) {
     if(k==SDL_SCANCODE_F10) {setScale();return;}
     if(k==SDL_SCANCODE_TAB) { stepFocus((e.mod&SDL_KMOD_SHIFT)?-1:1);return; }
     if(!onMap() && !alt && !(e.mod&(SDL_KMOD_CTRL|SDL_KMOD_GUI))) {
+        if(world_ && dialog_==Dialog::None && world_->overlay() &&
+           (k==SDL_SCANCODE_LEFT || k==SDL_SCANCODE_RIGHT)) {world_->key(k);return;}
         if(focusNeighbor(k)) return;
         if(k==SDL_SCANCODE_HOME || k==SDL_SCANCODE_END ||
            k==SDL_SCANCODE_PAGEUP || k==SDL_SCANCODE_PAGEDOWN) {
@@ -717,6 +731,7 @@ void App::key(const SDL_KeyboardEvent& e) {
     if((k==SDL_SCANCODE_RETURN || k==SDL_SCANCODE_KP_ENTER || k==SDL_SCANCODE_SPACE) && focus_>=0) {
         press(focus_);return;
     }
+    if(world_ && dialog_==Dialog::None) {world_->key(k);return;}
     if(k==SDL_SCANCODE_ESCAPE) {
         if(game_->pending()) game_->cancel();
         else if(dialog_!=Dialog::None) showDialog(Dialog::None);
@@ -890,6 +905,7 @@ void App::editKey(const SDL_KeyboardEvent& e) {
 
 void App::commitInput() {
     if(!editing_.empty()) return;
+    if(input_==Input::WorldText && world_) {world_->finishInput();return;}
     if(input_==Input::Find) {visitResult(resultIndex_);return;}
     const auto& v=inputValue_;
     if(input_==Input::Alias) {

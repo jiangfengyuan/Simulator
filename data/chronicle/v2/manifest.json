@@ -1,0 +1,173 @@
+{
+  "schema": 2,
+  "historicalThrough": "2024-12-31",
+  "starts": [
+    1920,
+    1950,
+    1970,
+    1990,
+    2001,
+    2010
+  ],
+  "asOfLocalTime": "08:00",
+  "axes": {
+    "society": "社会历史",
+    "econ": "经济金融",
+    "politics": "政治与制度",
+    "culture": "文化",
+    "tech": "技术",
+    "population": "人口"
+  },
+  "scopeLabels": {
+    "census": "普查市域",
+    "metro": "集聚区",
+    "grid": "网格城市",
+    "table": "地方人口表（边界待核）",
+    "backcast": "网格城市回推",
+    "port": "海关所列口岸华民",
+    "threePorts": "汉口、武昌、汉阳三镇华民",
+    "customs": "海关辖区",
+    "city": "当地",
+    "market": "经济体",
+    "regional": "区域",
+    "site": "附近遗产点",
+    "terrain": "选址地区",
+    "outline": "固定网格范围"
+  },
+  "actionLabels": {
+    "local": "本地开业",
+    "goods": "货物出口",
+    "services": "跨境服务",
+    "branch": "新设网点",
+    "joint": "新设合资",
+    "stake": "少数参股",
+    "acquire": "收购控制",
+    "fx": "贸易结算",
+    "remit": "利润汇回",
+    "exit": "退出转让",
+    "licence": "专营许可",
+    "mandate": "持牌合作",
+    "funding": "投资换汇"
+  },
+  "totals": {
+    "cities": 426,
+    "profiles": 2556,
+    "axes": 15336,
+    "scopeCounts": {
+      "local": 9110,
+      "context": 3622,
+      "wider": 2604
+    },
+    "emptyAxes": 0,
+    "routes": 24,
+    "industries": 22,
+    "edition": {
+      "base": 378,
+      "china": 3,
+      "region": 45
+    },
+    "localChecks": 61344,
+    "mainlandChecks": 5760,
+    "directedChecks": 1086300,
+    "directedStartsByYear": {
+      "1920": 6,
+      "1950": 462,
+      "1970": 852,
+      "1990": 1000,
+      "2001": 3606,
+      "2010": 5658
+    },
+    "datedRules": 599,
+    "events": 183,
+    "sources": 1415,
+    "manualNotes": 2470,
+    "regionalNotes": 97
+  },
+  "normalizedInputHashes": {
+    "data/chronicle/business.jsonl": "c75bc966d4f5700a879c07d8cc7adeee016210f57bb0f2955c3446a86e8ff3f9",
+    "data/chronicle/census-us.jsonl": "c34c7102b668c27e8554a5f0e7d2cf47fac0e9444e3857899fcba49a59e0fc81",
+    "data/chronicle/centres.jsonl": "aea04120b78d66e56b1b8294b109e5a1593b257302b6d30c894f35b301c019d4",
+    "data/chronicle/comparisons.jsonl": "b89c166cce0a30f130e403042b9a5166e2636655be0395199dc36ef96b9d483e",
+    "data/chronicle/context.tsv": "4b71de56122cca9297678c6fd22b5e781730316a42118d4f57802e476ac9630e",
+    "data/chronicle/currency.jsonl": "85df75aa2c7ebf3d13442ab59c244798542914db20dca4fcddd3978121a67a91",
+    "data/chronicle/customs-cn.tsv": "99a89b4123dbe31e775749b480112cf2b5d930a51ff0aec5297f0e002ceed83d",
+    "data/chronicle/dealers-us.tsv": "ce0838a511a18fe064b1b32359aad57f99d5e7e7d7969764eede7d9fd6a6c956",
+    "data/chronicle/edition.tsv": "95597a0b5eefdceba52cb382c7ca28ddfaba2f9841c3bc07e047be505f93d86b",
+    "data/chronicle/events.tsv": "4e6d4aea385ccff737e87399cefe4dd4967622165c24f29e1c66ac33f552eebd",
+    "data/chronicle/evidence.tsv": "51395ef95eabd9261516e56c788590a6f35cb189855471c956106d864a1dd7f1",
+    "data/chronicle/footprint.jsonl": "35e7ba76b278e66405b85bc5f866a368cf723398fc37c6610405573e5e5b4a53",
+    "data/chronicle/heritage.jsonl": "d80a2bd1ac777a11b9fa82d8c2e2f368a729f5522f9933728aa1d673fc98f01a",
+    "data/chronicle/identities.tsv": "59434216bd1b93f2a618155cce3e6a390a061812f4416579e403b1fcbb23a70c",
+    "data/chronicle/indicators.jsonl": "bd7ded892250659c4adc6bce937d67417f994cfe8575d5a218fb33089ff24d3a",
+    "data/chronicle/industry-us.tsv": "696c97ff4e5bb5d6082367079c55b693ead8087d8a261b7faf70f47c42e01244",
+    "data/chronicle/inputs.jsonl": "8480be6a7dbc2ed44584dc54593936d1c89616d3b6bc1176bedbd9946e1f239c",
+    "data/chronicle/local.tsv": "fd9fd783f18b565725e3c2c2534d9e7615ccae7e0ba6dda465bbbfb76b7625b6",
+    "data/chronicle/metro.jsonl": "1a0d719d67d47c8d2ca422c142d86b4188209471eee5d10fc3d29a1a403045e3",
+    "data/chronicle/money.tsv": "09fdeaf9ea0afac3bcff87c0f9a59b21d97710e1cd423dc5b91281c81fe096f2",
+    "data/chronicle/municipal.tsv": "0d1f9f0ddf0bb816d449e09c6a0df5840786b17c756874be1e57a6520da68e2a",
+    "data/chronicle/places-time.tsv": "70bea55f435434908e95e1daf85b2bb87739e9e147703441d81a315e1abab551",
+    "data/chronicle/places.jsonl": "d0faed04e5c2c8ab755e56239c78f34dbaada943f2462daa84ba42b3ca2a8334",
+    "data/chronicle/ports.jsonl": "f84364f6e23250cd35a726f5d12238a610125099a2274fbd6e5c530ba3738e0b",
+    "data/chronicle/retail-ca.tsv": "864fd6722d151abc66ec2d3008fddbfa129a086a1ef3a114565106e40e64d2a9",
+    "data/chronicle/retail-us.tsv": "3761cf6775faf0cb3f56d4bed4de9ae0b5db068906f3e96473b8505e19fc4694",
+    "data/chronicle/rules.tsv": "60f9bb79d3e17589159d774a8c02398f88cab0209cf675c661c30c36afe64cc8",
+    "data/chronicle/tram.jsonl": "7f6cfdc82e81ccbedebb2c47c76470d6ccd27db25301b924c3745aacc9bce8df",
+    "data/chronicle/urban-1920.tsv": "7c933974fd487d975a3d07efbb3807fabb9243638542aa636d1f17e3f7ca4535",
+    "data/chronicle/urban-keys.tsv": "7f04be70bb7bbe098bef8f8e9989a4cb59b5ea70b7a6ede12e5fa383a9890cb4",
+    "data/chronicle/urban.jsonl": "f2ca751bace5847e555386b272707d392fb2fb917f95f3235275a5767e01fbeb",
+    "data/chronicle/v1-scales.tsv": "6efd110b926c3dedb2c7395d8269834d09cf001d66ed674781f218f62d96abdb",
+    "src/world/cities.inc": "743dfe1beb5524af6fd8d6dfa03850e31d25546c7ff055b40170863d85907fbd",
+    "src/world/history.inc": "59d38cec9ca0c9a169d121c820d386144a0dd9d333aa65512cae0aae3c6696e5",
+    "src/world/routes.cpp": "0646595f8fd6550dc94b1c74f079a5df12a0c96dd02e453350e15b440f3dab18"
+  },
+  "files": {
+    "data/chronicle/v2/starts.jsonl": {
+      "sha256": "d736a966b2023fee66ac46d3dfed051b21ca38c3dff20aabb29acb6696fa86df",
+      "lines": 2556
+    },
+    "data/chronicle/v2/places.jsonl": {
+      "sha256": "b49c4f7f1b347d377d81ef43b3fc712f232716c417eaf2900b9cd75ce218ee1a",
+      "lines": 426
+    },
+    "data/chronicle/v2/routes.jsonl": {
+      "sha256": "df0ea5d4a300a76d1a0af60f705feab60837ec2bfa62b269c8a0d6e2d2709c7c",
+      "lines": 24
+    },
+    "data/chronicle/v2/sources.jsonl": {
+      "sha256": "0b031322a89d28924e347528d5f8a989ce4449b6bafaff9d60845ab2429f48ab",
+      "lines": 1415
+    },
+    "data/chronicle/v2/observations.jsonl": {
+      "sha256": "e793fd71418d72c98267bbcde8618855bca0410d627acd642d2b943156c26d59",
+      "lines": 3769
+    },
+    "data/chronicle/v2/context.jsonl": {
+      "sha256": "6ee3ae9c13f4abd5a6114c4e4b97d307b6ab0d7bb46f4bc39c01e1c4c948c9d2",
+      "lines": 97
+    },
+    "data/chronicle/v2/centres.jsonl": {
+      "sha256": "aea04120b78d66e56b1b8294b109e5a1593b257302b6d30c894f35b301c019d4",
+      "lines": 400
+    },
+    "data/chronicle/v2/money.jsonl": {
+      "sha256": "3b6b2ad95b5c425199e9f0f7d70696d352ab9ca4783b88f85c093a07f3b09114",
+      "lines": 1581
+    },
+    "data/chronicle/v2/population.jsonl": {
+      "sha256": "a8df694bae274a2367fe4310a1855baf1fe74dc3e93f9b652f430216cc8d6432",
+      "lines": 30284
+    },
+    "data/chronicle/v2/rules.jsonl": {
+      "sha256": "e8e2dd35581c14c174b95f0901e47b61179db41752261e67dd27242188c65e8b",
+      "lines": 599
+    },
+    "data/chronicle/v2/events.jsonl": {
+      "sha256": "905ee1f9f3c06382ec8493ef76d81f408b03bc4646221fc29bfbbc7186770c29",
+      "lines": 183
+    },
+    "data/chronicle/v2/coverage.jsonl": {
+      "sha256": "2aee2e212e805b8d6ac160e6ce7e23833a9cb4ee926620b6d059f27b374d3164",
+      "lines": 2556
+    }
+  }
+}

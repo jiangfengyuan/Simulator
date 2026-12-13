@@ -30,6 +30,14 @@ foreach(i RANGE ${last_font})
 endforeach()
 
 add_executable(simulator_gui
+    business/desk.cpp
+    business/panels.cpp
+    business/atlas.cpp
+    business/chronicle.cpp
+    business/operations.cpp
+    business/books.cpp
+    business/scene.cpp
+    business/check.cpp
     main.cpp
     options.cpp
     app.cpp
@@ -72,7 +80,7 @@ if(WIN32)
     target_sources(simulator_gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/MimiEnterprise.rc" "${icon}")
 endif()
 include(graphics/graphics.cmake)
-target_link_libraries(simulator_gui PRIVATE group_session sim_sqlite SDL3::SDL3 SDL3_ttf::SDL3_ttf mimi_graphics)
+target_link_libraries(simulator_gui PRIVATE group_session world_core sim_sqlite SDL3::SDL3 SDL3_ttf::SDL3_ttf mimi_graphics)
 target_include_directories(simulator_gui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 if(MSVC)
     target_link_options(simulator_gui PRIVATE /SUBSYSTEM:WINDOWS,10.00 /ENTRY:wmainCRTStartup)
@@ -86,6 +94,11 @@ if(BUILD_TESTING)
     if(Python3_Interpreter_FOUND)
         add_test(NAME gui_font_assets COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/font_assets.py")
+    endif()
+    if(WIN32)
+        add_test(NAME world_desktop_headless COMMAND "${CMAKE_COMMAND}"
+            "-DPROGRAM=$<TARGET_FILE:simulator_gui>" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/world-ui-tests"
+            -P "${PROJECT_SOURCE_DIR}/tests/world_desktop.cmake")
     endif()
     add_executable(gui_session_test ../tests/gui_session_test.cpp game.cpp options.cpp)
     target_include_directories(gui_session_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -101,9 +114,12 @@ if(APPLE)
     return()
 endif()
 
+stage_chronicle(simulator_gui)
 list(TRANSFORM game_assets PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 set_property(TARGET simulator_gui APPEND PROPERTY LINK_DEPENDS ${game_assets})
 add_custom_command(TARGET simulator_gui POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:simulator_gui>/docs"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${world_docs} "$<TARGET_FILE_DIR:simulator_gui>/docs"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:simulator_gui>/assets"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${game_assets} "$<TARGET_FILE_DIR:simulator_gui>/assets"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:simulator_gui>/$<TARGET_FILE_NAME:SDL3::SDL3>"

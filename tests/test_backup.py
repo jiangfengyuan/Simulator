@@ -36,7 +36,11 @@ def main():
         (data / "Screenshots/private.bmp").touch()
         (data / "unrelated.txt").touch()
         classic_name = "simulator-classic.sav"
-        names = {SAVE, "group-after.sqlite3", classic_name, "simulator_gui.cfg"}
+        world = "Worlds/world-check.sqlite3"
+        run(group, data, "buy 100\nyes\naccept 60\nyes\nstart 1\nyes\nquit\n",
+            "--world", "--start", "retail")
+        (data / "Worlds/private.txt").touch()
+        names = {SAVE, "group-after.sqlite3", classic_name, "simulator_gui.cfg", world}
         original = {name: digest(data / name) for name in names}
         invoke("create", data, "--output", backup)
         invoke("verify", backup)
@@ -47,6 +51,13 @@ def main():
         invoke("restore", backup, "--output", data, failure="already exists")
         invoke("restore", backup, "--output", restored)
         check(all(digest(p / name) == sha for p in (restored, data) for name, sha in original.items()), "Copy changed")
+        check(not (backup / "Worlds/private.txt").exists(), "Unexpected unrelated world files")
+        log = run(group, restored, "decision\ndeliver 1\nyes\nnext\nreports\nquit\n", "--world")
+        check("未执行" not in log and "140" in log, "Could not finish the restored shop's sale")
+        sidecar = data / (world + "-wal")
+        sidecar.touch()
+        invoke("create", data, "--output", root / "busy-world", failure="Close the clients")
+        sidecar.unlink()
         run(group, restored, "desk\nquit\n")
         db = records(restored / SAVE)
         check(row(db, "meta")["week"] == 2 and row(db, "companies")["cash"] == 125080, "Bad restored state")

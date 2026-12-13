@@ -133,7 +133,10 @@ def main():
     prefs, save = data / "simulator_gui.cfg", data / "gui-main.sqlite3"
     check(data.is_dir(), "Missing isolated preference directory")
     location(initial, "Preferences", prefs)
-    location(initial, "Save", save)
+    location(initial, "Save", data / "Worlds")
+    check(not list((data / "Worlds").iterdir()), "Opening an empty menu created a world")
+    legacy = launch("empty-legacy", "--legacy", "--quit-after-frames", "6")
+    location(legacy, "Save", save)
     check(not save.exists() and not prefs.exists(), "Opening an empty menu created player records")
 
     # Five original UI steps: preview, switch, commit, reject stale peer, settle.
@@ -146,6 +149,20 @@ def main():
     launch("start-existing", "--start", "manufacturing", *resume)
     check(digest(save) == before, "Startup replaced a live campaign")
 
+    # Match the calibrated finance opening in tests/world_desktop.cmake.
+    expected = "World resume: route=finance date=2010-01-01 08:00 week=1 cash=CNY 4,405.5 revision=0"
+    created = launch("new-world", "--slot", "bank", "--start", "finance", "--quit-after-frames", "6")
+    bank = data / "Worlds/world-bank.sqlite3"
+    check(expected in created and bank.is_file(), "Unable to open the bank route")
+    original = digest(bank)
+    resumed = launch("resume-world", "--slot", "bank", "--quit-after-frames", "6")
+    check(expected in resumed and original == digest(bank), "Resuming a paused world changed it")
+    world = root / "经营世界 验收"
+    launch("world", "--world-check", "--output-dir", world, "--width", "1280", "--height", "720")
+    check((world / "05-find.bmp").is_file() and (world / "31-restart.bmp").is_file()
+          and (world / "Worlds/world-independent.sqlite3").is_file(),
+          "Missing world desktop evidence")
+    check(digest(save) == before, "World acceptance modified the original weekly campaign")
     captures = root / "完整 验收"
     launch("metal", "--acceptance", "--output-dir", captures)
     report = (captures / "acceptance.txt").read_text(encoding="utf-8")

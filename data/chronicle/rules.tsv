@@ -1,0 +1,356 @@
+id	from	until	origin	target	routes	actions	status	form	condition	sources
+cn-conversion-bj	1956-01-10	1956	*	1	*	local,branch,joint,stake,acquire,licence,mandate	X	工商业改造	北京全行业公私合营。游戏所需的独立私营企业形式不再适用，原企业须处理存量业务。	CN56,CN58
+cn-conversion-sh	1956-01-20	1956	*	2	*	local,branch,joint,stake,acquire,licence,mandate	X	工商业改造	上海批准全行业公私合营。原私营企业不能照旧扩张，须处理原有合同和资产。	SHGZ56,SHIND
+cn-conversion-gz	1956-01-20	1956	*	3	*	local,branch,joint,stake,acquire,licence,mandate	X	工商业改造	广州按行业批准公私合营。独立私营企业须转入存量处置。	SHGZ56,GZPLAN
+cn-plan	1956	1979	*	1-27,411-418,420-423	*	local,goods,services,branch,joint,stake,acquire,licence,mandate	X	公有制商业与计划配置	此期个体商业受限，缺少能自主投资、雇工和扩张的独立私营形式。零星个体活动不等于可开设本企业。	CN58,CN50
+cn-plan-out	1956	1978	CN	*	*	goods,services,branch,joint,stake,acquire	X	计划配置	不提供独立私营企业自行对外经营或投资的渠道。	CN58,CN50
+cn-shanghai	1917	1956-01-20	*	2	retail,food,hotel	local	C	商号	依当时街区和行业核准，以店铺、旅店或餐饮商号营业。战时另核供应与停业风险。	SHARCH,SHSTORE,SHIND
+cn-guangzhou	1949-10-14	1956-01-20	*	3	retail,food,repair	local	C	私营商号	本地店铺或个体商贩按业登记，遵守指定货源与价格管理。	CN49,GZBUS,GZPLAN
+cn-beijing	1949-09-29	1956-01-10	*	1	retail	local	C	私营商号	限普通民生日用品铺，遵守当地商业登记与货源安排。	CN49,CN56
+cn-shenzhen-hui	1911	1937-07-07	*	4	retail,food	local	C	深圳墟小店	维新路一带的杂货、小吃铺。仅以集镇客流起步。	SZSTREET,SZHIST
+cn-gz-resume	1979	1987-09-01	*	3	retail,repair,food	local	C	城镇个体户	只按核准地点和业务自营。广州恢复个体户只查到年份，次年才纳入模型。	GZOWN,CN81
+cn-individual	1981-07-07	1987-09-01	*	CN	retail,repair,food	local	C	城镇非农业个体户	限政策准许的城镇人员，经登记自营，限制雇工，不得开连锁或经营专营商品。	CN81
+cn-1987	1987-09-01	2011-11-01	*	CN	factory,build,retail,food,freight,repair,rental	local	C	个体工商户	按当期主体资格、营业地点及核准范围登记。交通、建筑和餐饮另办行业手续。	CN87
+cn-1988	1988-07-01	2000-01-01	*	CN	wholesale,research	local	C	经核准的商贸或技术商号	限符合条件的普通商贸和技术咨询，执照列明范围，不能借此经营金融。	CN87,CN88
+cn-sole	2000-01-01		*	CN	factory,retail,wholesale,repair,food,rental,software,research	local	C	个人独资企业	境内自然人有固定场所并登记。普通产品、软件实施或技术服务，专营及卫生许可另核。	CN00,CN06
+cn-corporate	1994-07-01		CN	CN	factory,retail,wholesale,repair,food,rental,research	branch,joint,stake,acquire,exit	C	境内公司或分支机构	先完成公司或分支登记，受让股权需履行公司程序，专营项目另批，清算应先结清债务。	CN94,CN00,CN06
+cn-individual-new	2011-11-01		*	CN	build,freight	local	C	个体工商户	按实际经营项目申请登记，限普通货运和合资格分包，需另取得相应行业许可。	CN11,CNIND22
+cn-gz-enterprise	2005-02-19		*	3	farm,mine,power,water,hotel,telecom,bank,property,school,care,media,sports,broker,fund	local	C	登记后按范围经营	仅开办普通业务或路线所列辅助服务。农产品限依法承包的经营地，其他准入及场所手续另办，不得直接操作客户资金或出具鉴证意见。	CN05,GZOWN,GZ08,CNACCT,CNEDU
+cn-gz-group	2006-01-01		CN	3	*	branch,joint,stake,acquire,exit	C	境内普通经营机构	集团登记及股权程序只覆盖获准的基础业务。牌照不得收购后直接沿用。	CN06,CN05,GZ08
+cn-gz-permits	2005-02-19		CN	3	mine,power,telecom,property,care	licence	C	另行审批的专营主体	须满足登记、专业人员、场所和项目审核。游戏能力门槛为抽象模型，设备巡检不赋予采掘权或基础网络经营权。	CN05,GZ08
+cn-gz-bank	2005-02-19		CN	3	bank	licence,mandate	C	城市商业银行或受托辅助服务	须获监管准入并满足实缴资本、股东和风险管理条件。合作仅向持牌机构移交资料，不得自行吸存放贷。	CNBANK,CN05,CNACCT
+cn-gz-fund	2005-02-19		CN	3	fund	licence,mandate	C	基金管理公司或受托辅助服务	公司设立须核准、实缴并配备合资格人员。合作仅作资料服务，资产不进入本企业。	CNFUND,CN05
+cn-gz-broker	2009-10-01		CN	3	broker	licence,mandate	C	跨省经营的保险经纪公司或受托辅助服务	经纪公司须满足适用资本和人员条件。辅助服务只整理资料并转介给持牌机构。	CNBROK,CNBROK13,CNBROK18
+hk-store	1917		*	28	retail,wholesale	local	C	本地商号	普通商品贸易或杂货店，按当期适用的商号、公司或商业登记制度办理。	HKCR,HKREG,HKFEE,HKSHOP,SHARCH
+hk-manufacture	1959		*	28	factory	local	C	本地加工厂	限普通产品，须商业登记并遵守厂房和雇用规定。	HKCR,HKFEE,MOIND
+mo-shop	1965-01-01		*	29	retail	local	C	本地零售商号	限内港街区日用品杂货，按期办理营业申报、牌照税或营业税。	MOTAX,MOSTORE
+mo-plant	1968-08-29		*	29	factory	local	C	普通加工厂	限经许可的场所和加工项目，出口业务另核。	MOFAB,MOIND,MOPRINT
+tp-market	1961	1967-11-28	*	30	retail,food	local	C	本地商号	须办理商号登记、场地及餐饮手续。早期商场个案只作业态证据，不分配原商场铺位。	TPCOM,TPREG,TPYEAR
+cupertino-store	1904		*	425	retail	local	C	十字路口商铺	当地邮局商店的零售业态有记录。建市前仅按果园区社区商铺经营。	CUP
+ny-merchants	1919-01-01		*	257	retail,wholesale	local	C	商号	纽约本地普通商品铺或商贸商号，登记名称和营业地，食品、流动摊位等特许事项除外。	NYDIR,US20B,USARCH
+uk-shops	1917		*	GB	retail,wholesale,factory	local	C	商号或公司	依业务名称和主体形式履行登记，普通商品买卖与加工。特许经营另核。	GB16,GBH
+fr-shops	1920-01-01		*	FR	retail,wholesale	local	C	商人或商事公司	适用商事登记、营业场所及地方手续，排除受管制商品。	FR19,FRL
+de-west	1978		*	174-179,182	retail,wholesale	local	C	一般工商营业	普通商品营业申报，专门许可行业除外，适用当期西部市场。	DEAPP
+de-all	1990-10-03		*	DE	retail,wholesale	local	C	一般工商营业	统一后按营业登记制度设店，专门许可行业除外。	DEAPP,DE90,DEM
+eu-dealers	2009-12-29		*	EU	retail,wholesale	local	C	依法设立的本地经营者	普通商品经营，仍需营业地登记、税务与场所手续。排除受专门规则约束的行业、过渡地域或商品。	EUSRV,EUACC
+hk-sz	1980-08-26	1990-08-19	HK	4	factory	branch,joint,funding,remit,exit	C	特区内核准加工厂或合营厂	深圳原特区范围内选址并获审批、用地与登记。限核准行业，走银行办理外汇及税后利润，停业须申报、清偿。	SZ80,HKFX,SZFACT
+hm-cn	1990-08-19	2020-01-01	HK,MO	CN	factory	branch,joint,funding,remit,exit	C	港澳资本生产企业	须属鼓励或允许的生产项目，逐案批准或备案、登记。完税利润及清算款由银行审核，不能由此推断收购或商业分销权。	CNHM,HKFX,MOFX,CNFX,CNFX08
+tw-cn	2004-12-11	2020-01-01	TW	CN	retail,wholesale,factory	branch,joint,funding,remit,exit	C	台资核准项目	资金来源地须符合投资清单及许可或申报，内地按项目行业核准。限普通商品与非限制性生产，利润、退出须核验完税与清偿。	TWOUT,CNTW,CN04,CNFX08
+tw-via	1988-07-03	2004-12-11	TW	CN	*	branch,joint,stake,acquire	U	尚缺直接路径	内地已规定台资申请途径，但来源地许可、间接投资和准许项目须另查。没有据此开放直接设点。	CNTW,TWVIA,TWOUT,SZTW
+hm-cepa-original	2004-01-01	2004-06-01	HK,MO	CN	retail,wholesale	branch	U	初期分销服务门槛	尚不能逐年核验申请人前三年销售额、上年资产及适用地区注册资本，暂不授予独资设点资格。	HKDISTR,MODISTR,CEPAHK,CEPAMO
+hm-cepa	2004-06-01	2004-12-11	HK,MO	CN	retail,wholesale	branch	C	CEPA商业服务提供者	须具备同类实质经营满三年、纳税、场地和雇员等证明，且目的地在开放区域。限普通货品，不适用个人身份捷径。	CN04,CEPAHK,CEPAMO,MODISTR
+hm-capital	2004-01-01	2020-01-01	HK,MO	CN	retail,wholesale	funding,remit,exit	C	核准商业投资结算	只覆盖已获批准项目的资本结汇、合法税后收益及清算款，银行核验凭证。	CNHM,CNFX,CNFX08,CN04
+hm-distribution	2004-12-11	2020-01-01	HK,MO	CN	retail,wholesale	branch,joint	C	外商投资商业企业	限日用普通货品。完成设立、门店和经营范围审批或备案，不含特定商品、特许和多店控制例外。	CN04,CNHM
+hm-buy	2006-09-08	2020-01-01	HK,MO	CN	retail,wholesale,factory	stake,acquire	C	股权并购	逐案核准、评估及登记，关联交易另核。低比例出资不享受外资待遇。仅收购一般经营资产，不转移特许。	CNMA,CNHM,CN04
+hmt-new	2020-01-01		HK,MO,TW	CN	retail,wholesale,factory	branch,joint,stake,acquire,funding,remit,exit	C	外来投资的一般商业或加工企业	核对来源地许可、负面清单、项目登记及并购审查，台资另适用专门规定。汇款以合法收入和清算证明为限。	CNFDI,CNFDIR,TWOUT,HKLAW,MOLAW,CN24
+cn-hm-goods	2004-07-01		CN	HK,MO	goods	goods,fx	C	一般货物出口	只限准许进出口的日用货物，货物报关并凭真实贸易证明结算，不能凭贸易关系直接开店或汇回资本。	CNTRADE,CN22,CNFX,CNFX08,HKLAW,MOLAW
+hm-cn-goods	2004-07-01		HK,MO	CN	goods	goods,fx	C	一般货物入境	仅一般商品，进口经营者办理海关手续和必要备案。没有原产地凭证时不得以港澳转运申请零关税。	CNTRADE,CN22,CNFX,CNFX08,ORIGIN,HKLAW,MOLAW
+hk-mo	1999-12-20		HK,MO	HK,MO	goods	goods,fx	C	自由港间普通贸易	仅非管制品，履行申报，原产地和许可证按货品另核。	HKLAW,MOLAW,HKFREE
+eu-goods	1993-01-01		EU	EU	goods	goods,fx	C	成员间一般货物贸易	限共同关税区内已自由流通的非管制货物，核对增值税、产品标准及支付手续。	EU93,EU68,EUACC,EUT
+eu-capital	1994-01-01		EU	EU	retail,wholesale,factory	branch,joint,stake,acquire,remit,exit,funding	C	成员内公司设立与投资	限依法成立且有实际联系的成员内企业，核验东道地设立程序、竞争审查及税款，排除过渡保留。	EUACC,EUT,EUCAP
+eu-service	2009-12-29		EU	EU	software,research	services,fx	C	普通跨境技术服务	限非管制的软件交付和普通咨询，审查职业资格、数据和税务义务。金融、交通等除外。	EUSRV,EUT,EUACC
+eu-service-local	2009-12-29		*	EU	software,research	local	C	一般信息服务经营者	普通软件或技术咨询，按所在地商事登记，不含金融、电信网络和受监管专业。	EUSRV,EUT,EUACC
+us-fr	1985-01-01		257	152	goods	goods,fx	C	美法一般货物出口	限纽约对巴黎普通商品，经两地登记商户报关与银行结算。按一般关税估算，外汇以实际账期折算。	USFR,NYDIR,FRL,FRDIST
+fr-us	1985-01-01		152	257	goods	goods,fx	C	法美一般货物出口	限巴黎对纽约非管制普通货品，需合规报关并按实际账期结算。	USFR,NYDIR,FRL,FRDIST
+na-trade	1994-01-01	2020-07-01	US,CA,MX	US,CA,MX	goods	goods,fx	C	北美一般货物贸易	普通非管制货物须申报。未证明区域原产地时不套用协定优惠。	NAFTA
+na-trade2	2020-07-01		US,CA,MX	US,CA,MX	goods	goods,fx	C	美墨加一般货物贸易	按新协定核验原产地、清关及结算凭证，转运不自动享受优惠。	USMCA
+iq-sanction	1990-08-06	2003-05-22	*	IQ	*	goods,services,branch,joint,stake,acquire,fx,remit,funding	X	国际制裁	此处仅模拟普通商业，排除人道等特别许可。	IQ90
+iq-out	1990-08-06	2003-05-22	IQ	*	*	goods,services,branch,joint,stake,acquire,fx,remit,funding	X	国际制裁	不开放普通商业跨境通道，人道等特别许可不在游戏范围内。	IQ90
+jp-commercial	1899		*	JP	retail,wholesale	local	C	本地商人	商法商人及店铺经营，核对当期商号登记和小商人例外。仅普通货物，不含受统制配给品。	JP1899,JPSHOP
+kr-commercial	1963		*	KR	retail,wholesale,factory	local	C	本地商人	限普通商品买卖及简单加工，办理当地营业、税务和场所手续。	KRACT
+sg-register	1987		*	SG	retail,wholesale,factory,repair,rental	local	C	本地注册商号	以当地营业地和经营者登记普通工商业，受特别法约束的项目另查。	SGREG
+mv-store	1856		*	424	retail	local	C	社区杂货铺	早期社区已有杂货铺，按当年城镇规模与当地营业规定经营。	P424
+kh-empty	1975-04-17	1979-01-07	*	KH	*	local,branch,joint,stake,acquire,goods,services	X	强制迁移与市场中断	强制迁移和城市商业中断使本剧本的独立店铺无法经营。	KH75,KHPP
+su-plan	1936	1987-05-01	*	RU,BY,UA,KZ,KG,TJ,UZ,TM,AZ,GE,AM	*	local,branch,joint,stake,acquire	X	计划体制	此处不开放自由雇工扩张的独立私营企业。另行认可的个体劳动不在此列。	SUIND
+su-coop	1987-05-01	1991-12-26	*	RU,BY,UA,KZ,KG,TJ,UZ,TM,AZ,GE,AM	*	local	U	企业形式转型	个体劳动、合作社和企业立法分阶段变化。尚未核实本城市独立设立所选企业的条件。	SUIND
+vn-start	1991-04-15	2000-01-01	*	VN	retail,wholesale,factory	local	C	私营企业	普通商工项目按当时的设立许可与营业登记程序办理。	VN91
+vn-reform	2000-01-01		*	VN	retail,wholesale,factory	local	C	登记私营企业	依企业法登记普通行业，不含附条件商品、外资准入或特许项目。	VNLAW
+in-partner	1932-10-01		*	IN	retail,wholesale	local	C	本地合伙商号	普通商品合伙贸易，属地营业和门店许可另办，仅按项目负责人视角经营。	INPART
+bd-partner	1972		*	BD	retail,wholesale	local	C	本地合伙商号	在可营业地点办理日用货物买卖，设立与项目条件分别核对。	BDPART
+ie-firm	1890		*	IE	retail,wholesale	local	C	本地合伙商号	共同经营普通商品，玩家代表经营合伙人，按当期规则登记商号及披露合伙人。	IE90,IE63
+nl-register	1921-03-15		*	NL	retail,wholesale	local	C	商业登记商号	限当地依法登记的普通商品铺户或贸易行。战时管制、配额及专营品不得据此豁免。	NL21
+mc-declare	1991		*	MC	retail,wholesale	local	C	当地商人	限具有当地经营资格的主体，按项目申报或取许可，不包括受特别管制的活动。	MC91
+lu-register	1992		*	LU	retail,wholesale	local	C	本地商事公司	限有固定经营场所、具备当期资质与许可的普通商品买卖。	LU15,LU92,LUPER
+ch-ordinary	1937		*	CH	retail,wholesale,factory	local	C	无限责任合伙	由两名以上当地自然人共同经营普通商业或制造业，玩家代表合伙方，债务承担不受出资额限制。	CH37
+es-dealer	1886-01-01		*	ES	retail,wholesale	local	C	本地商人	限有资格持续买入转售一般商品者，按所在地办理营业手续，内战期间另受物资限制。	ES86
+it-merchant	1942-04-21		*	IT	retail,wholesale,factory,freight	local	C	商业经营者	普通生产、流通或承运，依当期登记办法经营。货运另办准运手续，战时不豁免配给。	IT42,ITEF
+pt-dealer	1889-01-01		*	PT	retail,wholesale	local	C	本地商人	有能力依法持续从事商业活动，限非专营商品买卖。	PT89,PT13
+pl-start	1989-01-01	2001-01-01	*	PL	retail,wholesale,repair,factory	local	C	登记经营者	本地登记后经营非特许商工项目，不含外资、专营与另须许可的商品。	PL89
+pl-new	2001-01-01	2004-08-21	*	PL	retail,wholesale,repair,factory	local	C	本地企业	按新经济活动法完成登记，行业许可仍分列。	PL01
+pl-free	2004-08-21	2018-04-30	*	PL	retail,wholesale,repair,factory	local	C	本地企业	普通项目按当期登记制度经营，登记条款分步施行，特许另审。	PL04
+pl-law	2018-04-30		*	PL	retail,wholesale,repair,factory	local	C	当地经营者	依企业家法办理一般商工项目，不豁免行业核准。	PL18
+cs-trade	1992-01-01		*	CZ,SK	retail,wholesale	local	C	普通营业执照	以本人名义、风险和责任经营一般商品买卖，按当期属地规则登记，分立后各自核准。	CZ92,SK92
+mt-cos	1996-01-01		*	MT	retail,wholesale	local	C	商业合伙或有限公司	有合资格本地发起人并登记，普通商品商贸，营业许可另核。	MT96
+gr-step	1879-01-01		*	216	retail,wholesale	local	C	商人	具备从业条件并以商业为主业，按当地规则登记，限一般货物。	GR79
+gr-north	1913		*	217	retail,wholesale	local	C	商人	城市转入希腊管治后的普通商号，按当地规则登记并持续从事买卖。	GR79,P217
+se-early	1895	1981-07-01	*	SE	retail,wholesale	local	C	本地商事合伙	合伙人在共同商号下经营普通货物，依法办理登记。	SE95,SE81
+se-firm	1981-07-01		*	SE	retail,wholesale	local	C	商事合伙	本地合伙人按照当期登记规则以共同商号经营，不涉及特许活动。	SE81
+no-firm	1986-07-01		*	NO	retail,wholesale	local	C	本地合伙企业	合伙人共同承担经营责任，限一般商品贸易。	NO86
+fi-firm	1989-01-01		*	FI	retail,wholesale	local	C	一般合伙	本地合伙人依章程共同经营普通商贸，适用无限责任。	FI89
+dk-trade	1994		*	DK	retail,wholesale	local	C	本地独资商号	须具备在当地登记经营的条件，限普通商品。	DK94
+is-trade	1994		*	IS	retail,wholesale	local	C	本地私人有限公司	依法出资并办理公司设立，限普通商品经营，专门业务许可另核。	IS94,ISRC
+ee-trade	1995-09-01		*	EE	retail,wholesale,repair	local	C	个体商人	以本人名义持续提供一般商品或维修服务，须依规定登记。	EE95
+lv-trade	2002-01-01		*	LV	retail,wholesale	local	C	个体商人	按商业登记规则开展普通零售或批发，不涉及特许。	LV02,LVM
+lt-firm	1990	2004-01-01	*	LT	retail,wholesale	local	C	登记企业	按当期规则注册一般营业项目，限本地经营。	LT90
+ru-trade	1995-01-01		*	RU	retail,wholesale,repair	local	C	登记个人经营者	个人按当期制度登记经营普通商品及修理业务，无须据此组建法人。	RU23
+ua-trade	1991	2004-01-01	*	UA	retail,wholesale,repair	local	C	登记企业经营者	自主登记、承担经营风险，限非特许商品及修理。	UA91
+ak-shop	1915-11		*	297	retail	local	C	城镇杂货铺	限普通日用品，由当地具备执业条件的商户经营，按铁路聚落实际规模起步。	AK15,P297
+lv-shop	1906-03-31		*	292	retail	local	C	日用品商店	限普通货品与服饰，遵守当地营业手续，不含博彩。	LV06
+lv-room	1906		*	292	hotel	local	C	住宿旅店	只提供住宿，营业与场所审查另办，不附带博彩项目。	LVHOT,P292
+hn-shop	1882-12-23		*	296	retail	local	C	服饰杂货商号	仅普通日用服饰零售，遵守王国、领地或州相应时期的经营登记。	HON,P296
+orl-shop	1884		*	267	retail	local	C	杂货商号	限商业街区普通杂货零售，营业手续按市政与州规则办理。	ORL
+mia-shop	1896		*	264	retail	local	C	本地商店	限普通商品，按当期规则办理市内经营手续。	MIA
+ral-shop	1874		*	269	retail	local	C	五金店	仅一般日用五金，不涉及受管制商品。	RAL
+phx-shop	1910		*	294	retail	local	C	街区商店	普通街区百货零售，按当期营业地规则经营。	PHX
+ca-retail	1930	1975-12-15	*	298-307	retail	local	C	当地零售店	普查逐城列出店铺。限合资格的本地经营者，登记和市政许可从各地要求，不从商店数推定公司形式。	CA30,CASO
+ca-company	1975-12-15		*	CA	retail,wholesale,factory	local	C	联邦登记的普通商工公司	符合发起人及董事资格，提交章程并办营业省所需登记。仅一般商品及生产。	CA75,CACO
+mx-trade	1890-01-01		*	MX	retail,wholesale	local	C	本地商人	有经商行为能力，以一般动产购销为业。须遵守当期商事公示、账簿及地方许可要求。	MX89,MX90
+br-trade	1851	2003-01-11	*	BR	retail,wholesale	local	C	登记商人	限具备当期法律资格、按商事规则登记的普通商品批零商，历史上并非人人有同等资格。	BR50,BRRE
+br-enterprise	2003-01-11		*	BR	retail,wholesale,factory	local	C	登记企业主	有组织地生产或流通普通商品，在所在地商事登记机关办理登记。	BR02,BR03
+ar-dealers	1890-05-01	2015-08-01	*	AR	retail,wholesale	local	C	本地商人	具有法定经商能力，以本人名义从事通常购销业务，按商事要求登记并备账。	AR89,AR90
+ar-business	2015-08-01		*	AR	retail,wholesale	local	C	普通商业经营者	限组织化一般商品贸易，按新民商法的适用范围履行簿记义务并另办地方手续。	AR15,ARDT
+cl-dealers	1867-01-01		*	CL	retail,wholesale	local	C	本地商人	具有缔约能力，以购入普通动产再出售为业，遵循市政营业和商事登记条件。	CL67,CLHI
+co-dealers	1972-01-01		*	CO	retail,wholesale	local	C	登记商人	以商业活动为职业，办理商事登记、记账并按地方许可经营一般商品。	CO71
+pe-dealers	1902-07-01		*	PE	retail,wholesale	local	C	本地商人	有相应民事行为能力，持续经营一般商品，另核所在地营业手续。	PE02
+uy-dealers	1866		*	UY	retail,wholesale	local	C	本地商人	以自身名义经常从事一般商品买卖，满足当时商人资格、登记与账务要求。	UY65,UY66
+cr-dealers	1964		*	CR	retail,wholesale	local	C	本地商人	具备法定行为能力，以自己的名义持续经营一般商品，另办所在地许可。	CRCO
+mx-hotel	1974		*	312	hotel	local	C	规划区内核准旅馆	当地有实际开业记录，另需项目、土地和经营许可。岛上早期住户不足以证明存在旅馆市场。	MXC0,MXC2
+pa-trade	1917-07-01		*	PA	retail,wholesale	local	C	普通商人	限城内以转售商品为业并满足商事、营业条件的经营者，不含运河区或自由区特权。	PA16,PA17
+sv-trade	1971-04-01		*	SV	retail,wholesale	local	C	本地商人	满足当时本地经营者条件，按登记范围买卖一般商品，小商业不得据此向外资开放。	SV70,SV71
+do-trade	1884		*	DO	retail,wholesale	local	C	本地商人	限以通常商品交易为常业、有相应行为能力的商人，遵守地方登记和行业规定。	DO84,DOCM
+cu-store	1886-05-01	1959-01-01	*	CU	retail,wholesale	local	C	登记商人	限有商事资格的本地经营者。革命后各业转制进度不同，不能沿用这一条核准新开业。	CU86,ES86,CU68
+cu-plan	1968-03	1993	*	CU	*	local,branch,stake,acquire	X	小工商业国有化	不再提供本地独立私营企业开局。后续的自雇和特定合资须另核。	CU68,CUST
+cu-restaurant	1995-06	1996-01-01	*	CU	food	local	C	核准的家庭餐馆	哈瓦那以家庭劳动力经营，限十二座，不得扩张为连锁。批照收紧后不假设能继续取得新执照。	CUFO,CU95
+ve-retail	1955		*	VE	retail,wholesale	local	C	本地商人	具有缔约能力且以商事行为为常业，普通商品购销受价格、供货及所在地许可约束。	VE55
+ec-old	1960-08-20	2019-05-29	*	EC	retail,wholesale	local	C	商业经营者	按商法汇编限有资格持续买卖普通商品者，另办营业登记。	EC60
+ec-new	2019-05-29		*	EC	retail,wholesale	local	C	商人或商事公司	自然人以商事行为为常业，或依法设立当地商事公司，按核准范围营业。	EC19
+py-retail	1983		*	PY	retail,wholesale	local	C	登记商人	以商事行为为职业，按商人法履行商业登记、记账与凭证保管义务。	PY83
+bo-retail	1978-01-01		*	BO	retail,wholesale	local	C	本地商人	以营利为目的经常从事商品购销，提交商事登记并遵守地方准入。	BO77,BO78
+mercosur	1995-01-01		AR,UY,PY,321-328	AR,UY,PY,321-328	goods	goods	C	南共市一般货物	仅一般商品，查原产地、过渡清单和报关。剔除汽车、糖、自由区及特别关税区，不推定一律免税。	MER94,MERC,MERCO
+aladi-br	1995-01-01	2019-04-15	AR,UY,PY,BR	AR,UY,PY,BR	goods	fx	C	区域贸易清算	限获经办银行接受的真实货物单据，须有可用授信或资金，不能转作股本、利润或任意换汇。	ALPY,ALBR,ALUY,AL19
+aladi-rest	2019-04-15		AR,UY,PY	AR,UY,PY	goods	fx	C	区域贸易清算	限同业约定之内的真实贸易单据和经办银行，不能代办资本汇出。	ALPY,AL19,ALUY
+sml-in	2019-04-15		AR,UY,PY	BR	goods	fx	C	本币结算	巴西退出原清算协定后，对有合资格往来银行和贸易凭证的常规货物改用双边本币支付。	AL19,BRLC,BRLS
+sml-out	2019-04-15		BR	AR,UY,PY	goods	fx	C	本币结算	巴西退出原清算协定后，对有合资格往来银行和贸易凭证的常规货物改用双边本币支付。	AL19,BRLC,BRLS
+eg-dealers	1999-10-01		*	EG	retail,wholesale	local	C	登记商人	限以自己名义和账户从事通常商品经营者，另办所在地许可，票据及外汇制度单列。	EG99,EGDT
+ma-dealers	1996		*	MA	retail,wholesale	local	C	登记商人	经常或职业性购入一般动产转售，按商法要求登记、保存账簿，未套用自由区优惠。	MA95
+dz-dealers	1975		*	DZ	retail,wholesale	local	C	登记商人	以一般商品买卖为业，限符合当地登记和计划供应要求的合规商品，不含专营或进出口。	DZ75,DZTR
+tn-dealers	1960-01-01		*	TN	retail,wholesale	local	C	本地商人	以普通商品流通为常业，满足当期商人资格和所在地登记条件。	TN59,TN60
+ng-company	1990-01-02	2020-08-07	*	NG	goods	local	C	多人发起的私人公司	至少两名符合条件的发起人，向公司事务委员会登记，限普通生产、购销，另核许可。	NG90,NGDT
+ng-cama	2020-08-07		*	NG	goods	local	C	私人公司	可由单一合规发起人设立，依法登记并另办所在地许可，限一般商工。	NG20
+gh-name	1962		*	GH	retail,wholesale	local	C	本地商号	使用有别于本名的商号经营一般商品时履行登记并另办地方手续，不含保留行业。	GH62
+ke-name	1951-09-29		*	KE	retail,wholesale	local	C	登记商号	使用非本名商号的本地一般商人，履行商号登记和属地许可。殖民期各群体资格不一。	KE51
+ohada97	1998-01-01	2011-05-15	*	SN,CI,CM	retail,wholesale	local	C	商人登记	以买卖普通商品为常业，向当地商事与动产信用登记机构登记，遵守国家及市政营业许可。	OH97,OHR
+ohada99	1999-07-17	2011-05-15	*	CG	retail,wholesale	local	C	商人登记	刚果共和国适用统一商法，限以普通商品流通为常业的本地合资格商人，仍须当地登记。	OH97,OHR
+ohada11	2011-05-15		*	SN,CI,CM,CG	retail,wholesale	local	C	商人登记	按修订法办理商事及动产信用登记，符合条件的小经营者另有申报制度，未假设各国门槛一致。	OH10,OHR
+ohada12	2012-09-12		*	CD	retail,wholesale	local	C	商人登记	刚果民主共和国适用修订统一商法，按所在地商事登记及许可条件经营一般商品。	OH10,OHCD
+za-company	1974-01-01	2011-05-01	*	ZA	goods	local	C	注册私人公司	依公司章程和所在地许可经营一般商工。种族隔离时期选址和资格受到歧视性限制，不推定机会平等。	ZA73,ZADT
+za-new	2011-05-01		*	ZA	goods	local	C	私人公司	提交设立文件、公司章程并登记。限普通生产与批零，行业许可另计。	ZA08
+za-food	1992		*	ZA	food	local	C	持牌餐食经营	供应即食餐食的经营者须满足所在地许可和卫生条件。按分区实施后的保守年度纳入。	ZA91,ZAME
+au-sy	1838-05-24	1991-01-01	*	393	retail	local	C	市区零售商号	依当时当地登记与营业时间限制经营日常商品，不涉及特许商品。	AUSY
+au-me	1886	1991-01-01	*	394	retail	local	C	街面商店	依当地营业登记、店员保护和关门时间经营。	AUME
+au-br	1899	1991-01-01	*	395	retail	local	C	本地零售商号	以毅力谷布商经营为参照，受当地登记与营业条件约束。	AUBR
+au-pe	1895-11	1991-01-01	*	396	retail	local	C	本地零售商号	以惠灵顿街百货商号为参照，须有合规场地并登记。	AUPE
+au-ad	1866	1991-01-01	*	397	retail	local	C	本地零售商号	以当地布店起家实例为参照，满足当地营业和用工条件。	AUAD
+au-ac	1925-07-21	1991-01-01	*	398	retail	local	C	获准营业的商店	限已开放的商业用地并依首都领地要求办理手续。	AUAC
+au-gc	1882	1991-01-01	*	399	retail,hotel	local	C	南港小店或住宿屋	限有记录的南港片区，依当地规定核准经营。不能借旅馆资格兼营酒类等受管制商品。	AUGC,P399
+au-da	1909	1991-01-01	*	400	retail	local	C	当地商店	以当地杂货商号为参照，依属地许可营业，受战争、疏散及重建影响。	AUDA
+au-ho	1899	1991-01-01	*	401	retail	local	C	街面零售商号	按当地营业时间和商店登记要求销售普通商品。	AUHO
+au-ca	1890	1991-01-01	*	402	retail	local	C	租铺杂货商	参照阿博特街杂货店，按属地规则租赁营业场所和登记。	AUCA
+au-asc	1991-01-01	2001-07-15	*	AU	goods	local	C	注册商工公司	全国协作监管时期按登记地设立普通公司，州和领地营业许可另办。	AUC0,AUC1
+au-asic	2001-07-15		*	AU	goods	local	C	登记私人公司	按公司法提交登记申请、章程及董事股东资料，限普通商工。	AUC2
+nz-trade	1908	1994-07-01	*	403,404,405,407	retail	local	C	普通合伙商号	限本地经营者共同经营获利的普通零售商店。遵守商号、责任分担和开店条件。	NZ08,NZDP,NZBE
+nz-town	1908	1994-07-01	*	406	retail	local	C	本地合伙商店	参照镇上商店记录，按普通合伙资格登记，营业日豁免另核。	NZ08,P406
+nz-plant	1908	1994-07-01	*	405,407	factory	local	C	普通合伙工场	本地家具或服装等普通工场，合伙人承担相应责任，另办所需工场登记。	NZ08,NZCH,NZDU
+nz-companies	1994-07-01		*	NZ	goods	local	C	登记普通公司	按法定要求登记名称、董事和股东，限非专营的制造及普通商品买卖。	NZCO
+nz-shop	2020-04-21		*	NZ	retail	local	C	普通合伙商店	按新合伙法核对共同经营、合伙人及责任，遵守所在地营业要求。	NZ19,NZ08
+cn-bj-pre	1914	1937-07-07	*	1	retail,food	local	C	市场商铺或餐馆	东安市场有百货商店及餐饮商户，按属地商号与市场要求经营，不推定取得原商号铺位。	BJSTORE,BJFOOD,CN14
+cn-gz-pre	1918	1937-07-07	*	3	retail	local	C	百货零售商号	城外大新等有据。限一般商品，按当时街区办理开业登记。	GZ18,CN14
+cn-tj-pre	1914	1937-07-07	*	10	retail	local	C	鞋服商号	依天津鞋服门店实例设普通店铺，另核街区与商号登记。	TJ11,CN14
+cn-nj-pre	1914	1937-07-07	*	8	food	local	C	小菜馆	依本地餐馆经营实例办理商号和街区手续。	NJ12,CN14
+cn-cd-pre	1914	1937-07-07	*	6	food	local	C	街巷小吃铺	本地小吃商户办理街区与商号手续，自营为主。	CD93,CN14
+cn-sy-pre	1914	1931-09-18	*	19	food	local	C	本地菜馆	按菜馆经营实例开小店，受城市和街区管理约束。	SY10,CN14
+cn-sy-resume	1949-10-01	1956-01-15	*	19	food	local	C	私营菜馆	以本地普通餐馆为限，遵守指定采购、价格及营业登记要求。	SY10,CN49,CN56
+cn-tj-resume	1949-10-01	1956-01-09	*	10	retail	local	C	私营鞋服商号	限普通鞋服零售，受供应及价格管理约束。	TJ11,CN49,CN56
+cn-wh-resume	1949-10-01	1956-01-18	*	9	retail	local	C	百货杂货商号	依本地店铺记录，仅开放民生百货零售，遵守进货、价格和商号管理。	WHST,CN49,CN56
+cn-xa-resume	1949-10-01	1956-01-13	*	11	food	local	C	私营饭馆	按普通餐饮业登记，遵守供应及价格管理。	XA29,CN49,CN56
+cn-nj-resume	1949-10-01	1956-01-16	*	8	food	local	C	私营菜馆	本地餐饮按业登记，遵守供应及价格管理。	NJ12,CN49,CN56
+cn-cd-resume	1949-12-27	1956-01-16	*	6	food	local	C	私营小吃铺	遵守街区管理与价格、食品来源要求。	CD93,CN49,CN56,P6
+cn-merge-10	1956-01-09	1956	*	10	retail,wholesale,food,hotel,repair	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	天津百货等商业行业获准实行全行业公私合营。游戏中的独立扩张须暂停，存量另行处理。	TJ56,CN56
+cn-merge-11	1956-01-13	1956	*	11	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	西安最后一批私营工商行业获准公私合营。游戏中的独立扩张须暂停，存量另行处理。	XA56,CN56
+cn-merge-19	1956-01-15	1956	*	19	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	沈阳105个工商业行业获准公私合营。游戏中的独立扩张须暂停，存量另行处理。	SY56,CN56
+cn-merge-6	1956-01-16	1956	*	6,7	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	成都和重庆批准全市私营工商业全行业公私合营。游戏中的独立扩张须暂停，存量另行处理。	SC56,CN56
+cn-merge-8	1956-01-16	1956	*	8	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	南京九成以上工商业获准合营或转入合作组织。游戏中的独立扩张须暂停，存量另行处理。	NJ56,CN56
+cn-merge-9	1956-01-18	1956	*	9	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	武汉各行业合营与合作化申请获批。游戏中的独立扩张须暂停，存量另行处理。	WH56,CN56
+mo-pre	1932	1965-01-01	*	29	retail	local	C	内港商店	依本地商铺和百货经营实例，限在获准场所零售，外币找换另核。	MO32,MOST
+mo-pre-hotel	1935		*	29	hotel	local	C	本地旅馆	限核准旅宿场所和登记住宿服务，不兼营博彩及找换。	MO32
+tp-first	1908	1945-10-25	*	30	retail	local	C	公设市场商户	仅经当时市场管理者准许的本地经营者。商位和经营资格受限，客源不能按战后人口计算。	TP08,TP32
+yokohama-silk	1911-07-17	1940-01-26	36	257	wholesale,retail	goods	C	横滨生丝出口至纽约	限以生丝为货物的普通商社出口或纽约进口商进货，依货品与时点报关，贸易条约不豁免税费。	JP11,JP40,JPSILK,P36
+yokohama-fx	1919-08	1933-05-01	36	257	wholesale,retail	fx	C	生丝贸易汇票	限持有货物与银行凭证的生丝贸易美元货款。汇票有贴现成本和兑付风险，不提供股本汇款。	JPB19,JPSILK,JPFX33
+gatt-usca	1948-01-01	1989-01-01	257-295,424,425,CA	257-295,424,425,CA	goods	goods	C	美加商户进出口	限经许可且未列入管制清单的一般必需品，双方按商品缴税。配额、附属地区与受限品不纳入。	GATT8,CA48,CAFX
+ca-permit	1948-01-01	1951-12-14	257-295,424,425	CA	goods	fx	C	加拿大进口用汇许可	限已获许可的必需品进口付款，凭单据向指定机构购汇。	CAFX,GATT8,CAFX51
+ca-surrender	1948-01-01	1951-12-14	CA	257-295,424,425	goods	fx	C	加拿大出口收汇交售	美国买方支付货款，加方须将外汇收入售给授权机构，不得自由留作海外投资。	CAFX,CA48,CAFX51
+ca-ordinary	1951-12-14	1952-03-25	257-295,424,425,CA	257-295,424,425,CA	goods	fx	C	美加银行结算	原普遍购售汇许可撤销，银行仍需核验货品和支付凭证。	CAFX51,GATT8
+ca-current	1952-03-25	1994-01-01	US,CA	US,CA	goods	fx	C	美加经常项目付款	仅适用有交易凭证的合规货款。经常项目支付承诺不代表资本项目可自由汇兑。	IMF70,IMF8,CAFX51
+cusfta	1989-01-01	1994-01-01	US,CA	US,CA	goods	goods	C	美加一般货物	一般非管制商品，按原产地和产品分期核定税率。缺原产地凭证不享优惠。	CUSFTA,NAFTA
+eec-six	1968-07-01	1990-10-03	BE,FR,IT,NL,LU,174-179,182	BE,FR,IT,NL,LU,174-179,182	goods	goods,fx	C	共同体内普通货物及对应货款	限六国本土间自由流通的普通制成品及其必要支付，办理当地税务和银行手续。分区柏林另核。	EU68,EEC6,EEC106
+eec-reunited	1990-10-03	1993-01-01	BE,FR,IT,NL,LU,DE	BE,FR,IT,NL,LU,DE	goods	goods,fx	C	六国普通货物及相应付款	统一后按德国全境核对流通和货款，限非管制普通制成品，其他成员过渡期另核。	EU68,EEC6,EEC106,DEM
+cn-merge-5	1956-01	1956	*	5	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	杭州私营工商业按行业合营的申请获准。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	HZ56
+cn-merge-12	1956-01	1956	*	12	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	苏州市人委批准3906户合营，小商贩另行合作化。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	SU56
+cn-merge-13	1956-01-20	1956	*	13	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	青岛市政府批准私营工商业按行业合营。按本地批准记录暂停独立扩张，个别商户交接另有日期。	QD56
+cn-merge-14	1956-01-19	1956	*	14	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	宁波市政府在收到申请的次日批准全市合营。按本地批准记录暂停独立扩张，个别商户交接另有日期。	NB56
+cn-merge-15	1956-01-19	1956	*	15	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	厦门市私营工商业按行业合营，手工业另行安排。按本地批准记录暂停独立扩张，个别商户交接另有日期。	XM56
+cn-merge-16	1956-01-20	1956	*	16	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	截至此日长沙38个行业已获批合营，部分商业转为国营。以本地记录的完成上限暂停扩张，各行业批准可能更早。	CS56
+cn-merge-18	1956-01	1956	*	18	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	旅大按行业合营，一月举行庆祝大会。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	DL56
+cn-merge-20	1956-01-20	1956	*	20	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	哈尔滨市人委宣布101个行业4440户完成合营。以完成公告为界，逐户手续可能早于公告。	HR56
+cn-merge-21	1956-01-19	1956	*	21	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	济南市66个行业申请合营，市人委批准。按本地批准记录暂停独立扩张，个别商户交接另有日期。	JN56
+cn-merge-22	1956-01	1956	*	22	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	合肥以公私合营为主完成工商业改造。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	HF56
+cn-merge-23	1956-01	1956	*	23	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	昆明15个商业行业和20个工业行业完成合营。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	KM56
+cn-merge-24	1956-01	1956	*	24	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	福州全市私营工商业按行业合营。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	FZ56
+cn-merge-25	1956-01	1956	*	25	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	无锡全市合营见于江苏汇总报道。次月起暂停新的独立扩张。原店单独核准和交割时间可能更晚。	WX56
+cn-district-5-early-food	1914	1937-07-07	*	5	food	local	C	湖滨食店	限具备当地经营资格者按业登记。只开设经营湖鲜家常菜的本地小馆。	CN14,HZ1848
+cn-district-5-later-food	1949-10-01	1956-01	*	5	food	local	C	私营湖滨食店	按业登记，遵守当地的价格和货源安排。只开设经营湖鲜家常菜的本地小馆。	CN49,HZ1848,HZTR,HZ56
+cn-district-7-later-food	1949-12-03	1956-01-16	*	7	food	local	C	私营卤味铺	按业登记，遵守当地的价格和货源安排。经营凉卤熟食，依靠当地客源。	CN49,CQ49,CQ1944,SC56
+cn-district-9-early-retail	1914	1937-07-07	*	9	retail	local	C	汉口食品店	限具备当地经营资格者按业登记。在汉正街一带零售茶食糕点。	CN14,WH1739
+cn-district-11-early-food	1914	1937-07-07	*	11	food	local	C	泡馍馆	限具备当地经营资格者按业登记。仅经营本地面食饭馆。	CN14,XA1898,XAREG
+cn-district-12-early-retail	1914	1937-07-07	*	12	retail	local	C	熟食铺	限具备当地经营资格者按业登记。以阊门附近小店零售熟食，不含屠宰加工牌照。	CN14,SU1886
+cn-district-12-later-retail	1949-10-01	1956-01	*	12	retail	local	C	私营熟食铺	按业登记，遵守当地的价格和货源安排。以阊门附近小店零售熟食，不含屠宰加工牌照。	CN49,SU1886
+cn-district-13-later-food	1949-10-01	1956-01-20	*	13	food	local	C	私营饭馆	按业登记，遵守当地的价格和货源安排。经营普通餐饮，不授予跨境合资或旅馆资格。	CN49,QD1945,QD56
+cn-district-14-early-retail	1914	1937-07-07	*	14	retail	local	C	糕团铺	限具备当地经营资格者按业登记。仅限普通糕点零售。	CN14,NB1862
+cn-district-14-later-retail	1949-10-01	1956-01-19	*	14	retail	local	C	私营糕团铺	按业登记，遵守当地的价格和货源安排。仅限普通糕点零售。	CN49,NB1862
+cn-district-15-early-retail	1914	1937-07-07	*	15	retail	local	C	布店	限具备当地经营资格者按业登记。经营布匹零售，布料进口权另核。	CN14,XM1903
+cn-district-15-later-retail	1949-10-17	1956-01-19	*	15	retail	local	C	私营布店	按业登记，遵守当地的价格和货源安排。经营布匹零售，布料进口权另核。	CN49,XM49,XM1903,XM56
+cn-district-16-early-food	1914	1937-07-07	*	16	food	local	C	小吃摊	限具备当地经营资格者按业登记。按庙市小吃摊经营，摊位需另行安排。	CN14,CSHGD
+cn-district-16-later-food	1949-10-01	1956-01-20	*	16	food	local	C	私营小吃摊	按业登记，遵守当地的价格和货源安排。按庙市小吃摊经营，摊位需另行安排。	CN49,CSHGD
+cn-district-17-early-food	1919	1937-07-07	*	17	food	local	C	面食馆	限具备当地经营资格者按业登记。按店史记载的蒸饺馄饨小店经营，品牌登记时间另计。	CN14,ZZCJ
+cn-district-17-later-food	1949-10-01	1956-01	*	17	food	local	C	私营面食馆	按业登记，遵守当地的价格和货源安排。按店史记载的蒸饺馄饨小店经营，品牌登记时间另计。	CN49,ZZCJ
+cn-district-20-early-factory	1914	1931-09-18	*	20	factory	local	C	糕点作坊	限具备当地经营资格者按业登记。限傅家甸普通糕点手工作坊，不含铁路附属地特许业务。	CN14,HR1911
+cn-district-20-later-factory	1949-10-01	1956-01-20	*	20	factory	local	C	私营糕点作坊	按业登记，遵守当地的价格和货源安排。限傅家甸普通糕点手工作坊，不含铁路附属地特许业务。	CN49,HR1911,HR56
+cn-district-21-early-retail	1914	1937-07-07	*	21	retail	local	C	零售铺	限具备当地经营资格者按业登记。仅普通铺面零售，不包括特许经营或进口。	CN14,JN1862
+cn-district-21-later-retail	1949-10-01	1956-01-19	*	21	retail	local	C	私营零售铺	按业登记，遵守当地的价格和货源安排。仅普通铺面零售，不包括特许经营或进口。	CN49,JNRES,JN56
+cn-district-22-early-food	1914	1937-07-07	*	22	food	local	C	小吃馆	限具备当地经营资格者按业登记。以本地面点、馄饨为主的堂食小店。	CN14,HF1873
+cn-district-22-later-food	1949-10-01	1956-01	*	22	food	local	C	私营小吃馆	按业登记，遵守当地的价格和货源安排。以本地面点、馄饨为主的堂食小店。	CN49,HF1873,HFRES,HF56
+cn-district-23-early-food	1914	1937-07-07	*	23	food	local	C	米线馆	限具备当地经营资格者按业登记。限普通本地小吃馆。	CN14,KM1906
+cn-district-23-later-food	1949-12-09	1956-01	*	23	food	local	C	私营米线馆	按业登记，遵守当地的价格和货源安排。限普通本地小吃馆。	CN49,KM49,KM1906,KM56
+cn-district-24-early-food	1914	1937-07-07	*	24	food	local	C	闽味食店	限具备当地经营资格者按业登记。只设地方饭馆，不能据此开办旅馆。	CN14,FZ1865
+cn-district-24-later-food	1949-10-01	1956-01	*	24	food	local	C	私营闽味食店	按业登记，遵守当地的价格和货源安排。只设地方饭馆，不能据此开办旅馆。	CN49,FZREST,FZ56
+cn-district-25-early-food	1914	1937-07-07	*	25	food	local	C	小吃店	限具备当地经营资格者按业登记。限小吃堂食，原店交接进度与新店申请分开。	CN14,WX1913
+cn-district-25-later-food	1949-10-01	1956-01	*	25	food	local	C	私营小吃店	按业登记，遵守当地的价格和货源安排。限小吃堂食，原店交接进度与新店申请分开。	CN49,WX1913,WX56
+qdao-market	1916	1920-08	*	13	retail	local	C	市场小商户	限胶澳商街已有的日用杂货或成衣铺，需取得场地，不含进出口资格。	QDSHOP,QD1916,QD1919
+qdao-register	1920-08	1922-12-10	*	13	retail	local	C	场内租铺	限按市场规则注册的普通杂货卖店，另缴租金与公共杂费。	QDSHOP,QD1919
+dalian-food	1911	1931-09-18	*	18	food	local	C	本地饭馆	租借地内经当地许可的有限餐饮业务。华商开店和经营街区有别，不沿用内地登记规则。	DL1911,P18
+sz-resume	1949-10-19	1956	*	4	retail,food	local	C	集镇商铺	镇内普通什货、小吃零售，以原深圳墟规模起步。进出口和报关须另核。	SZSTREET,SZ49,SZ51,CN49
+haikou-pre	1949-10-01	1950-04-23	*	417	retail,repair	local	C	中山路商铺	按海口本地商号经营百货或修表，货源与用币受战时条件限制。	HN1949,ROC37,HNCASH
+haikou-resume	1950-04-23	1956	*	417	retail,repair	local	C	街面私营商号	仅日用百货和修表，随本地接管及金融整顿履行登记和结算义务。	CN49,HKOU50,HNCASH,HN1949,HNFOOD
+cn-merge-414	1956-01	1956	*	414	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	长春举行工商业按行业合营庆祝活动。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	CC56
+cn-merge-420	1956-01	1956	*	420	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	兰州市工商业改造基本完成。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	LZ56,LZRES
+cn-merge-423	1956-01-23	1956	*	423	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	至此乌鲁木齐的私营工商业已实行公私合营。以记载的完成上限暂停独立扩张，未推定个别商号的签字日期。	DI56
+cn-merge-421	1956-01-16	1956	*	421	retail	local,branch,joint,stake,acquire,licence,mandate	X	棉布业合营	西宁棉布业按行业合营。此时仅核实的布铺路线须暂停独立扩张，其他品类待核。	XN56
+cn-district-7-early-freight	1914	1937-07-07	*	7	freight	local	C	川江货运商号	限具备当地经营资格者按业登记。仅在川江沿线承办经核准的商货运输，不含口岸经营和国际航线。	CN14,CQ1914
+cn-district-7-early-retail	1914	1937-07-07	*	7	retail	local	C	缝纫机商号	限具备当地经营资格者按业登记。按普通器具销售商号开办，代理外货不等于直接进口。	CN14,CQ1914
+cn-district-18-later-food	1949-10-01	1956-01	*	18	food	local	C	私营街面餐馆	按业登记，遵守当地的价格和货源安排。只经营本地饭馆，不涉及旅馆或码头特许业务。	CN49,DL1911,DL56
+cn-district-26-early-retail	1914	1937-07-07	*	26	retail	local	C	莞城杂货铺	限具备当地经营资格者按业登记。卖麻街小本杂货及点心零售。	CN14,DG1904
+cn-district-26-later-retail	1949-10-17	1956-01	*	26	retail	local	C	私营莞城杂货铺	按业登记，遵守当地的价格和货源安排。卖麻街小本杂货及点心零售。	CN49,DG1904,DG49,DG56
+cn-district-27-early-factory	1914	1937-07-07	*	27	factory	local	C	饼食作坊	限具备当地经营资格者按业登记。小规模制作糕饼，不包含受统购的原粮批发。	CN14,FSCAKE
+cn-district-27-later-factory	1949-10-15	1956	*	27	factory	local	C	私营饼食作坊	按业登记，遵守当地的价格和货源安排。小规模制作糕饼，不包含受统购的原粮批发。	CN49,FS1956,FS49
+cn-district-27-later-food	1949-10-15	1956	*	27	food	local	C	私营面家	按业登记，遵守当地的价格和货源安排。按当地街坊面店经营。	CN49,FS1936,FS49
+cn-district-411-early-retail	1914	1937-07-07	*	411	retail	local	C	熟食铺	限具备当地经营资格者按业登记。仅零售熟食，不含屠宰场或肉类批发。	CN14,SJ1908
+cn-district-411-later-retail	1949-10-01	1956-01	*	411	retail	local	C	私营熟食铺	按业登记，遵守当地的价格和货源安排。仅零售熟食，不含屠宰场或肉类批发。	CN49,SJ1908
+cn-district-412-early-retail	1914	1937-07-07	*	412	retail	local	C	糕点铺	限具备当地经营资格者按业登记。普通糕点食品店，按营业地点登记。	CN14,TY1911
+cn-district-412-later-retail	1949-10-01	1956-01	*	412	retail	local	C	私营糕点铺	按业登记，遵守当地的价格和货源安排。普通糕点食品店，按营业地点登记。	CN49,TY1911,TYRES
+cn-district-413-early-retail	1914	1937-07-07	*	413	retail	local	C	糕点铺	限具备当地经营资格者按业登记。限集市糕点零售，不含整店餐馆。	CN14,HSDS
+cn-district-413-later-food	1949-10-01	1956	*	413	food	local	C	私营茶馆	按业登记，遵守当地的价格和货源安排。按茶食服务经营。	CN49,HSDS
+cn-district-414-early-retail	1914	1931-09-18	*	414	retail	local	C	糕饼铺	限具备当地经营资格者按业登记。仅普通糕点，不含铁路附属地特许业务。	CN14,CC1911
+cn-district-414-later-factory	1949-10-01	1956-01	*	414	factory	local	C	私营铁工作坊	按业登记，遵守当地的价格和货源安排。只制作普通民用品与生产工具，不自动加入联合经营。	CN49,CC1949,CC56
+cn-district-415-early-retail	1918	1937-07-07	*	415	retail	local	C	钟表铺	限具备当地经营资格者按业登记。本地普通商品零售，不含进口结算。	CN14,NC1918
+cn-district-415-later-retail	1949-10-01	1956	*	415	retail	local	C	私营钟表铺	按业登记，遵守当地的价格和货源安排。本地普通商品零售，不含进口结算。	CN49,NC1918
+cn-district-416-early-factory	1914	1937-07-07	*	416	factory	local	C	食品作坊	限具备当地经营资格者按业登记。小规模食品制作，供应本地街市。	CN14,NN1882
+cn-district-416-later-factory	1949-12-04	1956	*	416	factory	local	C	私营食品作坊	按业登记，遵守当地的价格和货源安排。小规模食品制作，供应本地街市。	CN49,NNRES,NN49
+cn-district-417-early-retail	1919	1937-07-07	*	417	retail	local	C	百货店	限具备当地经营资格者按业登记。限普通日用百货，侨商融资及境外贸易另核。	CN14,HKOU19
+cn-district-418-early-factory	1914	1919	*	418	factory	local	C	制革作坊	限具备当地经营资格者按业登记。仅限民用皮箱、皮靴等普通制品。	CN14,GYIND
+cn-district-418-later-factory	1949-11-15	1955	*	418	factory	local	C	私营酿造作坊	按业登记，遵守当地的价格和货源安排。限地方调味制品，遵守原料和供销约束。	CN49,GYIND,GY35
+cn-district-420-early-food	1915	1937-07-07	*	420	food	local	C	面馆	限具备当地经营资格者按业登记。本地清汤牛肉面店，货源按当期规定。	CN14,LZ1915
+cn-district-420-later-food	1949-10-01	1956-01	*	420	food	local	C	私营面馆	按业登记，遵守当地的价格和货源安排。本地清汤牛肉面店，货源按当期规定。	CN49,LZRES,LZ56
+cn-district-421-early-retail	1914	1937-07-07	*	421	retail	local	C	棉布铺	限具备当地经营资格者按业登记。限东关街市经营普通布匹。	CN14,XNMER
+cn-district-421-later-retail	1949-10-01	1956-01-16	*	421	retail	local	C	私营棉布铺	按业登记，遵守当地的价格和货源安排。限东关街市经营普通布匹。	CN49,XNMER,XN56
+cn-district-423-early-retail	1914	1937-07-07	*	423	retail	local	C	街面杂货铺	限具备当地经营资格者按业登记。限城内普通零售，不包括边贸与省贸易公司业务。	CN14,DI1911
+cn-district-423-later-retail	1949-10-20	1956-01-23	*	423	retail	local	C	私营街面杂货铺	按业登记，遵守当地的价格和货源安排。限城内普通零售，不包括边贸与省贸易公司业务。	CN49,DI1911,DI49,DI56
+cn-merge-17	1956-01	1956	*	17	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	郑州举行工商业改造庆祝大会，部分小商户随后另作安排。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	ZZ56
+cn-merge-26	1956-01	1956	*	26	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	东莞县工商业按行业完成合营。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	DGJAN,DG56
+cn-merge-411	1956-01	1956	*	411	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	石家庄各行业申请合营，当月举行庆祝大会。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	SJ56
+cn-merge-412	1956-01	1956	*	412	*	local,branch,joint,stake,acquire,licence,mandate	X	全行业公私合营	太原工商企业报告公私合营结果。依据仅到月份，从次月起暂停独立扩张，个别商户交接另有日期。	TY56,TYRES
+cn-merge-422	1956-01-24	1956	*	422	retail	local,branch,joint,stake,acquire,licence,mandate	X	杂货业转合作商店	银川批准百货等八业合营，杂货等十二业转合作商店。杂货铺按合作商店处理，另有新药等三业改国营，不统一计私股定息。	YC56,YC1955
+cn-district-418-early-retail	1914	1937-07-07	*	418	retail	local	C	百货铺	限具备当地经营资格者按业登记。民生日用百货铺。盐业专营及原料统购不在此列。	CN14,GYSHOP
+cn-district-422-early-retail	1914	1937-07-07	*	422	retail	local	C	杂货铺	限具备当地经营资格者按业登记。老城街面经营普通日用货品，不含跨省专卖和金融业务。	CN14,YC1911,YCTRAD
+cn-district-422-later-retail	1949-10-01	1956-01-24	*	422	retail	local	C	私营杂货铺	按业登记，遵守当地的价格和货源安排。老城街面经营普通日用货品，不含跨省专卖和金融业务。	CN49,YCRE,YC52,YC1955
+cn-merge-418	1955	1956	*	418	factory	local,branch,joint,stake,acquire,licence,mandate	X	酱园合并	贵阳多家酱园合并。当地这一制造路线只覆盖酿造，按已知年份结束后进入处置。	GY35,GYIND
+lhasa-market	1911	1965	*	419	retail	local	C	街市小商户	限有本地经营资格的八廓街日用品买卖，预备现货或以物易物，不能据此取得商队通关或金融资格。	LSBR,LSTR,LSCOM
+lhasa-limited	1965	1970-02-05	*	419	*	local,goods,services,branch,joint,stake,acquire,licence,mandate	U	个体商业受冲击	当地集市和个体经营受冲击。仍有商户存续记录，但未核实新设可自主雇工扩张的独立企业资格，暂不提供开局。	LSCOM,CN58
+lhasa-channel	1970-02-05	1979	*	419	*	local,goods,services,branch,joint,stake,acquire,licence,mandate	X	商业渠道受限	商业活动限获准渠道，有证商贩的个别经营条件不足以支持本企业独立扩张。	CN70,CN70S,LSCOM
+sh-cloth	1918	1937-07-07	*	2	wholesale	local	C	棉布批发商号	限登记的国产棉布字号及通常市面批发，不含专卖和独营进口。	CN14,SHCLOTH
+hksin	1919	1925-06-19	28	2,3	retail	branch,funding	C	华商百货分号	限已登记的华商百货公司，按当地规则设分号、筹股和办理银行汇划。仅模拟有实例的跨埠模式，其他资本身份与利润汇回另核。	SINC,SHARCH,GZSIN,ZSSIN,HKCR,CN14,BOC1919,GZFX18
+hk-sh-trade	1919-08-01	1935-11-04	28	2	retail,wholesale	goods,fx	C	沪港轮运与押汇	普通布匹及日用品，申报产地、货类及价值，按税则办理进口、凭货单押汇。限实际通航和有银行往来。	CM19,CT19,CX19,STEAM19,HKDECL,BOC1919,HSBC19
+sh-hk-trade	1919	1935-11-04	2	28	retail,wholesale	goods,fx	C	布货出口与押汇	国产普通棉布，按出口手续及香港进口申报，经有往来银行办理押汇，受航运及银价变化影响。	CM19,SHCLOTH,STEAM19,HKDECL,BOC1919,CX19
+hk-gz-trade	1919-08-01	1935-11-04	28	3	retail,wholesale	goods,fx	C	省港轮运和货单汇兑	一般棉货，出口申报、进口完税，经有往来银行验单汇兑。铁路或轮船中断时另核。	CM19,CT19,STEAM19,HKDECL,GZFX18,CX19
+gz-hk-trade	1919	1935-11-04	3	28	retail,wholesale	goods,fx	C	省港贸易商供货	限本地已登记商家出口的普通丝棉货，不含专营品。航运行栈验单、海关申报、凭单结汇。	CM19,CT19,STEAM19,HKDECL,GZFX18,CX19
+hk-strike-in	1925-06-19	1926-10-10	28	3	retail,wholesale	goods	X	省港运输受阻	罢工并发生封锁，游戏从工人起罢起暂停这条常规货路。原货款仍按结算条件处理。	HKSTRIKE,HKLIFT
+hk-strike-out	1925-06-19	1926-10-10	3	28	retail,wholesale	goods	X	省港运输受阻	罢工并发生封锁，游戏从工人起罢起暂停这条常规货路。原货款仍按结算条件处理。	HKSTRIKE,HKLIFT
+mo-tea	1902	1999-11-01	*	29	food	local	C	茶楼和饼食店	当地商人经营一般茶点，须按所在街区办理场地和餐饮手续。以晃记前身作业态参照，不预设其改业时间。	MO1902,MO1888
+mo-lodge	1890	1935	*	29	hotel	local	C	私人旅舍	只适用于有适当楼宇和营业资格的普通旅宿，按好景酒店早期实例核验，不含娱乐场。	MOHOT,MO1888
+mo-biz	1999-11-01		*	29	food,wholesale,repair	local	C	自然人商业企业主	申报开业及营业税，依主体办理相应登记。普通货品与修理为限，餐饮须另核场地、卫生及牌照。	MO1888,MO99CODE,MOREG,MOTAX,MOCAKE
+kh-stalls	1913	1945-10-25	*	31	retail	local	C	打狗市场摊户	只限获准使用市场摊位的本地商贩。按市场规定经营日用货，不能由此增开独立分店。	KHMKT,TWMKT
+tc-stalls	1917	1945-10-25	*	32	retail	local	C	新富町市场摊户	按市场管理者许可的场所及货种零售，营业受摊位使用条件约束。	TCMKT,TWMKT
+hc-stalls	1900	1945-10-25	*	33	retail	local	C	东门市场摊户	只限有市场使用资格的日用货品商户，管理与交易条件按当时市场制度另核。	HCMKT,TWMKT
+tw-merchants	1946-03	1967-11-28	*	30-33	retail,wholesale,rental,factory,repair	local	C	登记商号	在营业所所在县市登记，限普通买卖、物品租赁、小型加工与修理承揽。部分物资配给，进出口、金融与粮食专营资格另核。	TW37,TW46,TW46ARCH,TW49REG
+tw-stores	1946-03	1967-11-28	30-33	30-33	retail,wholesale,rental,repair	branch	C	商号支店	须证明本店已经登记，再向支店所在地办理。原有特许和进出口资格不能随之转移。	TW37,TW46,TW46ARCH
+tp-dining	1946	1961	*	30	food	local	C	街面食店	限普通餐馆，办理当地商号和场地手续，配给物资与卫生条件另核。	TP46,TW46,TW37
+tw-registration	1967-11-28	1989-10-25	*	30-33	factory,retail,wholesale,rental,food,repair	local	C	独资或合伙商号	在所在地登记，普通加工、买卖、物品出租、餐饮与修理。须特许的业务先取得许可，小额豁免不作为扩张资格。	TW67
+tw-registration-office	1967-11-28	1989-10-25	30-33	30-33	retail,wholesale,rental,food,repair	branch	C	已登记商号的分支	开业前在分支所在地报明本商号资料、营业事项、场所与经理人。迁址另办迁出入登记。	TW67
+tw-trade	1989-10-25	2008-01-18	*	30-33	factory,retail,wholesale,rental,food,repair,software	local	C	商业登记证商号	独资或合伙经营一般商品与服务，涉许可行业须先取许可，向营业所在地登记领证，限普通软件与修理。	TW89,TWDAYS,TWREG
+tw-trade-office	1989-10-25	2008-01-18	30-33	30-33	retail,wholesale,rental,food,repair,software	branch	C	分支机构登记	向所在地主管机关申报并领证，需前置许可的项目须先办许可。	TW89,TWDAYS,TWREG
+tw-current	2008-01-18		*	30-33	factory,retail,wholesale,rental,food,repair,software	local	C	独资或合伙的登记商号	开业前申报，按所在地核对登记事项，许可行业先领许可。日用消费品、非管制加工与一般软件业务，不含跨境投资。	TW08,TWREG,TWDAYS
+tw-current-office	2008-01-18		30-33	30-33	retail,wholesale,rental,food,repair,software	branch	C	独立设账的分支	设立后十五日内按规定向分支所在地登记。游戏按独立设账处理，另核场所和行业许可。	TW08,TWREG,TWDAYS
+mv-growers	1918	1956	*	424	farm,factory	local	C	果园或食品加工厂	在有土地、食品卫生和行业许可的条件下经营果园、干果包装或制罐，规模依沿线聚落而定。	MVFRUIT,USLAW,USOWN
+mv-devices	1956		*	424	factory,research	local	C	器件制造或技术服务	有实验场所及相应手续的小型器件制造、测试或技术开发。不能据此获得通信运营权。	MV,MVSEMI,MVLIC
+mv-computing	1982		*	424	software	local	C	计算机软件商	经本地登记开展企业软件开发或图形计算服务，按使用席位交付。	MVSGI,MVLIC
+cup-orchard	1890	1964	*	425	farm	local	C	家庭果园	果树种植须有可用地和用水条件。镇区分割后不再据此推定新果园可获土地。	CUPFRUIT,CUP,USLAW
+cup-fruit	1929	1955-10-10	*	425	factory	local	C	果园区加工作坊	仅小规模干果和果蔬包装，核对当期食品和场地规定。镇西的厂矿不能作为本区准入证明。	CUPFRUIT,CUP,USOWN
+cup-timeshare	1969		*	425	software	local	C	商业计算服务	早期按机时及终端账户交付分时服务，须自备或租用计算机。迁入年份为约数，取次年作为游戏起点。后期按软件服务办理登记。	CUPTYM,TYMSRI,CUPLIC
+cup-design	1977		*	425	research	local	C	计算机技术开发	按当期要求登记个人计算机软硬件开发业务，须有相应技术人员及场地。	CUP,CUPPC,CUPLIC
+cup-assembly	1980		*	425	factory	local	C	计算机装配商	限零部件装配、测试及普通制造，核对本地用地和营业手续。	CUPPC,CUPLIC
+my-peninsula	1957-01-01		*	53,55	retail,wholesale,repair	local	C	半岛本地登记商号	以具备经营资格的成年本地居民经营普通买卖或手工业，依当期要求申报业主和地址，原则上开业30日内登记。不含专营商品。	MY57,MYSSM
+my-branches	1957-01-01		53,55	53,55	retail,wholesale,repair	branch	C	半岛商号分支	登记本号和各分支地址，分支按规定领证，市政和行业许可另办。	MY57,MYSSM
+th-shop	1956-02-08		*	56-59	retail,wholesale	local	C	本地固定店铺	仅合资格本地独资商人从事一般商品买卖。核对当地适用公告与营业额条件，属应登记范围的在开业30日内申报。排除特许品、流动摊贩与外资。	TH56,THOE,THDBD
+id-enterprise	1982-02-01	2020-11-02	*	64-68	goods	local	C	须入册的本地企业	登记普通买卖、加工企业，核对场地和营业许可，开业后三个月内办理名册登记。不把豁免的小型个体生意当成企业登记。	ID82,ID82D,ID20
+id-office	1982-02-01	2020-11-02	64-68	64-68	retail,wholesale	branch	C	本地商业分支	分支向所在地登记，经核实总号和分支资料后营业。外商与受许可的货品另查。	ID82,ID82D,ID20
+id-pt	2007-08-16		*	64-68	goods	local	C	普通本地有限责任公司	以多名本地发起人、公证契据和核准为前提。按当期规定另办经营许可，排除特许行业。	ID07,ID07D,IDDB
+kh-merchant	1995-06-26		*	75,76	retail,wholesale	local	C	本地登记商人	以买卖为常业的本地经营者在经营地办理商业登记，按当期要求另办税务手续，不涉及外资及许可货品。	KH95,KH95D,KHREG
+kh-limited	2005		*	75,76	factory	local	C	本地私人有限公司	完成公司设立，具备登记办公地和代理人，普通加工需另有合格场所与行业许可。	KHREG
+ph-trade-name	1931-11-14		*	69-71	retail,wholesale	local	C	菲律宾本地商号	以具有经营资格的菲律宾公民为业主，使用商号须申报名称，办理当地和税务手续。仅本地所有的普通商品业务，不能借名代持或由此推定外资零售资格。	PH31,PH54,PH00,PHDB
+ph-company	1906-04-01	1980-05-01	*	69-71	goods	local	C	本地股份商工企业	依当期规定，由五至十五名具备资格的本地居民共同发起并登记。限菲律宾业主普通商品经营或制造，另核地方许可和资本要求。	PH06,PH06D,PH54
+ph-code	1980-05-01	2019-02-23	*	69-71	goods	local	C	本地私人公司	五至十五名成年发起人，多数须居于当地。按本地全资商工企业办理注册与市政许可，不将登记等同于进口权。	PH80,PH54,PH00,PHDB
+ph-code-new	2019-02-23		*	69-71	goods	local	C	修订法下的本地公司	由合资格本地人申请普通公司，登记名称、股东和地址，另核税务及市政许可，专营品另查。	PH19,PH19D,PH31
+mm-rangoon	1914-04-01	1964-03-19	*	72	retail,wholesale	local	C	私人商贸公司	以两人以上的本地私人公司登记，限许可的一般商业，不代表战时能照常取得货源。	MM14,MM64
+mm-mandalay	1914-04-01	1964-04-11	*	73	retail,wholesale	local	C	私人商贸公司	按本地发起人登记的普通商品公司经营，专卖品、进出口与战时货源另核。	MM14,MM64
+mm-distribute-y	1964-03-19	1988	*	72	retail,wholesale	local,branch,joint,stake,acquire	X	一般商贸企业改组	仰光批发和百货等企业国有化。部分微型生意例外，不能按可扩张的独立公司继续经营。	MM64,MM64R,MMEC
+mm-distribute-m	1964-04-11	1988	*	73	retail,wholesale	local,branch,joint,stake,acquire	X	一般商贸企业改组	国有分销措施扩大至外埠。本游戏模拟的私营批发和百货公司无法按原形式继续。	MM64,MM64R,MMEC
+mm-retail	1988	2018-08-01	*	72,73	retail,wholesale	local	C	恢复中的本地商号	内贸逐步放开后，按登记的本地企业经营获准商品。只限本地买卖，外汇、进出口另核。	MMEC,MM14,MM18
+mm-private-factory	1991-02-01	2018-08-01	*	72,73	factory	local	C	登记私营工厂	按私人工业程序提供厂址和设备等资料，向工业主管机构登记。限普通非特许加工。	MM90,MM91,MMIND
+mm-new-market	2006-05-04		*	74	retail	local	C	市集店铺	新都市集已有营业依据，限经许可的当地普通摊店。不得借用邻镇市场或未迁入的客流。	MMMY,MMEC
+mm-new-co	2018-08-01		*	72-74	retail,wholesale	local	C	登记私人商事公司	本地私人公司提交登记，另核地方营业资格、货品和供应条件。	MM18,MMCO
+pk-ordinary	1985-01-01	2017-05-30	*	89-91	goods	local	C	本地私人商工公司	本地股东按公司条例认购、提交组织文件后登记，普通商品加工与买卖另办地方许可。条例分期施行，按普通公司设立条款起算。	PK85,PKSECP,PKDB
+ae-reg	1975	2022-03-27	*	99,100	retail,wholesale	local	C	本地登记商户	限本地有资格的商人，普通商铺依法领照并在经营地登记。旧法在公报刊登两个月后实施，未细分当年窗口。自由区及外资另查。	AE75,AE21
+ae-new-reg	2022-03-27		*	99,100	retail,wholesale	local	C	持照商事企业	向主管机关报送经济活动和商业登记所需资料。仅已具有本土经营资格的普通企业，不把商号登记当成行业牌照。	AE21
+sa-dealers	1996		*	102-106	retail,wholesale	local	C	本地登记商人	限当地有经营资格且达到十万里亚尔登记门槛的普通商户，按经营地在规定的30日内申报名称、资本及业务。排除有特殊场所要求的经营。	SA95,SA96
+tr-merchant	1957-01-01	2012-07-01	*	111-114	retail,wholesale	local	C	本地登记商事企业	开业十五日内在营业中心所在地申请登记并公告商号，另核执业和场所条件。	TR57,TR42
+tr-new	2012-07-01		*	111-114	retail,wholesale	local	C	登记商事企业	按新法在营业中心所在地登记并公告企业及商号。仅普通商业，不含专营业务。	TR12,TR42
+tr-office	1957-01-01		111-114	111-114	retail,wholesale	branch	C	境内商号分支	总号本地登记，分支机构还须在分支所在地进行登记公告，各期适用相应商法典。	TR42,TR12
+il-company	2000-02-01		*	122-124	goods	local	C	本地登记私人公司	只模拟可在相应公司登记机关申请且实际取得场所许可的普通商工企业。不推定整座城市的所有地址均受同一制度管辖，也不替代其他登记机关的许可。	IL00,IL00D,ILROC
+hr-limited	1995-01-01		*	HR	goods	local	C	本地有限责任公司	一名或多名合资格主体出资，办理创设文件、资本缴付及登记。法律公布、一般生效与实际开始适用日期分开，采用适用日。	HR95
+ua-person	2004-01-01		*	UA	retail,wholesale,repair	local	C	已登记自然人经营者	有完全民事行为能力的本地居民依法登记，限一般商贸及修理。战时通行、场地和供应状况另核。	UA04,UA04D
+kz-person	1995-03-01		*	KZ	retail,wholesale,repair	local	C	登记个体经营者	依民法典和当期登记规则以本人名义经营。仅限本地居民普通买卖与修理，受许可行业另查。	KZ95,KZ95D
+uz-person	2000-06-15		*	UZ	retail,repair	local	C	本人经营的个体户	本人办理当地经营登记，在准许的活动范围内销售日用品或修理。不能据此设立法人分支或经营特许商品。	UZ00,UZ06
+tm-enterprise	2000		*	138	retail,wholesale	local	C	本地个人企业	本地业主出资、登记企业，以普通商品为限。仅取企业法规定的组织形式，不能据此假设采购、物价和外汇自由。	TM00,TMREG
+ir-limited	1932-05-02		*	115,116,118	goods	local	C	本地有限责任商事公司	两名或以上合资格出资人备足约定资本并登记，限一般商工用途。仍须核实行业与市场许可，不据此批准对外交易。	IR32,IR94
+iq-private	2004-03-03		*	119,120	retail,wholesale	local	C	登记个人企业	在适用联邦公司登记程序的城市以个人企业申请，经营普通商品，核对名称、营业场所和许可。登记不保证物流与供给。	IQ04,IQ04D
+sy-merchant	2008-04-01		*	128,129	retail,wholesale	local	C	本地登记商人	商人在店铺所在地按规定向商业名册申请登记，开业后一个月内申报。限具备实际营业条件的普通商户。	SY08
+ye-register	1991		*	130,131	retail,wholesale	local	C	登记独资商户	统一后的商业登记制度覆盖独资商户。限本地普通商品经营，另核当期许可、土地与运输条件。	YE91,YEREG

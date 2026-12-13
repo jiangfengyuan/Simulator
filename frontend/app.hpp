@@ -10,6 +10,7 @@
 #include <vector>
 
 namespace gui {
+class WorldDesk;
 struct FileSelection;
 using Money = group::Money;
 using Action = std::function<void()>;
@@ -35,6 +36,8 @@ public:
     int run();
 
 private:
+    friend class WorldDesk;
+    std::shared_ptr<WorldDesk> world_;
     struct Hotspot {
         Rect rect;
         Action action;
@@ -46,7 +49,7 @@ private:
         bool overObject(Point p) const;
     };
     enum class Input { None, Find, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount,
-                       PolicyLimit, PolicyReserve, Capacity, Priority, Lots, NewSlot, Founder };
+                       PolicyLimit, PolicyReserve, Capacity, Priority, Lots, NewSlot, Founder, WorldText };
     enum class Dialog { None, Settle, Help, Settings, Companies, Sectors, Sources, Compare,
                         Contract, Slots, Pause, Result, Market, Journal, Exit };
     struct Slot { std::string name; SDL_Time modified; };

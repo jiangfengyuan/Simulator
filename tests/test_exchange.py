@@ -32,6 +32,10 @@ def main():
         report = exchange.read_json(result)
         exchange.compare(report, report)
         expect_failure(lambda: exchange.compare(report, report, cross=True), "native")
+        for key in ("time", "revision", "snapshot"):
+            edited = copy.deepcopy(report)
+            edited["world"][key] = None
+            expect_failure(lambda: exchange.compare(report, edited), "Different world outcomes")
         edited = copy.deepcopy(report)
         reports = edited["tables"]["reports"]
         reports["rows"][2][reports["columns"].index("receipts")] += 1

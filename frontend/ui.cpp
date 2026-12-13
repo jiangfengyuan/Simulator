@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "business/desk.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -327,9 +328,10 @@ void App::frame() {
     refreshSoon_=false;
     auto& r=*renderer_;
     r.beginFrame();
-    surface_->begin(game_->graphics,game_->loaded()?game_->state().week:1,rgb(236,240,235));
+    surface_->begin(game_->graphics,world_?world_->week():game_->loaded()?game_->state().week:1,rgb(236,240,235));
     hotspots_.clear(); hover_=-1;track_.max=0;
-    const int layer=input_!=Input::None?200+int(input_):game_->pending()?100:int(dialog_);
+    const int layer=input_!=Input::None?200+int(input_):game_->pending()?100:
+        dialog_!=Dialog::None?int(dialog_):world_?world_->overlay():0;
     const bool returning=lastLayer_>0 && layer==0;
     if(layer!=lastLayer_ || game_->page!=lastPage_ || game_->view!=lastView_) {
         cancelPointer();
@@ -358,7 +360,8 @@ void App::frame() {
     drawingModal_=false;
     if(dialog_==Dialog::Settings && editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
         r.rectangle(0,0,W(),H(),Night);
-    } else if(home_) harbor();
+    } else if(world_) world_->render();
+    else if(home_) harbor();
     else if(startup) industryPage();
     else {
         const bool room=game_->page==Page::Dashboard && game_->view==View::Office;
@@ -387,6 +390,7 @@ void App::frame() {
         if(input_==Input::Find) finderDialog();
         else if(input_!=Input::None) inputDialog();
         else if(game_->pending()) pendingDialog();
+        else if(world_ && dialog_==Dialog::None) world_->modal();
         else dialog();
     }
     if(track_.max==0) track_.dragging=false;

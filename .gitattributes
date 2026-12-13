@@ -6,3 +6,8 @@ frontend/assets/*-LICENSE.txt -text -whitespace
 frontend/assets/*-OFL.txt -text -whitespace
 frontend/assets/licenses/*.txt -text -whitespace
 frontend/macos/*.svg text eol=lf
+# Match release digests and offline regeneration across checkouts.
+data/chronicle/** text eol=lf
+docs/chronicle/** text eol=lf
+src/chronicle/*.inc text eol=lf
+tests/chronicle_expected.inc text eol=lf

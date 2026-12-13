@@ -1,0 +1,48 @@
+# Shared, explicit allowlist for the desktop, console, installation and macOS
+# bundle. Don't package research caches or pass hundreds of paths to cmd.exe.
+get_filename_component(chronicle_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(chronicle_files data/chronicle/UNICODE-LICENSE.txt)
+foreach(name README CITIES POLICY SOURCES COVERAGE EDITION)
+  list(APPEND chronicle_files "docs/chronicle/${name}.md")
+endforeach()
+foreach(number RANGE 1 426)
+  set(padded "00${number}")
+  string(LENGTH "${padded}" size)
+  math(EXPR offset "${size} - 3")
+  string(SUBSTRING "${padded}" ${offset} 3 digits)
+  list(APPEND chronicle_files "docs/chronicle/cities/${digits}.md")
+endforeach()
+set(index_file "data/chronicle/v2/manifest.json")
+file(READ "${chronicle_root}/${index_file}" manifest)
+list(APPEND chronicle_files "${index_file}")
+string(JSON length LENGTH "${manifest}" files)
+math(EXPR last "${length} - 1")
+foreach(n RANGE 0 ${last})
+  string(JSON file MEMBER "${manifest}" files ${n})
+  if(NOT file MATCHES "^data/chronicle/v2/[a-z0-9_-]+[.]jsonl$")
+    message(FATAL_ERROR "Unexpected archive member ${file}")
+  endif()
+  list(APPEND chronicle_files "${file}")
+endforeach()
+if(CMAKE_SCRIPT_MODE_FILE)
+  # configure_file only touches changed files, including when rebuilding
+  # several configurations into adjacent directories.
+  foreach(item IN LISTS chronicle_files)
+    configure_file("${chronicle_root}/${item}" "${destination}/${item}" COPYONLY)
+  endforeach()
+  return()
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${chronicle_root}/${index_file}")
+foreach(item IN LISTS chronicle_files)
+  get_filename_component(folder "${item}" DIRECTORY)
+  list(APPEND chronicle_absolute "${chronicle_root}/${item}")
+  install(FILES "${chronicle_root}/${item}" DESTINATION "bin/${folder}")
+endforeach()
+
+function(stage_chronicle target)
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${chronicle_absolute})
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-Ddestination=$<TARGET_FILE_DIR:${target}>"
+      -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
+    VERBATIM)
+endfunction()

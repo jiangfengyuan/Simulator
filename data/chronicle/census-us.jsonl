@@ -1,0 +1,140 @@
+{"city":257,"year":1920,"persons":5620048,"table":15,"rank":1,"label":"New York city, NY"}
+{"city":257,"year":1950,"persons":7891957,"table":18,"rank":1,"label":"New York city, NY"}
+{"city":257,"year":1970,"persons":7894862,"table":20,"rank":1,"label":"New York city, NY"}
+{"city":257,"year":1990,"persons":7322564,"table":22,"rank":1,"label":"New York city, NY"}
+{"city":258,"year":1920,"persons":748060,"table":15,"rank":7,"label":"Boston city, MA"}
+{"city":258,"year":1950,"persons":801444,"table":18,"rank":10,"label":"Boston city, MA"}
+{"city":258,"year":1970,"persons":641071,"table":20,"rank":16,"label":"Boston city, MA"}
+{"city":258,"year":1990,"persons":574283,"table":22,"rank":20,"label":"Boston city, MA"}
+{"city":259,"year":1920,"persons":1823779,"table":15,"rank":3,"label":"Philadelphia city, PA"}
+{"city":259,"year":1950,"persons":2071605,"table":18,"rank":3,"label":"Philadelphia city, PA"}
+{"city":259,"year":1970,"persons":1948609,"table":20,"rank":4,"label":"Philadelphia city, PA"}
+{"city":259,"year":1990,"persons":1585577,"table":22,"rank":5,"label":"Philadelphia city, PA"}
+{"city":260,"year":1920,"persons":588343,"table":15,"rank":9,"label":"Pittsburgh city, PA"}
+{"city":260,"year":1950,"persons":676806,"table":18,"rank":12,"label":"Pittsburgh city, PA"}
+{"city":260,"year":1970,"persons":520117,"table":20,"rank":24,"label":"Pittsburgh city, PA"}
+{"city":260,"year":1990,"persons":369879,"table":22,"rank":40,"label":"Pittsburgh city, PA"}
+{"city":261,"year":1920,"persons":414524,"table":15,"rank":15,"label":"Newark city, NJ"}
+{"city":261,"year":1950,"persons":438776,"table":18,"rank":21,"label":"Newark city, NJ"}
+{"city":261,"year":1970,"persons":382417,"table":20,"rank":36,"label":"Newark city, NJ"}
+{"city":261,"year":1990,"persons":275221,"table":22,"rank":56,"label":"Newark city, NJ"}
+{"city":262,"year":1920,"persons":437571,"table":15,"rank":14,"label":"Washington city, DC"}
+{"city":262,"year":1950,"persons":802178,"table":18,"rank":9,"label":"Washington city, DC"}
+{"city":262,"year":1970,"persons":756510,"table":20,"rank":9,"label":"Washington city, DC"}
+{"city":262,"year":1990,"persons":606900,"table":22,"rank":19,"label":"Washington city, DC"}
+{"city":263,"year":1920,"persons":733826,"table":15,"rank":8,"label":"Baltimore city, MD"}
+{"city":263,"year":1950,"persons":949708,"table":18,"rank":6,"label":"Baltimore city, MD"}
+{"city":263,"year":1970,"persons":905759,"table":20,"rank":7,"label":"Baltimore city, MD"}
+{"city":263,"year":1990,"persons":736014,"table":22,"rank":12,"label":"Baltimore city, MD"}
+{"city":264,"year":1950,"persons":249276,"table":18,"rank":42,"label":"Miami city, FL"}
+{"city":264,"year":1970,"persons":334859,"table":20,"rank":42,"label":"Miami city, FL"}
+{"city":264,"year":1990,"persons":358548,"table":22,"rank":46,"label":"Miami city, FL"}
+{"city":265,"year":1920,"persons":200616,"table":15,"rank":33,"label":"Atlanta city, GA"}
+{"city":265,"year":1950,"persons":331314,"table":18,"rank":33,"label":"Atlanta city, GA"}
+{"city":265,"year":1970,"persons":496973,"table":20,"rank":27,"label":"Atlanta city, GA"}
+{"city":265,"year":1990,"persons":394017,"table":22,"rank":36,"label":"Atlanta city, GA"}
+{"city":266,"year":1950,"persons":134042,"table":18,"rank":70,"label":"Charlotte city, NC"}
+{"city":266,"year":1970,"persons":241178,"table":20,"rank":60,"label":"Charlotte city, NC"}
+{"city":266,"year":1990,"persons":395934,"table":22,"rank":35,"label":"Charlotte city, NC"}
+{"city":268,"year":1950,"persons":124681,"table":18,"rank":85,"label":"Tampa city, FL"}
+{"city":268,"year":1970,"persons":277767,"table":20,"rank":50,"label":"Tampa city, FL"}
+{"city":268,"year":1990,"persons":280015,"table":22,"rank":55,"label":"Tampa city, FL"}
+{"city":269,"year":1990,"persons":207951,"table":22,"rank":75,"label":"Raleigh city, NC"}
+{"city":270,"year":1920,"persons":2701705,"table":15,"rank":2,"label":"Chicago city, IL"}
+{"city":270,"year":1950,"persons":3620962,"table":18,"rank":2,"label":"Chicago city, IL"}
+{"city":270,"year":1970,"persons":3366957,"table":20,"rank":2,"label":"Chicago city, IL"}
+{"city":270,"year":1990,"persons":2783726,"table":22,"rank":3,"label":"Chicago city, IL"}
+{"city":271,"year":1920,"persons":993078,"table":15,"rank":4,"label":"Detroit city, MI"}
+{"city":271,"year":1950,"persons":1849568,"table":18,"rank":5,"label":"Detroit city, MI"}
+{"city":271,"year":1970,"persons":1511482,"table":20,"rank":5,"label":"Detroit city, MI"}
+{"city":271,"year":1990,"persons":1027974,"table":22,"rank":7,"label":"Detroit city, MI"}
+{"city":272,"year":1920,"persons":380582,"table":15,"rank":18,"label":"Minneapolis city, MN"}
+{"city":272,"year":1950,"persons":521718,"table":18,"rank":17,"label":"Minneapolis city, MN"}
+{"city":272,"year":1970,"persons":434400,"table":20,"rank":32,"label":"Minneapolis city, MN"}
+{"city":272,"year":1990,"persons":368383,"table":22,"rank":42,"label":"Minneapolis city, MN"}
+{"city":273,"year":1920,"persons":772897,"table":15,"rank":6,"label":"St. Louis city, MO"}
+{"city":273,"year":1950,"persons":856796,"table":18,"rank":8,"label":"St. Louis city, MO"}
+{"city":273,"year":1970,"persons":622236,"table":20,"rank":18,"label":"St. Louis city, MO"}
+{"city":273,"year":1990,"persons":396685,"table":22,"rank":34,"label":"St. Louis city, MO"}
+{"city":274,"year":1920,"persons":314194,"table":15,"rank":21,"label":"Indianapolis city, IN"}
+{"city":274,"year":1950,"persons":427173,"table":18,"rank":23,"label":"Indianapolis city, IN"}
+{"city":274,"year":1970,"persons":744624,"table":20,"rank":11,"label":"Indianapolis city, IN"}
+{"city":274,"year":1990,"persons":731327,"table":22,"rank":13,"label":"Indianapolis city, IN"}
+{"city":275,"year":1920,"persons":237031,"table":15,"rank":28,"label":"Columbus city, OH"}
+{"city":275,"year":1950,"persons":375901,"table":18,"rank":28,"label":"Columbus city, OH"}
+{"city":275,"year":1970,"persons":539677,"table":20,"rank":21,"label":"Columbus city, OH"}
+{"city":275,"year":1990,"persons":632910,"table":22,"rank":16,"label":"Columbus city, OH"}
+{"city":276,"year":1920,"persons":796841,"table":15,"rank":5,"label":"Cleveland city, OH"}
+{"city":276,"year":1950,"persons":914808,"table":18,"rank":7,"label":"Cleveland city, OH"}
+{"city":276,"year":1970,"persons":750903,"table":20,"rank":10,"label":"Cleveland city, OH"}
+{"city":276,"year":1990,"persons":505616,"table":22,"rank":23,"label":"Cleveland city, OH"}
+{"city":277,"year":1920,"persons":324410,"table":15,"rank":19,"label":"Kansas City city, MO"}
+{"city":277,"year":1950,"persons":456622,"table":18,"rank":20,"label":"Kansas City city, MO"}
+{"city":277,"year":1970,"persons":507087,"table":20,"rank":26,"label":"Kansas City city, MO"}
+{"city":277,"year":1990,"persons":435146,"table":22,"rank":31,"label":"Kansas City city, MO"}
+{"city":278,"year":1920,"persons":138276,"table":15,"rank":45,"label":"Houston city, TX"}
+{"city":278,"year":1950,"persons":596163,"table":18,"rank":14,"label":"Houston city, TX"}
+{"city":278,"year":1970,"persons":1232802,"table":20,"rank":6,"label":"Houston city, TX"}
+{"city":278,"year":1990,"persons":1630553,"table":22,"rank":4,"label":"Houston city, TX"}
+{"city":279,"year":1920,"persons":158976,"table":15,"rank":42,"label":"Dallas city, TX"}
+{"city":279,"year":1950,"persons":434462,"table":18,"rank":22,"label":"Dallas city, TX"}
+{"city":279,"year":1970,"persons":844401,"table":20,"rank":8,"label":"Dallas city, TX"}
+{"city":279,"year":1990,"persons":1006877,"table":22,"rank":8,"label":"Dallas city, TX"}
+{"city":280,"year":1950,"persons":132459,"table":18,"rank":73,"label":"Austin city, TX"}
+{"city":280,"year":1970,"persons":251808,"table":20,"rank":56,"label":"Austin city, TX"}
+{"city":280,"year":1990,"persons":465622,"table":22,"rank":27,"label":"Austin city, TX"}
+{"city":281,"year":1920,"persons":161379,"table":15,"rank":41,"label":"San Antonio city, TX"}
+{"city":281,"year":1950,"persons":408442,"table":18,"rank":25,"label":"San Antonio city, TX"}
+{"city":281,"year":1970,"persons":654153,"table":20,"rank":15,"label":"San Antonio city, TX"}
+{"city":281,"year":1990,"persons":935933,"table":22,"rank":10,"label":"San Antonio city, TX"}
+{"city":282,"year":1920,"persons":118342,"table":15,"rank":56,"label":"Nashville city, TN"}
+{"city":282,"year":1950,"persons":174307,"table":18,"rank":56,"label":"Nashville city, TN"}
+{"city":282,"year":1970,"persons":448003,"table":20,"rank":30,"label":"Nashville-Davidson, TN"}
+{"city":282,"year":1990,"persons":488374,"table":22,"rank":25,"label":"Nashville-Davidson, TN"}
+{"city":283,"year":1920,"persons":387219,"table":15,"rank":17,"label":"New Orleans city, LA"}
+{"city":283,"year":1950,"persons":570445,"table":18,"rank":16,"label":"New Orleans city, LA"}
+{"city":283,"year":1970,"persons":593471,"table":20,"rank":19,"label":"New Orleans city, LA"}
+{"city":283,"year":1990,"persons":496938,"table":22,"rank":24,"label":"New Orleans city, LA"}
+{"city":284,"year":1920,"persons":576673,"table":15,"rank":10,"label":"Los Angeles city, CA"}
+{"city":284,"year":1950,"persons":1970358,"table":18,"rank":4,"label":"Los Angeles city, CA"}
+{"city":284,"year":1970,"persons":2816061,"table":20,"rank":3,"label":"Los Angeles city, CA"}
+{"city":284,"year":1990,"persons":3485398,"table":22,"rank":2,"label":"Los Angeles city, CA"}
+{"city":285,"year":1920,"persons":506676,"table":15,"rank":12,"label":"San Francisco city, CA"}
+{"city":285,"year":1950,"persons":775357,"table":18,"rank":11,"label":"San Francisco city, CA"}
+{"city":285,"year":1970,"persons":715674,"table":20,"rank":13,"label":"San Francisco city, CA"}
+{"city":285,"year":1990,"persons":723959,"table":22,"rank":14,"label":"San Francisco city, CA"}
+{"city":286,"year":1970,"persons":445779,"table":20,"rank":31,"label":"San Jose city, CA"}
+{"city":286,"year":1990,"persons":782248,"table":22,"rank":11,"label":"San Jose city, CA"}
+{"city":287,"year":1920,"persons":315312,"table":15,"rank":20,"label":"Seattle city, WA"}
+{"city":287,"year":1950,"persons":467591,"table":18,"rank":19,"label":"Seattle city, WA"}
+{"city":287,"year":1970,"persons":530831,"table":20,"rank":22,"label":"Seattle city, WA"}
+{"city":287,"year":1990,"persons":516259,"table":22,"rank":21,"label":"Seattle city, WA"}
+{"city":288,"year":1920,"persons":74683,"table":15,"rank":93,"label":"San Diego city, CA"}
+{"city":288,"year":1950,"persons":334387,"table":18,"rank":31,"label":"San Diego city, CA"}
+{"city":288,"year":1970,"persons":696769,"table":20,"rank":14,"label":"San Diego city, CA"}
+{"city":288,"year":1990,"persons":1110549,"table":22,"rank":6,"label":"San Diego city, CA"}
+{"city":289,"year":1920,"persons":258288,"table":15,"rank":24,"label":"Portland city, OR"}
+{"city":289,"year":1950,"persons":373628,"table":18,"rank":29,"label":"Portland city, OR"}
+{"city":289,"year":1970,"persons":382619,"table":20,"rank":35,"label":"Portland city, OR"}
+{"city":289,"year":1990,"persons":437319,"table":22,"rank":30,"label":"Portland city, OR"}
+{"city":290,"year":1950,"persons":137572,"table":18,"rank":67,"label":"Sacramento city, CA"}
+{"city":290,"year":1970,"persons":254413,"table":20,"rank":55,"label":"Sacramento city, CA"}
+{"city":290,"year":1990,"persons":369365,"table":22,"rank":41,"label":"Sacramento city, CA"}
+{"city":291,"year":1920,"persons":216261,"table":15,"rank":31,"label":"Oakland city, CA"}
+{"city":291,"year":1950,"persons":384575,"table":18,"rank":27,"label":"Oakland city, CA"}
+{"city":291,"year":1970,"persons":361561,"table":20,"rank":38,"label":"Oakland city, CA"}
+{"city":291,"year":1990,"persons":372242,"table":22,"rank":39,"label":"Oakland city, CA"}
+{"city":292,"year":1990,"persons":258295,"table":22,"rank":63,"label":"Las Vegas city, NV"}
+{"city":293,"year":1920,"persons":256491,"table":15,"rank":25,"label":"Denver city, CO"}
+{"city":293,"year":1950,"persons":415786,"table":18,"rank":24,"label":"Denver city, CO"}
+{"city":293,"year":1970,"persons":514678,"table":20,"rank":25,"label":"Denver city, CO"}
+{"city":293,"year":1990,"persons":467610,"table":22,"rank":26,"label":"Denver city, CO"}
+{"city":294,"year":1950,"persons":106818,"table":18,"rank":99,"label":"Phoenix city, AZ"}
+{"city":294,"year":1970,"persons":581562,"table":20,"rank":20,"label":"Phoenix city, AZ"}
+{"city":294,"year":1990,"persons":983403,"table":22,"rank":9,"label":"Phoenix city, AZ"}
+{"city":295,"year":1920,"persons":118110,"table":15,"rank":57,"label":"Salt Lake City city, UT"}
+{"city":295,"year":1950,"persons":182121,"table":18,"rank":52,"label":"Salt Lake City city, UT"}
+{"city":295,"year":1970,"persons":175885,"table":20,"rank":74,"label":"Salt Lake City city, UT"}
+{"city":296,"year":1970,"persons":324871,"table":20,"rank":44,"label":"Honolulu CDP, HI"}
+{"city":296,"year":1990,"persons":365272,"table":22,"rank":44,"label":"Honolulu CDP, HI"}
+{"city":297,"year":1990,"persons":226338,"table":22,"rank":69,"label":"Anchorage city, AK"}

@@ -1,0 +1,493 @@
+{"city":1,"chapter":"asia","rev":1360368462,"line":9,"name":"Běijīng 北京 /Beijing","mode":"电力","spans":[[1899,1900],[1924,1966]]}
+{"city":1,"chapter":"asia","rev":1360368462,"line":10,"name":"Běijīng 北京 /Beijing","mode":"电力","spans":[[2017,null]]}
+{"city":2,"chapter":"asia","rev":1360368462,"line":29,"name":"Shànghǎi 上海 /Shanghai","mode":"电力","spans":[[1908,1975]]}
+{"city":2,"chapter":"asia","rev":1360368462,"line":30,"name":"Shànghǎi 上海 /Shanghai","mode":"电力","spans":[[2010,2023]]}
+{"city":2,"chapter":"asia","rev":1360368462,"line":31,"name":"Shànghǎi 上海 /Shanghai","mode":"电力","spans":[[2018,null]]}
+{"city":3,"chapter":"asia","rev":1360368462,"line":18,"name":"Guǎngzhōu 广州 /Guangzhou","mode":"电力","spans":[[2014,null]]}
+{"city":4,"chapter":"asia","rev":1360368462,"line":34,"name":"Shēnzhèn 深圳 /Shenzhen","mode":"电力","spans":[[2017,null]]}
+{"city":8,"chapter":"asia","rev":1360368462,"line":26,"name":"Nánjīng 南京 /Nanjing","mode":"电力","spans":[[2014,null]]}
+{"city":9,"chapter":"asia","rev":1360368462,"line":40,"name":"Wǔhàn 武汉 / Wuhan","mode":"电力","spans":[[2018,null]]}
+{"city":10,"chapter":"asia","rev":1360368462,"line":37,"name":"Tiānjīn 天津 /Tianjin","mode":"电力","spans":[[1906,null]]}
+{"city":10,"chapter":"asia","rev":1360368462,"line":38,"name":"Tiānjīn 天津 /Tianjin","mode":"电力","spans":[[2007,2023]]}
+{"city":12,"chapter":"asia","rev":1360368462,"line":35,"name":"Sūzhōu 苏州 /Suzhou","mode":"电力","spans":[[2014,null]]}
+{"city":13,"chapter":"asia","rev":1360368462,"line":27,"name":"Qīngdǎo 青岛 /Qingdao","mode":"电力","spans":[[2016,null]]}
+{"city":18,"chapter":"asia","rev":1360368462,"line":15,"name":"Dàlián 大连 /Dalian","mode":"电力","spans":[[1909,null]]}
+{"city":19,"chapter":"asia","rev":1360368462,"line":32,"name":"Shěnyáng 沈阳 /Shenyang","mode":"电力","spans":[[1925,1973]]}
+{"city":19,"chapter":"asia","rev":1360368462,"line":33,"name":"Shěnyáng 沈阳 /Shenyang","mode":"电力","spans":[[2013,null]]}
+{"city":20,"chapter":"asia","rev":1360368462,"line":19,"name":"Harbin (Hā'ěrbīn) 哈尔滨","mode":"电力","spans":[[1927,1987]]}
+{"city":28,"chapter":"asia","rev":1360368462,"line":46,"name":"Victoria, Hong Kong, North Point, Quarry Bay, Sai Wan Ho, Shau Kei Wan","mode":"电力","spans":[[1904,null]]}
+{"city":31,"chapter":"asia","rev":1360368462,"line":102,"name":"Kaohsiung","mode":"电力","spans":[[2016,null]]}
+{"city":34,"chapter":"Japan","rev":1339004754,"line":26,"name":"Tokyo","mode":"马拉","spans":[[1882,1903]]}
+{"city":34,"chapter":"Japan","rev":1339004754,"line":27,"name":"Tokyo","mode":"电力","spans":[[1903,null]]}
+{"city":35,"chapter":"Japan","rev":1339004754,"line":53,"name":"Osaka","mode":"电力","spans":[[1903,1969]]}
+{"city":36,"chapter":"Japan","rev":1339004754,"line":33,"name":"Yokohama","mode":"电力","spans":[[1904,1972]]}
+{"city":37,"chapter":"Japan","rev":1339004754,"line":38,"name":"Nagoya","mode":"电力","spans":[[1898,1972]]}
+{"city":38,"chapter":"Japan","rev":1339004754,"line":50,"name":"Kyoto","mode":"电力","spans":[[1895,1978]]}
+{"city":39,"chapter":"Japan","rev":1339004754,"line":48,"name":"Kobe","mode":"电力","spans":[[1910,1971]]}
+{"city":40,"chapter":"Japan","rev":1339004754,"line":68,"name":"Fukuoka","mode":"电力","spans":[[1910,1979]]}
+{"city":41,"chapter":"Japan","rev":1339004754,"line":5,"name":"Sapporo","mode":"马拉","spans":[[1909,1918]]}
+{"city":41,"chapter":"Japan","rev":1339004754,"line":6,"name":"Sapporo","mode":"电力","spans":[[1918,null]]}
+{"city":42,"chapter":"Japan","rev":1339004754,"line":57,"name":"Hiroshima","mode":"电力","spans":[[1912,null]]}
+{"city":43,"chapter":"Japan","rev":1339004754,"line":12,"name":"Sendai","mode":"电力","spans":[[1926,1976]]}
+{"city":44,"chapter":"asia","rev":1360368462,"line":98,"name":"Seoul 서울","mode":"电力","spans":[[1899,1968]]}
+{"city":45,"chapter":"asia","rev":1360368462,"line":97,"name":"Busan 부산 (釜山)","mode":"电力","spans":[[1915,1968]]}
+{"city":50,"chapter":"asia","rev":1360368462,"line":84,"name":"P'yŏngyang 평양 (平壤)","mode":"人力","spans":[[1905,1916]]}
+{"city":50,"chapter":"asia","rev":1360368462,"line":85,"name":"P'yŏngyang 평양 (平壤)","mode":"电力","spans":[[1923,1950]]}
+{"city":50,"chapter":"asia","rev":1360368462,"line":86,"name":"P'yŏngyang 평양 (平壤)","mode":"电力","spans":[[1991,null]]}
+{"city":52,"chapter":"asia","rev":1360368462,"line":94,"name":"Singapore","mode":"蒸汽","spans":[[1885,1894]]}
+{"city":52,"chapter":"asia","rev":1360368462,"line":95,"name":"Singapore","mode":"电力","spans":[[1905,1927]]}
+{"city":55,"chapter":"asia","rev":1360368462,"line":76,"name":"George Town","mode":"蒸汽","spans":[[1880,null]]}
+{"city":55,"chapter":"asia","rev":1360368462,"line":77,"name":"George Town","mode":"马拉","spans":[[1898,null]]}
+{"city":55,"chapter":"asia","rev":1360368462,"line":78,"name":"George Town","mode":"电力","spans":[[1906,1936]]}
+{"city":56,"chapter":"asia","rev":1360368462,"line":104,"name":"Krung Thep Maha Nakhon กรุงเทพมหานคร /Bangkok","mode":"马拉","spans":[[1888,1893]]}
+{"city":56,"chapter":"asia","rev":1360368462,"line":105,"name":"Krung Thep Maha Nakhon กรุงเทพมหานคร /Bangkok","mode":"电力","spans":[[1893,1968]]}
+{"city":60,"chapter":"asia","rev":1360368462,"line":131,"name":"Ho Chi Minh City","mode":"蒸汽","spans":[[1881,null]]}
+{"city":60,"chapter":"asia","rev":1360368462,"line":132,"name":"Ho Chi Minh City","mode":"电力","spans":[[1923,null]]}
+{"city":61,"chapter":"asia","rev":1360368462,"line":130,"name":"Hanoi","mode":"电力","spans":[[1901,1990]]}
+{"city":64,"chapter":"asia","rev":1360368462,"line":55,"name":"Jakarta","mode":"马拉","spans":[[1869,1881]]}
+{"city":64,"chapter":"asia","rev":1360368462,"line":56,"name":"Jakarta","mode":"蒸汽","spans":[[1881,1920]]}
+{"city":64,"chapter":"asia","rev":1360368462,"line":57,"name":"Jakarta","mode":"电力","spans":[[1899,1962]]}
+{"city":65,"chapter":"asia","rev":1360368462,"line":58,"name":"Surabaya","mode":"蒸汽","spans":[[1890,1978]]}
+{"city":65,"chapter":"asia","rev":1360368462,"line":59,"name":"Surabaya","mode":"电力","spans":[[1923,1968]]}
+{"city":69,"chapter":"asia","rev":1360368462,"line":93,"name":"Manila","mode":"电力","spans":[[1905,1944]]}
+{"city":72,"chapter":"asia","rev":1360368462,"line":80,"name":"Yangon ရန္ကုန္မ္ရို့","mode":"蒸汽","spans":[[1884,null]]}
+{"city":72,"chapter":"asia","rev":1360368462,"line":81,"name":"Yangon ရန္ကုန္မ္ရို့","mode":"电力","spans":[[1906,null]]}
+{"city":72,"chapter":"asia","rev":1360368462,"line":82,"name":"Yangon ရန္ကုန္မ္ရို့","mode":"电力","spans":[[2016,2016]]}
+{"city":73,"chapter":"asia","rev":1360368462,"line":79,"name":"Mandalay မန္တလေးမ္ရို့","mode":"电力","spans":[[1904,null]]}
+{"city":81,"chapter":"asia","rev":1360368462,"line":53,"name":"Mumbai मुंबई","mode":"马拉","spans":[[1874,1908]]}
+{"city":81,"chapter":"asia","rev":1360368462,"line":54,"name":"Mumbai मुंबई","mode":"电力","spans":[[1907,1964]]}
+{"city":84,"chapter":"asia","rev":1360368462,"line":48,"name":"Chennai சென்னை","mode":"电力","spans":[[1895,1953]]}
+{"city":85,"chapter":"asia","rev":1360368462,"line":51,"name":"Kolkata কলকাতা","mode":"马拉","spans":[[1881,null]]}
+{"city":85,"chapter":"asia","rev":1360368462,"line":52,"name":"Kolkata কলকাতা","mode":"电力","spans":[[1902,null]]}
+{"city":89,"chapter":"asia","rev":1360368462,"line":87,"name":"Karachi كراچى","mode":"蒸汽","spans":[[1885,null]]}
+{"city":89,"chapter":"asia","rev":1360368462,"line":88,"name":"Karachi كراچى","mode":"马拉","spans":[[1886,null]]}
+{"city":89,"chapter":"asia","rev":1360368462,"line":89,"name":"Karachi كراچى","mode":"汽油","spans":[[1909,null]]}
+{"city":94,"chapter":"asia","rev":1360368462,"line":99,"name":"Colombo","mode":"电力","spans":[[1898,1960]]}
+{"city":99,"chapter":"asia","rev":1360368462,"line":125,"name":"Dubai","mode":"电力","spans":[[2014,null]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":112,"name":"Istanbul – Europe","mode":"马拉","spans":[[1869,1912]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":113,"name":"Istanbul – Europe","mode":"电力","spans":[[1914,1961]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":114,"name":"Istanbul – Europe","mode":"电力","spans":[[1990,null]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":115,"name":"Istanbul – Europe","mode":"电力","spans":[[1992,null]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":116,"name":"Istanbul – Asia","mode":"电力","spans":[[1928,1966]]}
+{"city":111,"chapter":"asia","rev":1360368462,"line":117,"name":"Istanbul – Asia","mode":"电力","spans":[[2003,null]]}
+{"city":113,"chapter":"asia","rev":1360368462,"line":119,"name":"İzmir","mode":"电力","spans":[[1928,1954]]}
+{"city":113,"chapter":"asia","rev":1360368462,"line":120,"name":"İzmir","mode":"电力","spans":[[2017,null]]}
+{"city":114,"chapter":"asia","rev":1360368462,"line":107,"name":"Antalya","mode":"电力","spans":[[1999,null]]}
+{"city":115,"chapter":"asia","rev":1360368462,"line":62,"name":"Tehran","mode":"马拉","spans":[[1889,1930]]}
+{"city":119,"chapter":"asia","rev":1360368462,"line":64,"name":"Baghdād بغداد","mode":"马拉","spans":[[1871,null]]}
+{"city":120,"chapter":"asia","rev":1360368462,"line":66,"name":"Basrah","mode":"蒸汽","spans":[[1900,null]]}
+{"city":122,"chapter":"asia","rev":1360368462,"line":68,"name":"Tel Aviv","mode":"电力","spans":[[2023,null]]}
+{"city":123,"chapter":"asia","rev":1360368462,"line":67,"name":"Jerusalem","mode":"电力","spans":[[2011,null]]}
+{"city":126,"chapter":"asia","rev":1360368462,"line":74,"name":"Bayrūt بيروت /Beirut","mode":"电力","spans":[[1908,1965]]}
+{"city":128,"chapter":"asia","rev":1360368462,"line":101,"name":"Dimashq دمشق /Damascus","mode":"电力","spans":[[1907,1967]]}
+{"city":132,"chapter":"asia","rev":1360368462,"line":69,"name":"Almaty","mode":"电力","spans":[[1937,2015]]}
+{"city":134,"chapter":"asia","rev":1360368462,"line":128,"name":"Toshkent","mode":"马拉","spans":[[1901,1913]]}
+{"city":134,"chapter":"asia","rev":1360368462,"line":129,"name":"Toshkent","mode":"电力","spans":[[1913,2016]]}
+{"city":135,"chapter":"asia","rev":1360368462,"line":126,"name":"Samarqand","mode":"电力","spans":[[1947,1973]]}
+{"city":135,"chapter":"asia","rev":1360368462,"line":127,"name":"Samarqand","mode":"电力","spans":[[2017,null]]}
+{"city":139,"chapter":"europe","rev":1331494861,"line":4,"name":"Bakı /Baku","mode":"马拉","spans":[[1889,null]]}
+{"city":139,"chapter":"europe","rev":1331494861,"line":5,"name":"Bakı /Baku","mode":"蒸汽","spans":[[1889,null]]}
+{"city":139,"chapter":"europe","rev":1331494861,"line":6,"name":"Bakı /Baku","mode":"电力","spans":[[1924,2004]]}
+{"city":140,"chapter":"europe","rev":1331494861,"line":25,"name":"Tbilisi თბილისი","mode":"马拉","spans":[[1883,1910]]}
+{"city":140,"chapter":"europe","rev":1331494861,"line":26,"name":"Tbilisi თბილისი","mode":"电力","spans":[[1904,2006]]}
+{"city":141,"chapter":"europe","rev":1331494861,"line":2,"name":"Yerevan Երեւան","mode":"马拉","spans":[[1906,null]]}
+{"city":141,"chapter":"europe","rev":1331494861,"line":3,"name":"Yerevan Երեւան","mode":"电力","spans":[[1933,2004]]}
+{"city":142,"chapter":"the_United_Kingdom","rev":1375585025,"line":35,"name":"London","mode":"马拉","spans":[[1861,1861],[1870,1915]]}
+{"city":142,"chapter":"the_United_Kingdom","rev":1375585025,"line":36,"name":"London","mode":"缆索","spans":[[1884,1909]]}
+{"city":142,"chapter":"the_United_Kingdom","rev":1375585025,"line":37,"name":"London","mode":"蓄电池","spans":[[1889,1892]]}
+{"city":142,"chapter":"the_United_Kingdom","rev":1375585025,"line":38,"name":"London","mode":"电力","spans":[[1901,1952]]}
+{"city":143,"chapter":"the_United_Kingdom","rev":1375585025,"line":134,"name":"Manchester","mode":"马拉","spans":[[1877,1903]]}
+{"city":143,"chapter":"the_United_Kingdom","rev":1375585025,"line":135,"name":"Manchester","mode":"电力","spans":[[1901,1949]]}
+{"city":143,"chapter":"the_United_Kingdom","rev":1375585025,"line":136,"name":"Manchester","mode":"电力","spans":[[1992,null]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":229,"name":"Birmingham","mode":"马拉","spans":[[1872,1876]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":230,"name":"Birmingham","mode":"马拉","spans":[[1876,1886]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":231,"name":"Birmingham","mode":"蒸汽","spans":[[1882,1902]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":234,"name":"Birmingham","mode":"蒸汽","spans":[[1885,1899]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":236,"name":"Birmingham","mode":"电力","spans":[[1901,1953]]}
+{"city":144,"chapter":"the_United_Kingdom","rev":1375585025,"line":237,"name":"Birmingham","mode":"电力","spans":[[1999,null]]}
+{"city":145,"chapter":"the_United_Kingdom","rev":1375585025,"line":127,"name":"Liverpool","mode":"马拉","spans":[[1861,1862]]}
+{"city":145,"chapter":"the_United_Kingdom","rev":1375585025,"line":128,"name":"Liverpool","mode":"马拉","spans":[[1869,1903]]}
+{"city":145,"chapter":"the_United_Kingdom","rev":1375585025,"line":129,"name":"Liverpool","mode":"电力","spans":[[1898,1957]]}
+{"city":145,"chapter":"the_United_Kingdom","rev":1375585025,"line":130,"name":"Liverpool","mode":"电力","spans":[[1900,1925]]}
+{"city":146,"chapter":"the_United_Kingdom","rev":1375585025,"line":322,"name":"Edinburgh","mode":"马拉","spans":[[1871,1904]]}
+{"city":146,"chapter":"the_United_Kingdom","rev":1375585025,"line":323,"name":"Edinburgh","mode":"蒸汽","spans":[[1881,1882]]}
+{"city":146,"chapter":"the_United_Kingdom","rev":1375585025,"line":324,"name":"Edinburgh","mode":"缆索","spans":[[1888,1923]]}
+{"city":146,"chapter":"the_United_Kingdom","rev":1375585025,"line":325,"name":"Edinburgh","mode":"电力","spans":[[1910,1956]]}
+{"city":146,"chapter":"the_United_Kingdom","rev":1375585025,"line":326,"name":"Edinburgh","mode":"电力","spans":[[2014,null]]}
+{"city":147,"chapter":"the_United_Kingdom","rev":1375585025,"line":332,"name":"Glasgow","mode":"马拉","spans":[[1872,1898]]}
+{"city":147,"chapter":"the_United_Kingdom","rev":1375585025,"line":333,"name":"Glasgow","mode":"蒸汽","spans":[[1877,null]]}
+{"city":147,"chapter":"the_United_Kingdom","rev":1375585025,"line":334,"name":"Glasgow","mode":"电力","spans":[[1898,1962]]}
+{"city":148,"chapter":"the_United_Kingdom","rev":1375585025,"line":208,"name":"Bristol","mode":"马拉","spans":[[1875,1900]]}
+{"city":148,"chapter":"the_United_Kingdom","rev":1375585025,"line":209,"name":"Bristol","mode":"蒸汽","spans":[[1880,1881]]}
+{"city":148,"chapter":"the_United_Kingdom","rev":1375585025,"line":210,"name":"Bristol","mode":"电力","spans":[[1895,1941]]}
+{"city":149,"chapter":"the_United_Kingdom","rev":1375585025,"line":190,"name":"Oxford","mode":"马拉","spans":[[1881,1914]]}
+{"city":150,"chapter":"the_United_Kingdom","rev":1375585025,"line":22,"name":"Cambridge","mode":"马拉","spans":[[1880,1914]]}
+{"city":151,"chapter":"the_United_Kingdom","rev":1375585025,"line":279,"name":"Leeds","mode":"马拉","spans":[[1871,1901]]}
+{"city":151,"chapter":"the_United_Kingdom","rev":1375585025,"line":280,"name":"Leeds","mode":"蒸汽","spans":[[1880,1902]]}
+{"city":151,"chapter":"the_United_Kingdom","rev":1375585025,"line":281,"name":"Leeds","mode":"电力","spans":[[1891,1959]]}
+{"city":152,"chapter":"France","rev":1360710668,"line":94,"name":"Paris","mode":"马拉","spans":[[1855,null]]}
+{"city":152,"chapter":"France","rev":1360710668,"line":95,"name":"Paris","mode":"电力","spans":[[1895,1938]]}
+{"city":152,"chapter":"France","rev":1360710668,"line":96,"name":"Paris","mode":"电力","spans":[[1992,null]]}
+{"city":153,"chapter":"France","rev":1360710668,"line":10,"name":"Lyon","mode":"马拉","spans":[[1897,null]]}
+{"city":153,"chapter":"France","rev":1360710668,"line":11,"name":"Lyon","mode":"蒸汽","spans":[[1888,null]]}
+{"city":153,"chapter":"France","rev":1360710668,"line":12,"name":"Lyon","mode":"电力","spans":[[1894,1956]]}
+{"city":153,"chapter":"France","rev":1360710668,"line":13,"name":"Lyon","mode":"电力","spans":[[2000,null]]}
+{"city":154,"chapter":"France","rev":1360710668,"line":154,"name":"Marseille","mode":"马拉","spans":[[1876,null]]}
+{"city":154,"chapter":"France","rev":1360710668,"line":155,"name":"Marseille","mode":"蒸汽","spans":[[1892,null]]}
+{"city":154,"chapter":"France","rev":1360710668,"line":156,"name":"Marseille","mode":"电力","spans":[[1900,null]]}
+{"city":155,"chapter":"France","rev":1360710668,"line":139,"name":"Toulouse","mode":"马拉","spans":[[1887,null]]}
+{"city":155,"chapter":"France","rev":1360710668,"line":140,"name":"Toulouse","mode":"电力","spans":[[1906,1957]]}
+{"city":155,"chapter":"France","rev":1360710668,"line":141,"name":"Toulouse","mode":"电力","spans":[[2010,null]]}
+{"city":156,"chapter":"France","rev":1360710668,"line":157,"name":"Nice","mode":"马拉","spans":[[1878,null]]}
+{"city":156,"chapter":"France","rev":1360710668,"line":158,"name":"Nice","mode":"电力","spans":[[1900,1953]]}
+{"city":156,"chapter":"France","rev":1360710668,"line":159,"name":"Nice","mode":"电力","spans":[[2007,null]]}
+{"city":157,"chapter":"France","rev":1360710668,"line":120,"name":"Bordeaux","mode":"马拉","spans":[[1880,1901]]}
+{"city":157,"chapter":"France","rev":1360710668,"line":121,"name":"Bordeaux","mode":"电力","spans":[[1900,1958]]}
+{"city":157,"chapter":"France","rev":1360710668,"line":122,"name":"Bordeaux","mode":"电力","spans":[[2003,null]]}
+{"city":158,"chapter":"France","rev":1360710668,"line":79,"name":"Lille","mode":"马拉","spans":[[1874,null]]}
+{"city":158,"chapter":"France","rev":1360710668,"line":80,"name":"Lille","mode":"电力","spans":[[1900,1966]]}
+{"city":158,"chapter":"France","rev":1360710668,"line":81,"name":"Lille","mode":"电力","spans":[[1909,null]]}
+{"city":159,"chapter":"France","rev":1360710668,"line":60,"name":"Strasbourg","mode":"马拉","spans":[[1878,1899]]}
+{"city":159,"chapter":"France","rev":1360710668,"line":61,"name":"Strasbourg","mode":"蒸汽","spans":[[1883,1926]]}
+{"city":159,"chapter":"France","rev":1360710668,"line":62,"name":"Strasbourg","mode":"电力","spans":[[1895,1960]]}
+{"city":159,"chapter":"France","rev":1360710668,"line":63,"name":"Strasbourg","mode":"电力","spans":[[1994,null]]}
+{"city":160,"chapter":"the_Netherlands","rev":1327783187,"line":33,"name":"Amsterdam","mode":"马拉","spans":[[1875,1916]]}
+{"city":160,"chapter":"the_Netherlands","rev":1327783187,"line":34,"name":"Amsterdam","mode":"电力","spans":[[1900,null]]}
+{"city":161,"chapter":"the_Netherlands","rev":1327783187,"line":63,"name":"Rotterdam","mode":"马拉","spans":[[1879,1925]]}
+{"city":161,"chapter":"the_Netherlands","rev":1327783187,"line":64,"name":"Rotterdam","mode":"蒸汽","spans":[[1881,1924]]}
+{"city":161,"chapter":"the_Netherlands","rev":1327783187,"line":65,"name":"Rotterdam","mode":"汽油","spans":[[1924,1968]]}
+{"city":161,"chapter":"the_Netherlands","rev":1327783187,"line":66,"name":"Rotterdam","mode":"电力","spans":[[1905,null]]}
+{"city":163,"chapter":"the_Netherlands","rev":1327783187,"line":81,"name":"Utrecht","mode":"马拉","spans":[[1889,1907]]}
+{"city":163,"chapter":"the_Netherlands","rev":1327783187,"line":82,"name":"Utrecht","mode":"电力","spans":[[1906,1939]]}
+{"city":163,"chapter":"the_Netherlands","rev":1327783187,"line":90,"name":"Utrecht – Vreeswijk","mode":"蒸汽","spans":[[1882,null]]}
+{"city":163,"chapter":"the_Netherlands","rev":1327783187,"line":91,"name":"Utrecht – Vreeswijk","mode":"马拉","spans":[[1893,1929]]}
+{"city":163,"chapter":"the_Netherlands","rev":1327783187,"line":92,"name":"Utrecht – Vreeswijk","mode":"汽油","spans":[[1923,1929]]}
+{"city":165,"chapter":"Belgium","rev":1368105791,"line":1,"name":"Brussels","mode":"马拉","spans":[[1869,null]]}
+{"city":165,"chapter":"Belgium","rev":1368105791,"line":2,"name":"Brussels","mode":"蒸汽","spans":[[1876,1877],[1879,1879]]}
+{"city":165,"chapter":"Belgium","rev":1368105791,"line":3,"name":"Brussels","mode":"蓄电池","spans":[[1883,1883],[1886,1890]]}
+{"city":165,"chapter":"Belgium","rev":1368105791,"line":4,"name":"Brussels","mode":"电力","spans":[[1894,null]]}
+{"city":166,"chapter":"Belgium","rev":1368105791,"line":5,"name":"Antwerp","mode":"马拉","spans":[[1873,null]]}
+{"city":166,"chapter":"Belgium","rev":1368105791,"line":6,"name":"Antwerp","mode":"电力","spans":[[1902,null]]}
+{"city":167,"chapter":"Belgium","rev":1368105791,"line":8,"name":"Ghent","mode":"马拉","spans":[[1874,null]]}
+{"city":167,"chapter":"Belgium","rev":1368105791,"line":9,"name":"Ghent","mode":"蓄电池","spans":[[1899,null]]}
+{"city":167,"chapter":"Belgium","rev":1368105791,"line":10,"name":"Ghent","mode":"电力","spans":[[1901,null]]}
+{"city":169,"chapter":"europe","rev":1331494861,"line":41,"name":"Luxembourg City","mode":"马拉","spans":[[1875,null]]}
+{"city":169,"chapter":"europe","rev":1331494861,"line":42,"name":"Luxembourg City","mode":"电力","spans":[[1908,1964]]}
+{"city":169,"chapter":"europe","rev":1331494861,"line":43,"name":"Luxembourg City","mode":"电力","spans":[[2017,null]]}
+{"city":170,"chapter":"the_Republic_of_Ireland","rev":1327782466,"line":4,"name":"Dublin","mode":"马拉","spans":[[1872,1901]]}
+{"city":170,"chapter":"the_Republic_of_Ireland","rev":1327782466,"line":5,"name":"Dublin","mode":"电力","spans":[[1896,1949]]}
+{"city":170,"chapter":"the_Republic_of_Ireland","rev":1327782466,"line":6,"name":"Dublin","mode":"电力","spans":[[2004,null]]}
+{"city":171,"chapter":"the_Republic_of_Ireland","rev":1327782466,"line":2,"name":"Cork","mode":"马拉","spans":[[1872,1875]]}
+{"city":171,"chapter":"the_Republic_of_Ireland","rev":1327782466,"line":3,"name":"Cork","mode":"电力","spans":[[1898,1931]]}
+{"city":172,"chapter":"europe","rev":1331494861,"line":47,"name":"Monte Carlo","mode":"电力","spans":[[1898,1931]]}
+{"city":173,"chapter":"Germany","rev":1381421475,"line":71,"name":"Berlin","mode":"马拉","spans":[[1865,1907]]}
+{"city":173,"chapter":"Germany","rev":1381421475,"line":72,"name":"Berlin","mode":"蒸汽","spans":[[1886,1919]]}
+{"city":173,"chapter":"Germany","rev":1381421475,"line":73,"name":"Berlin","mode":"蓄电池","spans":[[1895,1902]]}
+{"city":173,"chapter":"Germany","rev":1381421475,"line":74,"name":"Berlin","mode":"电力","spans":[[1881,null]]}
+{"city":174,"chapter":"Germany","rev":1381421475,"line":59,"name":"Munich (München)","mode":"马拉","spans":[[1876,1900]]}
+{"city":174,"chapter":"Germany","rev":1381421475,"line":60,"name":"Munich (München)","mode":"蒸汽","spans":[[1883,1900]]}
+{"city":174,"chapter":"Germany","rev":1381421475,"line":61,"name":"Munich (München)","mode":"蓄电池","spans":[[1886,1895]]}
+{"city":174,"chapter":"Germany","rev":1381421475,"line":62,"name":"Munich (München)","mode":"电力","spans":[[1895,null]]}
+{"city":175,"chapter":"Germany","rev":1381421475,"line":126,"name":"Frankfurt am Main","mode":"马拉","spans":[[1872,1904]]}
+{"city":175,"chapter":"Germany","rev":1381421475,"line":127,"name":"Frankfurt am Main","mode":"蒸汽","spans":[[1888,1929]]}
+{"city":175,"chapter":"Germany","rev":1381421475,"line":128,"name":"Frankfurt am Main","mode":"蓄电池","spans":[[1897,1900]]}
+{"city":175,"chapter":"Germany","rev":1381421475,"line":129,"name":"Frankfurt am Main","mode":"电力","spans":[[1884,null]]}
+{"city":176,"chapter":"Germany","rev":1381421475,"line":116,"name":"Hamburg","mode":"马拉","spans":[[1866,1922]]}
+{"city":176,"chapter":"Germany","rev":1381421475,"line":117,"name":"Hamburg","mode":"蒸汽","spans":[[1878,1897]]}
+{"city":176,"chapter":"Germany","rev":1381421475,"line":118,"name":"Hamburg","mode":"电力","spans":[[1894,1978]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":258,"name":"Düsseldorf","mode":"马拉","spans":[[1876,1900]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":259,"name":"Düsseldorf","mode":"蒸汽","spans":[[1901,1902]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":260,"name":"Düsseldorf","mode":"电力","spans":[[1896,null]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":261,"name":"Düsseldorf","mode":"电力","spans":[[1988,null]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":262,"name":"Düsseldorf – Duisburg","mode":"电力","spans":[[1899,null]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":263,"name":"Düsseldorf – Moers","mode":"电力","spans":[[1911,1958]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":264,"name":"Düsseldorf – Krefeld","mode":"电力","spans":[[1898,null]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":266,"name":"Düsseldorf (Benrath) – Solingen (Ohligs)","mode":"电力","spans":[[1899,1962]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":267,"name":"Düsseldorf (Benrath) – Wuppertal (Vohwinkel)","mode":"蒸汽","spans":[[1899,1900]]}
+{"city":177,"chapter":"Germany","rev":1381421475,"line":268,"name":"Düsseldorf (Benrath) – Wuppertal (Vohwinkel)","mode":"电力","spans":[[1900,1961]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":305,"name":"Cologne (Köln)","mode":"马拉","spans":[[1877,1907]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":306,"name":"Cologne (Köln)","mode":"蒸汽","spans":[[1893,1914]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":307,"name":"Cologne (Köln)","mode":"电力","spans":[[1901,null]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":308,"name":"Cologne (Köln)","mode":"电力","spans":[[1968,null]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":311,"name":"Cologne – Wesseling – Bonn","mode":"电力","spans":[[1905,null]]}
+{"city":178,"chapter":"Germany","rev":1381421475,"line":312,"name":"Cologne – Brühl – Bonn","mode":"电力","spans":[[1897,null]]}
+{"city":179,"chapter":"Germany","rev":1381421475,"line":42,"name":"Stuttgart","mode":"马拉","spans":[[1868,1896]]}
+{"city":179,"chapter":"Germany","rev":1381421475,"line":43,"name":"Stuttgart","mode":"电力","spans":[[1895,null]]}
+{"city":179,"chapter":"Germany","rev":1381421475,"line":44,"name":"Stuttgart","mode":"电力","spans":[[1985,null]]}
+{"city":180,"chapter":"Germany","rev":1381421475,"line":365,"name":"Leipzig","mode":"马拉","spans":[[1872,1897]]}
+{"city":180,"chapter":"Germany","rev":1381421475,"line":366,"name":"Leipzig","mode":"电力","spans":[[1896,null]]}
+{"city":181,"chapter":"Germany","rev":1381421475,"line":353,"name":"Dresden","mode":"马拉","spans":[[1872,1900]]}
+{"city":181,"chapter":"Germany","rev":1381421475,"line":354,"name":"Dresden","mode":"燃气","spans":[[1894,1895]]}
+{"city":181,"chapter":"Germany","rev":1381421475,"line":355,"name":"Dresden","mode":"电力","spans":[[1893,null]]}
+{"city":181,"chapter":"Germany","rev":1381421475,"line":356,"name":"Dresden – Bühlau","mode":"电力","spans":[[1899,null]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":313,"name":"Bonn","mode":"马拉","spans":[[1891,1909]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":314,"name":"Bonn","mode":"蒸汽","spans":[[1892,1911]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":315,"name":"Bonn","mode":"电力","spans":[[1902,null]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":316,"name":"Bonn","mode":"电力","spans":[[1975,null]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":317,"name":"Bonn – Bad Godesberg","mode":"蒸汽","spans":[[1892,1911]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":318,"name":"Bonn – Bad Godesberg","mode":"电力","spans":[[1911,null]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":320,"name":"Bonn – Siegburg","mode":"电力","spans":[[1911,null]]}
+{"city":182,"chapter":"Germany","rev":1381421475,"line":321,"name":"Bonn – Königswinter – Bad Honnef","mode":"电力","spans":[[1913,null]]}
+{"city":183,"chapter":"Switzerland","rev":1380854301,"line":41,"name":"Zürich","mode":"电力","spans":[[1899,1930]]}
+{"city":183,"chapter":"Switzerland","rev":1380854301,"line":42,"name":"Zürich","mode":"马拉","spans":[[1882,1900]]}
+{"city":183,"chapter":"Switzerland","rev":1380854301,"line":43,"name":"Zürich","mode":"电力","spans":[[1894,null]]}
+{"city":183,"chapter":"Switzerland","rev":1380854301,"line":44,"name":"Zürich","mode":"电力","spans":[[2006,null]]}
+{"city":184,"chapter":"Switzerland","rev":1380854301,"line":15,"name":"Geneva","mode":"马拉","spans":[[1862,1902]]}
+{"city":184,"chapter":"Switzerland","rev":1380854301,"line":16,"name":"Geneva","mode":"蒸汽","spans":[[1877,1902]]}
+{"city":184,"chapter":"Switzerland","rev":1380854301,"line":17,"name":"Geneva","mode":"电力","spans":[[1894,null]]}
+{"city":185,"chapter":"Switzerland","rev":1380854301,"line":2,"name":"Basel","mode":"电力","spans":[[1892,null]]}
+{"city":185,"chapter":"Switzerland","rev":1380854301,"line":3,"name":"Basel","mode":"蒸汽","spans":[[1887,1905]]}
+{"city":185,"chapter":"Switzerland","rev":1380854301,"line":4,"name":"Basel","mode":"电力","spans":[[1902,null]]}
+{"city":186,"chapter":"Switzerland","rev":1380854301,"line":18,"name":"Lausanne","mode":"电力","spans":[[1896,1964]]}
+{"city":187,"chapter":"Switzerland","rev":1380854301,"line":5,"name":"Bern","mode":"压缩空气","spans":[[1890,1901]]}
+{"city":187,"chapter":"Switzerland","rev":1380854301,"line":6,"name":"Bern","mode":"蒸汽","spans":[[1894,1902]]}
+{"city":187,"chapter":"Switzerland","rev":1380854301,"line":7,"name":"Bern","mode":"电力","spans":[[1902,null]]}
+{"city":189,"chapter":"Austria","rev":1351994518,"line":14,"name":"Salzburg","mode":"电力","spans":[[1909,1940]]}
+{"city":190,"chapter":"Austria","rev":1351994518,"line":3,"name":"Graz","mode":"马拉","spans":[[1878,1899]]}
+{"city":190,"chapter":"Austria","rev":1351994518,"line":4,"name":"Graz","mode":"电力","spans":[[1898,null]]}
+{"city":191,"chapter":"the_Czech_Republic","rev":1327782109,"line":18,"name":"Prague","mode":"马拉","spans":[[1875,1905]]}
+{"city":191,"chapter":"the_Czech_Republic","rev":1327782109,"line":19,"name":"Prague","mode":"电力","spans":[[1891,null]]}
+{"city":192,"chapter":"the_Czech_Republic","rev":1327782109,"line":4,"name":"Brno","mode":"马拉","spans":[[1869,1874],[1876,1880]]}
+{"city":192,"chapter":"the_Czech_Republic","rev":1327782109,"line":5,"name":"Brno","mode":"蒸汽","spans":[[1884,1900]]}
+{"city":192,"chapter":"the_Czech_Republic","rev":1327782109,"line":6,"name":"Brno","mode":"电力","spans":[[1900,null]]}
+{"city":193,"chapter":"Poland","rev":1372627855,"line":36,"name":"Warsaw (Warszawa)","mode":"马拉","spans":[[1866,1914]]}
+{"city":193,"chapter":"Poland","rev":1372627855,"line":37,"name":"Warsaw (Warszawa)","mode":"电力","spans":[[1908,null]]}
+{"city":194,"chapter":"Poland","rev":1372627855,"line":19,"name":"Kraków","mode":"马拉","spans":[[1882,1890]]}
+{"city":194,"chapter":"Poland","rev":1372627855,"line":20,"name":"Kraków","mode":"电力","spans":[[1901,null]]}
+{"city":195,"chapter":"Poland","rev":1372627855,"line":8,"name":"Gdańsk","mode":"马拉","spans":[[1873,1896]]}
+{"city":195,"chapter":"Poland","rev":1372627855,"line":9,"name":"Gdańsk","mode":"电力","spans":[[1895,null]]}
+{"city":196,"chapter":"Poland","rev":1372627855,"line":38,"name":"Wrocław","mode":"马拉","spans":[[1877,1906]]}
+{"city":196,"chapter":"Poland","rev":1372627855,"line":39,"name":"Wrocław","mode":"电力","spans":[[1893,null]]}
+{"city":197,"chapter":"Hungary","rev":1351992928,"line":1,"name":"Budapest","mode":"马拉","spans":[[1866,1928]]}
+{"city":197,"chapter":"Hungary","rev":1351992928,"line":2,"name":"Budapest","mode":"电力","spans":[[1889,null]]}
+{"city":198,"chapter":"europe","rev":1331494861,"line":48,"name":"Bratislava","mode":"电力","spans":[[1895,null]]}
+{"city":200,"chapter":"Italy","rev":1390973698,"line":60,"name":"Milan (Milano)","mode":"马拉","spans":[[1881,1898]]}
+{"city":200,"chapter":"Italy","rev":1390973698,"line":61,"name":"Milan (Milano)","mode":"电力","spans":[[1893,null]]}
+{"city":202,"chapter":"Italy","rev":1390973698,"line":105,"name":"Florence (Firenze)","mode":"蒸汽","spans":[[1881,null]]}
+{"city":202,"chapter":"Italy","rev":1390973698,"line":106,"name":"Florence (Firenze)","mode":"电力","spans":[[1890,1958]]}
+{"city":202,"chapter":"Italy","rev":1390973698,"line":107,"name":"Florence (Firenze)","mode":"电力","spans":[[2010,null]]}
+{"city":204,"chapter":"Italy","rev":1390973698,"line":10,"name":"Naples (Napoli)","mode":"马拉","spans":[[1875,null]]}
+{"city":204,"chapter":"Italy","rev":1390973698,"line":12,"name":"Naples (Napoli)","mode":"电力","spans":[[1899,null]]}
+{"city":205,"chapter":"Italy","rev":1390973698,"line":14,"name":"Bologna","mode":"马拉","spans":[[1880,1904]]}
+{"city":205,"chapter":"Italy","rev":1390973698,"line":15,"name":"Bologna","mode":"电力","spans":[[1904,1963]]}
+{"city":205,"chapter":"Italy","rev":1390973698,"line":16,"name":"Bologna","mode":"电力","spans":[[2023,null]]}
+{"city":206,"chapter":"Italy","rev":1390973698,"line":41,"name":"Genoa (Genova)","mode":"马拉","spans":[[1878,null]]}
+{"city":206,"chapter":"Italy","rev":1390973698,"line":43,"name":"Genoa (Genova)","mode":"电力","spans":[[1893,1966]]}
+{"city":208,"chapter":"Spain","rev":1385851663,"line":83,"name":"Madrid","mode":"骡拉","spans":[[1871,null]]}
+{"city":208,"chapter":"Spain","rev":1385851663,"line":84,"name":"Madrid","mode":"蒸汽","spans":[[1878,null]]}
+{"city":208,"chapter":"Spain","rev":1385851663,"line":85,"name":"Madrid","mode":"电力","spans":[[1898,1972]]}
+{"city":208,"chapter":"Spain","rev":1385851663,"line":86,"name":"Madrid","mode":"电力","spans":[[2007,null]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":61,"name":"Barcelona","mode":"骡拉","spans":[[1872,1907]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":62,"name":"Barcelona","mode":"蒸汽","spans":[[1877,1907]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":63,"name":"Barcelona","mode":"电力","spans":[[1899,1971]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":64,"name":"Barcelona","mode":"电力","spans":[[1901,null]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":65,"name":"Barcelona","mode":"电力","spans":[[2004,null]]}
+{"city":209,"chapter":"Spain","rev":1385851663,"line":66,"name":"Barcelona","mode":"电力","spans":[[2004,null]]}
+{"city":210,"chapter":"Spain","rev":1385851663,"line":101,"name":"Valencia","mode":"骡拉","spans":[[1876,1925]]}
+{"city":210,"chapter":"Spain","rev":1385851663,"line":102,"name":"Valencia","mode":"蒸汽","spans":[[1892,null]]}
+{"city":210,"chapter":"Spain","rev":1385851663,"line":103,"name":"Valencia","mode":"电力","spans":[[1900,1970]]}
+{"city":210,"chapter":"Spain","rev":1385851663,"line":104,"name":"Valencia","mode":"电力","spans":[[1994,null]]}
+{"city":211,"chapter":"Spain","rev":1385851663,"line":18,"name":"Seville","mode":"骡拉","spans":[[1887,1899]]}
+{"city":211,"chapter":"Spain","rev":1385851663,"line":19,"name":"Seville","mode":"电力","spans":[[1899,1960]]}
+{"city":211,"chapter":"Spain","rev":1385851663,"line":20,"name":"Seville","mode":"电力","spans":[[2007,null]]}
+{"city":212,"chapter":"Spain","rev":1385851663,"line":43,"name":"Bilbao","mode":"骡拉","spans":[[1876,1909]]}
+{"city":212,"chapter":"Spain","rev":1385851663,"line":44,"name":"Bilbao","mode":"电力","spans":[[1896,1959]]}
+{"city":212,"chapter":"Spain","rev":1385851663,"line":45,"name":"Bilbao","mode":"电力","spans":[[2002,null]]}
+{"city":213,"chapter":"Spain","rev":1385851663,"line":8,"name":"Málaga","mode":"骡拉","spans":[[1881,1903]]}
+{"city":213,"chapter":"Spain","rev":1385851663,"line":9,"name":"Málaga","mode":"电力","spans":[[1903,1961]]}
+{"city":216,"chapter":"Greece","rev":1338233936,"line":4,"name":"Athens","mode":"电力","spans":[[2004,null]]}
+{"city":217,"chapter":"Greece","rev":1338233936,"line":8,"name":"Thessaloniki","mode":"马拉","spans":[[1893,1907]]}
+{"city":217,"chapter":"Greece","rev":1338233936,"line":9,"name":"Thessaloniki","mode":"电力","spans":[[1907,1957]]}
+{"city":218,"chapter":"Croatia","rev":1388853612,"line":7,"name":"♦ Zagreb","mode":"马拉","spans":[[1891,1911]]}
+{"city":218,"chapter":"Croatia","rev":1388853612,"line":8,"name":"♦ Zagreb","mode":"电力","spans":[[1910,null]]}
+{"city":219,"chapter":"Croatia","rev":1388853612,"line":1,"name":"Dubrovnik","mode":"电力","spans":[[1910,1970]]}
+{"city":220,"chapter":"Serbia","rev":1351997709,"line":1,"name":"Belgrade (Beograd / Београд)","mode":"马拉","spans":[[1892,1904]]}
+{"city":220,"chapter":"Serbia","rev":1351997709,"line":2,"name":"Belgrade (Beograd / Београд)","mode":"电力","spans":[[1894,null]]}
+{"city":221,"chapter":"europe","rev":1331494861,"line":53,"name":"Ljubljana","mode":"电力","spans":[[1901,1958]]}
+{"city":222,"chapter":"europe","rev":1331494861,"line":9,"name":"Sarajevo","mode":"马拉","spans":[[1885,1895]]}
+{"city":222,"chapter":"europe","rev":1331494861,"line":10,"name":"Sarajevo","mode":"电力","spans":[[1895,null]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":15,"name":"Stockholm","mode":"马拉","spans":[[1877,1905]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":16,"name":"Stockholm","mode":"蒸汽","spans":[[1887,1901]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":17,"name":"Stockholm","mode":"汽油","spans":[[1924,1929]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":18,"name":"Stockholm","mode":"电力","spans":[[1901,1967]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":19,"name":"Stockholm","mode":"电力","spans":[[1991,null]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":20,"name":"Stockholm","mode":"电力","spans":[[2000,null]]}
+{"city":226,"chapter":"Sweden","rev":1362425592,"line":21,"name":"Stockholm","mode":"电力","spans":[[2010,null]]}
+{"city":227,"chapter":"Sweden","rev":1362425592,"line":2,"name":"Gothenburg (Göteborg)","mode":"马拉","spans":[[1879,1902]]}
+{"city":227,"chapter":"Sweden","rev":1362425592,"line":3,"name":"Gothenburg (Göteborg)","mode":"电力","spans":[[1902,null]]}
+{"city":228,"chapter":"Sweden","rev":1362425592,"line":12,"name":"Malmö","mode":"马拉","spans":[[1887,1907]]}
+{"city":228,"chapter":"Sweden","rev":1362425592,"line":13,"name":"Malmö","mode":"电力","spans":[[1906,1973]]}
+{"city":229,"chapter":"Norway","rev":1356056379,"line":3,"name":"Oslo","mode":"马拉","spans":[[1875,1900]]}
+{"city":229,"chapter":"Norway","rev":1356056379,"line":4,"name":"Oslo","mode":"电力","spans":[[1894,null]]}
+{"city":230,"chapter":"Norway","rev":1356056379,"line":1,"name":"Bergen","mode":"电力","spans":[[1897,1965]]}
+{"city":230,"chapter":"Norway","rev":1356056379,"line":2,"name":"Bergen","mode":"电力","spans":[[2010,null]]}
+{"city":232,"chapter":"Denmark","rev":1377098532,"line":5,"name":"Copenhagen","mode":"马拉","spans":[[1863,1915]]}
+{"city":232,"chapter":"Denmark","rev":1377098532,"line":6,"name":"Copenhagen","mode":"蓄电池","spans":[[1897,1902]]}
+{"city":232,"chapter":"Denmark","rev":1377098532,"line":7,"name":"Copenhagen","mode":"电力","spans":[[1899,1972]]}
+{"city":232,"chapter":"Denmark","rev":1377098532,"line":14,"name":"Copenhagen","mode":"蒸汽","spans":[[1867,1896]]}
+{"city":232,"chapter":"Denmark","rev":1377098532,"line":15,"name":"Copenhagen","mode":"电力","spans":[[1897,1899]]}
+{"city":233,"chapter":"Denmark","rev":1377098532,"line":2,"name":"Aarhus","mode":"马拉","spans":[[1884,1895]]}
+{"city":233,"chapter":"Denmark","rev":1377098532,"line":3,"name":"Aarhus","mode":"电力","spans":[[1904,1971]]}
+{"city":233,"chapter":"Denmark","rev":1377098532,"line":4,"name":"Aarhus","mode":"电力","spans":[[2017,null]]}
+{"city":234,"chapter":"Finland","rev":1379047061,"line":1,"name":"Helsinki","mode":"马拉","spans":[[1891,1901]]}
+{"city":234,"chapter":"Finland","rev":1379047061,"line":2,"name":"Helsinki","mode":"电力","spans":[[1900,null]]}
+{"city":235,"chapter":"Finland","rev":1379047061,"line":7,"name":"Tampere","mode":"电力","spans":[[2021,null]]}
+{"city":237,"chapter":"europe","rev":1331494861,"line":13,"name":"Tallinn","mode":"马拉","spans":[[1888,1919]]}
+{"city":237,"chapter":"europe","rev":1331494861,"line":14,"name":"Tallinn","mode":"电力","spans":[[1925,null]]}
+{"city":238,"chapter":"europe","rev":1331494861,"line":31,"name":"Riga","mode":"马拉","spans":[[1882,1901],[1903,1909]]}
+{"city":238,"chapter":"europe","rev":1331494861,"line":32,"name":"Riga","mode":"电力","spans":[[1901,null]]}
+{"city":239,"chapter":"europe","rev":1331494861,"line":37,"name":"Vilnius","mode":"马拉","spans":[[1893,1915]]}
+{"city":239,"chapter":"europe","rev":1331494861,"line":38,"name":"Vilnius","mode":"汽油","spans":[[1914,1926]]}
+{"city":240,"chapter":"Russia","rev":1388737627,"line":5,"name":"Moscow / (Moskva / Москва)","mode":"马拉","spans":[[1872,1912]]}
+{"city":240,"chapter":"Russia","rev":1388737627,"line":6,"name":"Moscow / (Moskva / Москва)","mode":"蒸汽","spans":[[1886,1922]]}
+{"city":240,"chapter":"Russia","rev":1388737627,"line":7,"name":"Moscow / (Moskva / Москва)","mode":"电力","spans":[[1899,null]]}
+{"city":241,"chapter":"Russia","rev":1388737627,"line":52,"name":"Saint Petersburg / (Sankt-Peterburg / / Санкт-Петербург)","mode":"马拉","spans":[[1863,1917]]}
+{"city":241,"chapter":"Russia","rev":1388737627,"line":53,"name":"Saint Petersburg / (Sankt-Peterburg / / Санкт-Петербург)","mode":"蒸汽","spans":[[1882,1922]]}
+{"city":241,"chapter":"Russia","rev":1388737627,"line":54,"name":"Saint Petersburg / (Sankt-Peterburg / / Санкт-Петербург)","mode":"电力","spans":[[1907,null]]}
+{"city":242,"chapter":"Russia","rev":1388737627,"line":99,"name":"Kazan (Казань)","mode":"马拉","spans":[[1875,1899]]}
+{"city":242,"chapter":"Russia","rev":1388737627,"line":100,"name":"Kazan (Казань)","mode":"电力","spans":[[1899,null]]}
+{"city":244,"chapter":"Russia","rev":1388737627,"line":96,"name":"Yekaterinburg (Екатеринбург)","mode":"电力","spans":[[1929,null]]}
+{"city":245,"chapter":"Russia","rev":1388737627,"line":39,"name":"Novosibirsk (Новосибирск)","mode":"电力","spans":[[1934,null]]}
+{"city":246,"chapter":"Russia","rev":1388737627,"line":25,"name":"Vladivostok (Владивосток)","mode":"电力","spans":[[1912,null]]}
+{"city":247,"chapter":"Ukraine","rev":1351994493,"line":26,"name":"Kyiv","mode":"马拉","spans":[[1891,1896]]}
+{"city":247,"chapter":"Ukraine","rev":1351994493,"line":27,"name":"Kyiv","mode":"蒸汽","spans":[[1892,1904]]}
+{"city":247,"chapter":"Ukraine","rev":1351994493,"line":28,"name":"Kyiv","mode":"电力","spans":[[1892,null]]}
+{"city":248,"chapter":"Ukraine","rev":1351994493,"line":44,"name":"Odesa","mode":"马拉","spans":[[1880,1915],[1919,1921]]}
+{"city":248,"chapter":"Ukraine","rev":1351994493,"line":45,"name":"Odesa","mode":"电力","spans":[[1910,null]]}
+{"city":249,"chapter":"Ukraine","rev":1351994493,"line":38,"name":"Lviv","mode":"马拉","spans":[[1880,null]]}
+{"city":249,"chapter":"Ukraine","rev":1351994493,"line":39,"name":"Lviv","mode":"电力","spans":[[1894,null]]}
+{"city":250,"chapter":"Ukraine","rev":1351994493,"line":23,"name":"Kharkiv","mode":"马拉","spans":[[1882,null]]}
+{"city":250,"chapter":"Ukraine","rev":1351994493,"line":24,"name":"Kharkiv","mode":"电力","spans":[[1906,null]]}
+{"city":251,"chapter":"Belarus","rev":1355094483,"line":3,"name":"Minsk","mode":"马拉","spans":[[1892,1928]]}
+{"city":251,"chapter":"Belarus","rev":1355094483,"line":4,"name":"Minsk","mode":"电力","spans":[[1929,null]]}
+{"city":252,"chapter":"Romania","rev":1357024471,"line":10,"name":"Bucharest","mode":"马拉","spans":[[1872,1929]]}
+{"city":252,"chapter":"Romania","rev":1357024471,"line":11,"name":"Bucharest","mode":"电力","spans":[[1894,null]]}
+{"city":253,"chapter":"Romania","rev":1357024471,"line":12,"name":"Cluj-Napoca","mode":"蒸汽","spans":[[1893,1902]]}
+{"city":253,"chapter":"Romania","rev":1357024471,"line":13,"name":"Cluj-Napoca","mode":"电力","spans":[[1987,null]]}
+{"city":254,"chapter":"europe","rev":1331494861,"line":12,"name":"Sofia","mode":"电力","spans":[[1901,null]]}
+{"city":256,"chapter":"europe","rev":1331494861,"line":45,"name":"Chişinău","mode":"马拉","spans":[[1888,1914]]}
+{"city":256,"chapter":"europe","rev":1331494861,"line":46,"name":"Chişinău","mode":"电力","spans":[[1914,1961]]}
+{"city":298,"chapter":"Canada","rev":1343845002,"line":66,"name":"Toronto","mode":"马拉","spans":[[1861,1894]]}
+{"city":298,"chapter":"Canada","rev":1343845002,"line":67,"name":"Toronto","mode":"电力","spans":[[1892,null]]}
+{"city":299,"chapter":"Canada","rev":1343845002,"line":10,"name":"Vancouver","mode":"电力","spans":[[1890,1955]]}
+{"city":300,"chapter":"Canada","rev":1343845002,"line":76,"name":"Montréal","mode":"马拉","spans":[[1861,1894]]}
+{"city":300,"chapter":"Canada","rev":1343845002,"line":77,"name":"Montréal","mode":"电力","spans":[[1892,1959]]}
+{"city":301,"chapter":"Canada","rev":1343845002,"line":50,"name":"Ottawa","mode":"马拉","spans":[[1870,1891]]}
+{"city":301,"chapter":"Canada","rev":1343845002,"line":51,"name":"Ottawa","mode":"电力","spans":[[1891,1959]]}
+{"city":301,"chapter":"Canada","rev":1343845002,"line":52,"name":"Ottawa","mode":"电力","spans":[[2019,null]]}
+{"city":302,"chapter":"Canada","rev":1343845002,"line":1,"name":"Calgary","mode":"电力","spans":[[1909,1950]]}
+{"city":302,"chapter":"Canada","rev":1343845002,"line":2,"name":"Calgary","mode":"电力","spans":[[1975,null]]}
+{"city":303,"chapter":"Canada","rev":1343845002,"line":3,"name":"Edmonton","mode":"电力","spans":[[1908,1951]]}
+{"city":303,"chapter":"Canada","rev":1343845002,"line":4,"name":"Edmonton","mode":"汽油","spans":[[1913,1914]]}
+{"city":303,"chapter":"Canada","rev":1343845002,"line":5,"name":"Edmonton","mode":"电力","spans":[[1984,null]]}
+{"city":303,"chapter":"Canada","rev":1343845002,"line":6,"name":"Edmonton","mode":"电力","spans":[[1997,null]]}
+{"city":305,"chapter":"Canada","rev":1343845002,"line":15,"name":"Winnipeg","mode":"马拉","spans":[[1882,1894]]}
+{"city":305,"chapter":"Canada","rev":1343845002,"line":16,"name":"Winnipeg","mode":"电力","spans":[[1891,1955]]}
+{"city":306,"chapter":"Canada","rev":1343845002,"line":22,"name":"Halifax","mode":"马拉","spans":[[1866,1876],[1886,1896]]}
+{"city":306,"chapter":"Canada","rev":1343845002,"line":23,"name":"Halifax","mode":"电力","spans":[[1896,1949]]}
+{"city":307,"chapter":"Canada","rev":1343845002,"line":13,"name":"Victoria","mode":"电力","spans":[[1890,1948]]}
+{"city":314,"chapter":"Central_America","rev":1327789234,"line":8,"name":"San José","mode":"电力","spans":[[1899,1950]]}
+{"city":316,"chapter":"North_America","rev":1327790323,"line":10,"name":"(San Cristóbal de) La Habana (Havana)","mode":"马拉","spans":[[1859,null]]}
+{"city":316,"chapter":"North_America","rev":1327790323,"line":11,"name":"(San Cristóbal de) La Habana (Havana)","mode":"电力","spans":[[1901,1952]]}
+{"city":318,"chapter":"North_America","rev":1327790323,"line":43,"name":"Kingston","mode":"电力","spans":[[1899,1948]]}
+{"city":321,"chapter":"Brazil","rev":1372114497,"line":166,"name":"São Paulo","mode":"骡拉","spans":[[1872,1907]]}
+{"city":321,"chapter":"Brazil","rev":1372114497,"line":167,"name":"São Paulo","mode":"蒸汽","spans":[[1886,1914]]}
+{"city":321,"chapter":"Brazil","rev":1372114497,"line":168,"name":"São Paulo","mode":"电力","spans":[[1900,1968]]}
+{"city":322,"chapter":"Brazil","rev":1372114497,"line":96,"name":"(São Sebastião do) Rio de Janeiro","mode":"马拉","spans":[[1859,1862],[1868,1910]]}
+{"city":322,"chapter":"Brazil","rev":1372114497,"line":98,"name":"(São Sebastião do) Rio de Janeiro","mode":"电力","spans":[[1892,1967]]}
+{"city":322,"chapter":"Brazil","rev":1372114497,"line":99,"name":"(São Sebastião do) Rio de Janeiro","mode":"电力","spans":[[2016,null]]}
+{"city":324,"chapter":"Brazil","rev":1372114497,"line":33,"name":"Belo Horizonte","mode":"蒸汽","spans":[[1895,null]]}
+{"city":324,"chapter":"Brazil","rev":1372114497,"line":34,"name":"Belo Horizonte","mode":"马拉","spans":[[1899,null]]}
+{"city":324,"chapter":"Brazil","rev":1372114497,"line":35,"name":"Belo Horizonte","mode":"电力","spans":[[1902,1963]]}
+{"city":325,"chapter":"Brazil","rev":1372114497,"line":65,"name":"Curitiba","mode":"骡拉","spans":[[1887,1913]]}
+{"city":325,"chapter":"Brazil","rev":1372114497,"line":66,"name":"Curitiba","mode":"电力","spans":[[1913,1952]]}
+{"city":326,"chapter":"Brazil","rev":1372114497,"line":125,"name":"Porto Alegre","mode":"骡拉","spans":[[1864,1872],[1873,1914]]}
+{"city":326,"chapter":"Brazil","rev":1372114497,"line":126,"name":"Porto Alegre","mode":"电力","spans":[[1908,1970]]}
+{"city":327,"chapter":"Brazil","rev":1372114497,"line":12,"name":"Salvador","mode":"马拉","spans":[[1860,null]]}
+{"city":327,"chapter":"Brazil","rev":1372114497,"line":13,"name":"Salvador","mode":"蒸汽","spans":[[1869,null]]}
+{"city":327,"chapter":"Brazil","rev":1372114497,"line":14,"name":"Salvador","mode":"电力","spans":[[1897,1961]]}
+{"city":328,"chapter":"Brazil","rev":1372114497,"line":78,"name":"Recife","mode":"蒸汽","spans":[[1867,1922]]}
+{"city":328,"chapter":"Brazil","rev":1372114497,"line":79,"name":"Recife","mode":"骡拉","spans":[[1871,null]]}
+{"city":328,"chapter":"Brazil","rev":1372114497,"line":80,"name":"Recife","mode":"电力","spans":[[1914,1954]]}
+{"city":329,"chapter":"Brazil","rev":1372114497,"line":6,"name":"Manaus","mode":"电力","spans":[[1899,1957]]}
+{"city":330,"chapter":"Argentina","rev":1338232863,"line":14,"name":"Buenos Aires","mode":"马拉","spans":[[1863,1925]]}
+{"city":330,"chapter":"Argentina","rev":1338232863,"line":16,"name":"Buenos Aires","mode":"电力","spans":[[1897,1963]]}
+{"city":330,"chapter":"Argentina","rev":1338232863,"line":17,"name":"Buenos Aires","mode":"电力","spans":[[1987,null]]}
+{"city":330,"chapter":"Argentina","rev":1338232863,"line":18,"name":"Buenos Aires","mode":"电力","spans":[[2007,2012]]}
+{"city":331,"chapter":"Argentina","rev":1338232863,"line":51,"name":"Córdoba","mode":"马拉","spans":[[1879,1925]]}
+{"city":331,"chapter":"Argentina","rev":1338232863,"line":52,"name":"Córdoba","mode":"电力","spans":[[1909,1963]]}
+{"city":332,"chapter":"Argentina","rev":1338232863,"line":77,"name":"Rosario","mode":"马拉","spans":[[1872,1910]]}
+{"city":332,"chapter":"Argentina","rev":1338232863,"line":79,"name":"Rosario","mode":"电力","spans":[[1906,1963]]}
+{"city":333,"chapter":"Chile","rev":1327782040,"line":24,"name":"Santiago (de Chile)","mode":"马拉","spans":[[1858,1912],[1920,1942]]}
+{"city":333,"chapter":"Chile","rev":1327782040,"line":25,"name":"Santiago (de Chile)","mode":"汽油","spans":[[1922,1940]]}
+{"city":333,"chapter":"Chile","rev":1327782040,"line":26,"name":"Santiago (de Chile)","mode":"电力","spans":[[1900,1959]]}
+{"city":333,"chapter":"Chile","rev":1327782040,"line":27,"name":"Santiago (de Chile)","mode":"电力","spans":[[1902,1910]]}
+{"city":334,"chapter":"Chile","rev":1327782040,"line":19,"name":"Valparaíso","mode":"马拉","spans":[[1863,1907]]}
+{"city":334,"chapter":"Chile","rev":1327782040,"line":20,"name":"Valparaíso","mode":"电力","spans":[[1904,1952]]}
+{"city":336,"chapter":"south","rev":1383528866,"line":19,"name":"Medellín","mode":"马拉","spans":[[1886,1897]]}
+{"city":336,"chapter":"south","rev":1383528866,"line":20,"name":"Medellín","mode":"电力","spans":[[1921,1951]]}
+{"city":338,"chapter":"south","rev":1383528866,"line":43,"name":"Lima","mode":"马拉","spans":[[1878,null]]}
+{"city":338,"chapter":"south","rev":1383528866,"line":44,"name":"Lima","mode":"电力","spans":[[1906,1965]]}
+{"city":343,"chapter":"south","rev":1383528866,"line":65,"name":"Montevideo","mode":"电力","spans":[[1906,1957]]}
+{"city":348,"chapter":"south","rev":1383528866,"line":29,"name":"Georgetown","mode":"马拉","spans":[[1880,null]]}
+{"city":348,"chapter":"south","rev":1383528866,"line":30,"name":"Georgetown","mode":"电力","spans":[[1901,1930]]}
+{"city":349,"chapter":"south","rev":1383528866,"line":59,"name":"Paramaribo","mode":"蒸汽","spans":[[1905,1957]]}
+{"city":350,"chapter":"africa","rev":1365533833,"line":25,"name":"el-Qāhirah القاهرة /Cairo","mode":"电力","spans":[[1896,null]]}
+{"city":351,"chapter":"africa","rev":1365533833,"line":20,"name":"el-Iskandariya الإسكندرية /Alexandria – Urban system","mode":"马拉","spans":[[1860,null]]}
+{"city":351,"chapter":"africa","rev":1365533833,"line":21,"name":"el-Iskandariya الإسكندرية /Alexandria – Urban system","mode":"电力","spans":[[1902,null]]}
+{"city":352,"chapter":"africa","rev":1365533833,"line":37,"name":"Casablanca","mode":"电力","spans":[[2012,null]]}
+{"city":353,"chapter":"africa","rev":1365533833,"line":39,"name":"Rabat","mode":"蒸汽","spans":[[1917,1930]]}
+{"city":353,"chapter":"africa","rev":1365533833,"line":40,"name":"Rabat","mode":"电力","spans":[[2011,null]]}
+{"city":356,"chapter":"africa","rev":1365533833,"line":1,"name":"el-Jazair ولاية الجزائر /Algiers","mode":"蒸汽","spans":[[1894,1935]]}
+{"city":356,"chapter":"africa","rev":1365533833,"line":2,"name":"el-Jazair ولاية الجزائر /Algiers","mode":"电力","spans":[[1898,1959]]}
+{"city":356,"chapter":"africa","rev":1365533833,"line":3,"name":"el-Jazair ولاية الجزائر /Algiers","mode":"电力","spans":[[2011,null]]}
+{"city":357,"chapter":"africa","rev":1365533833,"line":12,"name":"Wahrān وهران /Oran","mode":"电力","spans":[[1898,1950]]}
+{"city":357,"chapter":"africa","rev":1365533833,"line":13,"name":"Wahrān وهران /Oran","mode":"电力","spans":[[2013,null]]}
+{"city":358,"chapter":"africa","rev":1365533833,"line":69,"name":"Tūnis تونس /Tunis","mode":"马拉","spans":[[1885,null]]}
+{"city":358,"chapter":"africa","rev":1365533833,"line":70,"name":"Tūnis تونس /Tunis","mode":"电力","spans":[[1900,1960]]}
+{"city":358,"chapter":"africa","rev":1365533833,"line":71,"name":"Tūnis تونس /Tunis","mode":"电力","spans":[[1985,null]]}
+{"city":361,"chapter":"africa","rev":1365533833,"line":64,"name":"al-Ḫarṭūm الخرطوم /Khartoum","mode":"蒸汽","spans":[[1904,null]]}
+{"city":361,"chapter":"africa","rev":1365533833,"line":65,"name":"al-Ḫarṭūm الخرطوم /Khartoum","mode":"电力","spans":[[1928,1962]]}
+{"city":362,"chapter":"africa","rev":1365533833,"line":42,"name":"Lagos","mode":"蒸汽","spans":[[1902,1913]]}
+{"city":365,"chapter":"africa","rev":1365533833,"line":31,"name":"Accra","mode":"蒸汽","spans":[[1906,1941]]}
+{"city":371,"chapter":"africa","rev":1365533833,"line":30,"name":"Addis Ababa","mode":"电力","spans":[[2015,null]]}
+{"city":381,"chapter":"africa","rev":1365533833,"line":53,"name":"Johannesburg","mode":"马拉","spans":[[1891,1906]]}
+{"city":381,"chapter":"africa","rev":1365533833,"line":54,"name":"Johannesburg","mode":"电力","spans":[[1906,1961]]}
+{"city":382,"chapter":"africa","rev":1365533833,"line":45,"name":"Cape Town – Urban","mode":"马拉","spans":[[1863,null]]}
+{"city":382,"chapter":"africa","rev":1365533833,"line":46,"name":"Cape Town – Urban","mode":"电力","spans":[[1896,1939]]}
+{"city":382,"chapter":"africa","rev":1365533833,"line":47,"name":"Cape Town – Urban","mode":"电力","spans":[[1901,1930]]}
+{"city":383,"chapter":"africa","rev":1365533833,"line":62,"name":"Pretoria","mode":"马拉","spans":[[1897,null]]}
+{"city":383,"chapter":"africa","rev":1365533833,"line":63,"name":"Pretoria","mode":"电力","spans":[[1910,1939]]}
+{"city":384,"chapter":"africa","rev":1365533833,"line":49,"name":"Durban","mode":"马拉","spans":[[1881,null]]}
+{"city":384,"chapter":"africa","rev":1365533833,"line":50,"name":"Durban","mode":"电力","spans":[[1902,1949]]}
+{"city":386,"chapter":"africa","rev":1365533833,"line":41,"name":"Maputo","mode":"电力","spans":[[1904,1936]]}
+{"city":393,"chapter":"ocean","rev":1382203082,"line":7,"name":"Sydney","mode":"马拉","spans":[[1861,1866]]}
+{"city":393,"chapter":"ocean","rev":1382203082,"line":8,"name":"Sydney","mode":"蒸汽","spans":[[1879,1910]]}
+{"city":393,"chapter":"ocean","rev":1382203082,"line":9,"name":"Sydney","mode":"缆索","spans":[[1894,1905]]}
+{"city":393,"chapter":"ocean","rev":1382203082,"line":10,"name":"Sydney","mode":"电力","spans":[[1890,1892],[1899,1961]]}
+{"city":394,"chapter":"ocean","rev":1382203082,"line":52,"name":"Melbourne","mode":"马拉","spans":[[1884,1923]]}
+{"city":394,"chapter":"ocean","rev":1382203082,"line":53,"name":"Melbourne","mode":"缆索","spans":[[1885,1940]]}
+{"city":394,"chapter":"ocean","rev":1382203082,"line":54,"name":"Melbourne","mode":"电力","spans":[[1906,null]]}
+{"city":395,"chapter":"ocean","rev":1382203082,"line":28,"name":"Brisbane","mode":"马拉","spans":[[1885,1899]]}
+{"city":395,"chapter":"ocean","rev":1382203082,"line":29,"name":"Brisbane","mode":"电力","spans":[[1897,1969]]}
+{"city":396,"chapter":"ocean","rev":1382203082,"line":65,"name":"Perth","mode":"电力","spans":[[1899,1958]]}
+{"city":397,"chapter":"ocean","rev":1382203082,"line":32,"name":"Adelaide","mode":"马拉","spans":[[1878,1914]]}
+{"city":397,"chapter":"ocean","rev":1382203082,"line":33,"name":"Adelaide","mode":"电力","spans":[[1909,1958]]}
+{"city":398,"chapter":"ocean","rev":1382203082,"line":1,"name":"Canberra","mode":"电力","spans":[[2019,null]]}
+{"city":399,"chapter":"ocean","rev":1382203082,"line":30,"name":"Gold Coast","mode":"电力","spans":[[2014,null]]}
+{"city":401,"chapter":"ocean","rev":1382203082,"line":42,"name":"Hobart","mode":"电力","spans":[[1893,1960]]}
+{"city":403,"chapter":"ocean","rev":1382203082,"line":70,"name":"Auckland","mode":"马拉","spans":[[1884,1903]]}
+{"city":403,"chapter":"ocean","rev":1382203082,"line":71,"name":"Auckland","mode":"电力","spans":[[1902,1956]]}
+{"city":403,"chapter":"ocean","rev":1382203082,"line":73,"name":"Auckland","mode":"电力","spans":[[2011,null]]}
+{"city":404,"chapter":"ocean","rev":1382203082,"line":81,"name":"Wellington","mode":"蒸汽","spans":[[1878,1882]]}
+{"city":404,"chapter":"ocean","rev":1382203082,"line":82,"name":"Wellington","mode":"马拉","spans":[[1878,1904]]}
+{"city":404,"chapter":"ocean","rev":1382203082,"line":83,"name":"Wellington","mode":"电力","spans":[[1904,1964]]}
+{"city":405,"chapter":"ocean","rev":1382203082,"line":84,"name":"Christchurch","mode":"蒸汽","spans":[[1880,null]]}
+{"city":405,"chapter":"ocean","rev":1382203082,"line":85,"name":"Christchurch","mode":"马拉","spans":[[1882,null]]}
+{"city":405,"chapter":"ocean","rev":1382203082,"line":86,"name":"Christchurch","mode":"电力","spans":[[1905,1954]]}
+{"city":405,"chapter":"ocean","rev":1382203082,"line":88,"name":"Christchurch","mode":"电力","spans":[[1995,null]]}
+{"city":407,"chapter":"ocean","rev":1382203082,"line":89,"name":"Dunedin","mode":"蒸汽","spans":[[1879,1884]]}
+{"city":407,"chapter":"ocean","rev":1382203082,"line":90,"name":"Dunedin","mode":"马拉","spans":[[1879,1905]]}
+{"city":407,"chapter":"ocean","rev":1382203082,"line":91,"name":"Dunedin","mode":"缆索","spans":[[1881,1957]]}
+{"city":407,"chapter":"ocean","rev":1382203082,"line":92,"name":"Dunedin","mode":"电力","spans":[[1903,1956]]}
+{"city":414,"chapter":"asia","rev":1360368462,"line":12,"name":"Chángchūn 长春 /Changchun","mode":"电力","spans":[[2002,null]]}

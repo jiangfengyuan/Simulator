@@ -16,7 +16,11 @@ from pathlib import Path
 SAVE = "group-check.sqlite3"
 SEED = "order standard\nyes\nweek\ncredit-resource 1\nyes\nquit\n"
 ACTIONS = "order standard\nyes\nweek\n" * 25 + "quit\n"
-SCENARIO = hashlib.sha256((SEED + "\0" + ACTIONS).encode()).hexdigest()
+WORLD = Path("Worlds/world-check.sqlite3")
+WORLD_SEED = "buy 100\nyes\naccept 60\nyes\nstart 1\nyes\nhours 2\nquit\n"
+WORLD_ACTIONS = ("decision\ndeliver 1\nyes\nnext\nhire\nyes\nbudget 9000\nyes\n"
+                 "delegate 15\nyes\ndays 182\ndigest\nquit\n")
+SCENARIO = hashlib.sha256("\0".join((SEED, ACTIONS, WORLD_SEED, WORLD_ACTIONS)).encode()).hexdigest()
 TABLES = ("audit", "companies", "contract_archive", "contracts", "holdings", "last_closed",
           "ledger", "meta", "payable_archive", "payables", "reports", "rules")
 
@@ -96,7 +100,11 @@ def generate(exe, out):
           row(tables, "reports")["closing"] == 100700 and row(tables, "reports")["receipts"] == 0 and
           row(tables, "contracts")["total"] == 25608 and len(tables["payables"]["rows"]) == 1,
           "The manufacturing seed did not create the expected contract and supplier credit")
-    save_json(out / "seed.json", {"generator": build, "scenario": SCENARIO, "seed_sha256": digest(file)})
+    log = run(exe, out, WORLD_SEED, "--world", "--start", "retail", "--challenge")
+    closed(out / WORLD)
+    check("未执行" not in log and "2010-01-01 10:00" in log, "World seed did not stop during trading")
+    save_json(out / "seed.json", {"generator": build, "scenario": SCENARIO, "seed_sha256": digest(file),
+                                 "world_seed_sha256": digest(out / WORLD)})
 
 
 def lock_check(exe, work):
@@ -137,7 +145,19 @@ def resume(exe, seed, out):
     check([row(tables, "reports", i)["receipts"] for i in range(3)] == [0, 0, 25608],
           "Manufacturing receipt missing, early or duplicated")
     check(digest(original) == manifest["seed_sha256"], "Source changed while resuming the copy")
-    save_json(out / "run.json", {**manifest, "build": build, "week": 26, "save_sha256": digest(file)})
+    closed(seed / WORLD)
+    check(digest(seed / WORLD) == manifest["world_seed_sha256"], "World seed changed in transit")
+    (out / WORLD).parent.mkdir()
+    with (seed / WORLD).open("rb") as src, (out / WORLD).open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+    log = run(exe, out, WORLD_ACTIONS, "--world")
+    check("未执行" not in log and "26 周挑战达成" in log, f"World replay failed: {log[-900:]}")
+    result = log.strip().splitlines()[-1]
+    check(re.fullmatch("[0-9a-f]{1,16}", result), "Missing world outcome digest")
+    closed(out / WORLD)
+    check(digest(seed / WORLD) == manifest["world_seed_sha256"], "World replay changed the source")
+    save_json(out / "run.json", {**manifest, "build": build, "week": 26, "save_sha256": digest(file),
+                                "world_sha256": digest(out / WORLD), "outcome": result})
 
 
 def export(work, out):
@@ -146,13 +166,22 @@ def export(work, out):
     closed(file)
     check(manifest["scenario"] == SCENARIO and digest(file) == manifest["save_sha256"],
           "Refusing to export a modified or unrelated database")
-    save_json(out, {**manifest, "tables": records(file)})
+    world = work / WORLD
+    closed(world)
+    check(digest(world) == manifest["world_sha256"], "World was modified before export")
+    with closing(sqlite3.connect(world.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        time, revision, payload = db.execute(
+            "SELECT tick,revision,payload FROM clock JOIN snapshot USING(id) WHERE id=1").fetchone()
+    state = {"time": time, "revision": revision, "snapshot": hashlib.sha256(payload).hexdigest()}
+    save_json(out, {**manifest, "world": state, "tables": records(file)})
 
 
 def compare(left, right, cross=False):
-    for key in ("scenario", "seed_sha256", "generator", "week"):
+    for key in ("scenario", "seed_sha256", "world_seed_sha256", "generator", "week"):
         check(left[key] == right[key], f"Not the same seed or campaign: {key}")
     check(left["scenario"] == SCENARIO and left["week"] == 26, "Unsupported campaign")
+    check(left["world"] == right["world"] and left["outcome"] == right["outcome"],
+          f"Different world outcomes: {left['world']} vs {right['world']}")
     a, b = left["build"], right["build"]
     for key in ("version", "commit", "source"):
         check(a[key] == b[key] == left["generator"][key], f"Mismatched {key} in exported builds")
@@ -194,7 +223,7 @@ def compare(left, right, cross=False):
                 if type(expected) != type(actual) or expected != actual:
                     difference(name, pk, field, expected, actual, week)
     check(len(left["tables"]["reports"]["rows"]) == 26, "Incomplete campaign")
-    print(f"{a['platform']} -> {b['platform']}: identical records in 12 tables over 26 weeks "
+    print(f"{a['platform']} -> {b['platform']}: identical world {left['outcome']} and 12 legacy tables over 26 weeks "
           f"({a['version']}, {a['commit']}).")
 
 

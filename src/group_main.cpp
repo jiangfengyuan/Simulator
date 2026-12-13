@@ -1,5 +1,6 @@
 // Scriptable reference client for the native front end. All economic decisions go through Session.
 #include "group_session.hpp"
+#include "world/client.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -148,6 +149,11 @@ int fixtures(){
     say("\n]\n");return 0;
 }
 int run(int argc,char** argv) {
+    for(int i=1;i<argc;++i) {
+        const string arg=argv[i];
+        if(arg=="--world" || arg=="--start-year" || arg=="--city" || arg=="--partner-city" || arg=="--difficulty")
+            return world::runCli(argc,argv,readCommand,say);
+    }
     play::Session session;
     string slot="main", start, legacy, err;
     if(argc==2 && string(argv[1])=="--fixtures")return fixtures();
@@ -168,7 +174,7 @@ int run(int argc,char** argv) {
     }
     for(int i=1;i<argc;++i) {
         string key=argv[i];
-        if(key=="--help"){say("simulator_group [--slot NAME] [--start 行业 | --import 旧存档路径]\nsimulator_group --fixtures | --build-info\n");return 0;}
+        if(key=="--help"){say("simulator_group --world --help  新版经营世界\nsimulator_group [--slot NAME] [--start 行业 | --import 旧存档路径]\nsimulator_group --fixtures | --build-info\n");return 0;}
         if(i+1>=argc) return 2;
         if(key=="--slot") slot=argv[++i];
         else if(key=="--start") start=argv[++i];

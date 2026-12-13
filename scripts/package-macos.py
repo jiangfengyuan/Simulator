@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-from project import ASSETS, FONT_DIGESTS, ROOT, STEM, VERSION
+from project import ASSETS, FONT_DIGESTS, ROOT, STEM, VERSION, WORLD_DOCS, chronicle_files
 
 FRAMEWORKS = {"SDL3": "3.2.16", "SDL3_ttf": "3.2.2"}
 RPATH = "@executable_path/../Frameworks"
@@ -165,6 +165,10 @@ def verify(app):
     check(visited == expected, "Bundle contains unreachable or missing frameworks")
     resources = contents / "Resources"
     check((resources / "MimiEnterprise.icns").read_bytes()[:4] == b"icns", "Invalid icon")
+    for name in WORLD_DOCS:
+        check(digest(resources / "docs" / name) == digest(ROOT / "docs" / name), f"World documentation mismatch: {name}")
+    for path in chronicle_files():
+        check(digest(resources / path) == digest(ROOT / path), f"History archive mismatch: {path}")
     assets = resources / "assets"
     required = {*FONT_DIGESTS, "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt"}
     required.update("licenses/" + n + ".txt" for n in ("NOTICE", "freetype", "harfbuzz", "plutovg", "plutosvg"))

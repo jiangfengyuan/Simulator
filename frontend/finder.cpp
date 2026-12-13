@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "business/desk.hpp"
 
 #include <algorithm>
 
@@ -14,6 +15,7 @@ struct Destination {
     int tab=0;
     Place place=Place::Campus;
     View view=View::Office;
+    SDL_Scancode worldKey=SDL_SCANCODE_UNKNOWN;
 };
 const Destination destinations[]={
     {"洽谈订单","报价 普通单 加急单 客户 价格 dingdan order","F7",Icon::Folder,Page::Orders},
@@ -37,27 +39,52 @@ const Destination destinations[]={
     {"世界地图","世界 地图 地区 国家 world","M",Icon::Globe,Page::Dashboard,0,Place::World}
 };
 
-std::vector<const Destination*> matches(const std::string& query) {
+Destination worldPage(const char* name,const char* terms,const char* hint,Icon icon,SDL_Scancode key) {
+    Destination item{name,terms,hint,icon,Page::Dashboard};
+    item.worldKey=key;
+    return item;
+}
+const Destination worldPages[]={
+    worldPage("今日经营","今日 待办 开工 首页 today","F1",Icon::Desk,SDL_SCANCODE_F1),
+    worldPage("客户报价","普通单 订单 客群 价格 采购 方案 备货 库存 dingdan offer","F2",Icon::Briefcase,SDL_SCANCODE_F2),
+    worldPage("业务交付","订单 合同 回款 应收 收银 交货 催收 交付 huikuan jobs","F3",Icon::Box,SDL_SCANCODE_F3),
+    worldPage("员工授权","岗位 招聘 经理 授权 预算 现金底线 接管 jingli staff","F4",Icon::People,SDL_SCANCODE_F4),
+    worldPage("财务报表","借款 贷款 融资 还款 对账 资金日历 余额 账单 流水 zijin cash finance","F5",Icon::Report,SDL_SCANCODE_F5),
+    worldPage("企业集团","投资 扩张 设点 持股 并购 集团 group","F6",Icon::Buildings,SDL_SCANCODE_F6),
+    worldPage("城市市场","城市 市场 地图 世界 地区 国家 city market","F7",Icon::Globe,SDL_SCANCODE_F7),
+    worldPage("三维沙盘","办公桌 建筑 进入 园区 总部 办公室 campus","F8",Icon::Full,SDL_SCANCODE_F8),
+    worldPage("历史档案","本地历史 时代 史料 城市资料 history","H",Icon::Archive,SDL_SCANCODE_H),
+    worldPage("经营指南","快捷键 新手 帮助 教学 help","F12",Icon::Book,SDL_SCANCODE_F12)
+};
+
+template<size_t N>
+std::vector<const Destination*> filterPages(const Destination (&pages)[N],const std::string& query) {
     std::vector<const Destination*> found;
-    for(const auto& item:destinations) {
+    for(const auto& item:pages) {
         if(query.empty() || SDL_strcasestr(item.name,query.c_str()) ||
            SDL_strcasestr(item.keywords,query.c_str()) || !SDL_strcasecmp(item.key,query.c_str()))
             found.push_back(&item);
     }
     return found;
 }
+std::vector<const Destination*> matches(const std::string& query,bool world) {
+    return world?filterPages(worldPages,query):filterPages(destinations,query);
+}
 }
 
 void App::openFinder() {
-    if(home_ || !game_->loaded() || game_->page==Page::Industries ||
-       dialog_!=Dialog::None || game_->pending() || input_!=Input::None) return;
+    if(dialog_!=Dialog::None || game_->pending() || input_!=Input::None) return;
+    if(world_) {
+        if(!world_->canFind()) return;
+        world_->pause();
+    } else if(home_ || !game_->loaded() || game_->page==Page::Industries) return;
     previousQuery_.clear();
     resultIndex_=0;
     activateInput(Input::Find,"");
 }
 
 void App::moveResult(int delta) {
-    const auto count=int(matches(inputValue_).size());
+    const auto count=int(matches(inputValue_,bool(world_)).size());
     if(previousQuery_!=inputValue_) resultIndex_=0;
     previousQuery_=inputValue_;
     if(count) resultIndex_=(resultIndex_+count+delta%count)%count;
@@ -65,19 +92,21 @@ void App::moveResult(int delta) {
 
 void App::visitResult(int index) {
     if(input_!=Input::Find || !editing_.empty()) return;
-    auto items=matches(inputValue_);
+    auto items=matches(inputValue_,bool(world_));
     if(previousQuery_!=inputValue_) index=0;
     if(index<0 || index>=int(items.size())) return;
     const auto& item=*items[index];
     cancelInput();
-    if(item.page!=Page::Dashboard) navigate(item.page,item.tab);
+    if(world_) {
+        if(world_->canFind()) world_->key(item.worldKey);
+    } else if(item.page!=Page::Dashboard) navigate(item.page,item.tab);
     else if(item.view==View::Terminal) setView(View::Terminal);
     else place(item.place);
 }
 
 void App::finderDialog() {
     auto& r=*renderer_;
-    const auto items=matches(inputValue_);
+    const auto items=matches(inputValue_,bool(world_));
     const int count=int(items.size()),visible=big()?5:7;
     // Keep the field stationary while the result list grows and shrinks.
     const float rh=378.f/visible;

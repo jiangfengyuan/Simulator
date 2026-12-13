@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "app.hpp"
+#include "business/desk.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -9,14 +10,20 @@
 #include <string>
 
 static int runGame(int argc, char** argv) {
+    SDL_SetMainReady();
+    struct Shutdown { ~Shutdown() { SDL_Quit(); } } shutdown;
+    gui::App app;
     gui::Options options;
     std::string error;
-    if (!gui::parseOptions(argc, argv, options, error)) {
+    if (!gui::WorldDesk::parseLaunch(app,argc,argv,options,error)) {
         if (!error.empty()) {
             std::cerr << error << "\n";
             return 2;
         }
-        std::cout << "MimiEnterprise [--slot main] [--start retail] [--save path] [--text-scale 100|125|150|175|200]\n"
+        std::cout << "MimiEnterprise [--world] [--slot main] [--start retail --start-year 2010 --city Guangzhou]\n"
+                     "              [--mode local|mainland|cross-border --partner-city Hong-Kong] [--seed n] [--challenge]\n"
+                     "              [--world-check --output-dir new-directory] [--text-scale 100|125|150|175|200]\n"
+                     "MimiEnterprise --legacy [--slot main] [--start retail] [--save path]\n"
                      "              [--width 1280 --height 720] [--preferences path.cfg] [--output-dir dir] [--acceptance [--acceptance-limit n]]\n"
                      "              [--quit-after-frames n [--expect-week w] [--expect-cash amount]]\n"
                      "              [--import old.sav|old.sqlite3 --slot unused-name] [--compat]\n"
@@ -29,12 +36,9 @@ static int runGame(int argc, char** argv) {
 #ifdef __APPLE__
                      "              [--benchmark --output-dir dir [--sample-seconds 300]]\n"
 #endif
-                     "Existing saves are opened, never overwritten by --start. New games use gui-<slot>.sqlite3.\n";
+                     "Worlds/world-<slot>.sqlite3 is independent of legacy gui-<slot>.sqlite3. No save is overwritten by --start.\n";
         return 0;
     }
-    SDL_SetMainReady();
-    struct Shutdown { ~Shutdown() { SDL_Quit(); } } shutdown;
-    gui::App app;
     try {
 #ifdef _WIN64
         // Never select the test adapter for normal play, even if the process

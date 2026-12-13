@@ -1,0 +1,171 @@
+{"city":1,"opened":1971,"system":"Beijing Subway","row":24}
+{"city":2,"opened":1993,"system":"Shanghai Metro","row":53}
+{"city":3,"opened":1997,"system":"Guangzhou Metro","row":34}
+{"city":4,"opened":2004,"system":"Shenzhen Metro","row":56}
+{"city":5,"opened":2012,"system":"Hangzhou Metro","row":36}
+{"city":6,"opened":2010,"system":"Chengdu Metro","row":28}
+{"city":7,"opened":2004,"system":"Chongqing Rail Transit","row":29}
+{"city":8,"opened":2005,"system":"Nanjing Metro","row":48}
+{"city":9,"opened":2004,"system":"Wuhan Metro","row":64}
+{"city":10,"opened":1984,"system":"Tianjin Metro","row":61}
+{"city":11,"opened":2011,"system":"Xi'an Metro","row":68}
+{"city":12,"opened":2012,"system":"Suzhou Metro","row":58}
+{"city":13,"opened":2015,"system":"Qingdao Metro","row":52}
+{"city":14,"opened":2014,"system":"Ningbo Rail Transit","row":51}
+{"city":15,"opened":2017,"system":"Xiamen Metro","row":67}
+{"city":16,"opened":2014,"system":"Changsha Metro","row":26}
+{"city":17,"opened":2013,"system":"Zhengzhou Metro","row":70}
+{"city":18,"opened":2003,"system":"Dalian Metro","row":30}
+{"city":19,"opened":2010,"system":"Shenyang Metro","row":55}
+{"city":20,"opened":2013,"system":"Harbin Metro","row":37}
+{"city":21,"opened":2019,"system":"Jinan Metro","row":41}
+{"city":22,"opened":2016,"system":"Hefei Metro","row":38}
+{"city":23,"opened":2012,"system":"Kunming Metro","row":43}
+{"city":24,"opened":2016,"system":"Fuzhou Metro","row":33}
+{"city":25,"opened":2014,"system":"Wuxi Metro","row":66}
+{"city":26,"opened":2016,"system":"Dongguan Rail Transit","row":31}
+{"city":27,"opened":2010,"system":"Foshan Metro","row":32}
+{"city":28,"opened":1979,"system":"Mass Transit Railway","row":40}
+{"city":29,"opened":2019,"system":"Macau Light Rapid Transit","row":46}
+{"city":30,"opened":1996,"system":"Taipei Metro","row":197}
+{"city":31,"opened":2008,"system":"Kaohsiung Rapid Transit","row":195}
+{"city":32,"opened":2021,"system":"Taichung MRT","row":198}
+{"city":34,"opened":1927,"system":"Tokyo Metro","row":147}
+{"city":35,"opened":1933,"system":"Osaka Metro","row":138}
+{"city":36,"opened":1972,"system":"Yokohama Municipal Subway","row":149}
+{"city":37,"opened":1957,"system":"Nagoya Municipal Subway","row":137}
+{"city":38,"opened":1981,"system":"Kyoto Municipal Subway","row":136}
+{"city":39,"opened":1977,"system":"Kobe Municipal Subway","row":134}
+{"city":40,"opened":1981,"system":"Fukuoka City Subway","row":132}
+{"city":41,"opened":1971,"system":"Sapporo Municipal Subway","row":142}
+{"city":42,"opened":1994,"system":"Astram Line","row":133}
+{"city":43,"opened":1987,"system":"Sendai Subway","row":143}
+{"city":44,"opened":1974,"system":"Seoul Metropolitan Subway","row":161}
+{"city":45,"opened":1985,"system":"Busan Metro","row":155}
+{"city":46,"opened":1999,"system":"Incheon Subway","row":160}
+{"city":47,"opened":1997,"system":"Daegu Metro","row":156}
+{"city":48,"opened":2006,"system":"Daejeon Metro","row":157}
+{"city":50,"opened":1973,"system":"Pyongyang Metro","row":154}
+{"city":52,"opened":1987,"system":"Mass Rapid Transit","row":189}
+{"city":53,"opened":1996,"system":"Rapid KL","row":163}
+{"city":56,"opened":1999,"system":"BTS Skytrain","row":200}
+{"city":60,"opened":2024,"system":"Ho Chi Minh City Metro","row":235}
+{"city":61,"opened":2021,"system":"Hanoi Metro","row":234}
+{"city":64,"opened":2019,"system":"Jakarta MRT","row":114}
+{"city":69,"opened":1984,"system":"Manila Light Rail Transit System","row":174}
+{"city":80,"opened":2002,"system":"Delhi Metro","row":97}
+{"city":81,"opened":2014,"system":"Mumbai Metro","row":107}
+{"city":82,"opened":2011,"system":"Namma Metro","row":94}
+{"city":83,"opened":2017,"system":"Hyderabad Metro","row":100}
+{"city":84,"opened":2015,"system":"Chennai Metro","row":96}
+{"city":85,"opened":1984,"system":"Kolkata Metro","row":105}
+{"city":86,"opened":2019,"system":"Ahmedabad Metro","row":93}
+{"city":87,"opened":2022,"system":"Pune Metro","row":113}
+{"city":88,"opened":2015,"system":"Jaipur Metro","row":102}
+{"city":90,"opened":2020,"system":"Lahore Metro","row":171}
+{"city":92,"opened":2022,"system":"Dhaka Metro Rail","row":7}
+{"city":99,"opened":2009,"system":"Dubai Metro","row":210}
+{"city":102,"opened":2024,"system":"Riyadh Metro","row":188}
+{"city":104,"opened":2010,"system":"Mecca Metro","row":187}
+{"city":107,"opened":2019,"system":"Doha Metro","row":178}
+{"city":111,"opened":1989,"system":"Istanbul Metro","row":205}
+{"city":112,"opened":1997,"system":"Ankara Metro","row":203}
+{"city":113,"opened":2000,"system":"İzmir Metro","row":206}
+{"city":115,"opened":2000,"system":"Tehran Metro","row":123}
+{"city":116,"opened":2015,"system":"Isfahan Metro","row":118}
+{"city":117,"opened":2014,"system":"Shiraz Metro","row":120}
+{"city":118,"opened":2011,"system":"Mashhad Urban Railway","row":119}
+{"city":132,"opened":2011,"system":"Almaty Metro","row":152}
+{"city":134,"opened":1977,"system":"Tashkent Metro","row":230}
+{"city":139,"opened":1967,"system":"Baku Metro","row":6}
+{"city":140,"opened":1966,"system":"Tbilisi Metro","row":84}
+{"city":141,"opened":1981,"system":"Yerevan Metro","row":3}
+{"city":142,"opened":1890,"system":"London Underground","row":212}
+{"city":147,"opened":1896,"system":"Glasgow Subway","row":211}
+{"city":152,"opened":1900,"system":"Paris Metro","row":81}
+{"city":153,"opened":1978,"system":"Lyon Metro","row":79}
+{"city":154,"opened":1977,"system":"Marseille Metro","row":80}
+{"city":155,"opened":1993,"system":"Toulouse Metro","row":83}
+{"city":158,"opened":1983,"system":"Lille Metro","row":78}
+{"city":160,"opened":1977,"system":"Amsterdam Metro","row":167}
+{"city":161,"opened":1968,"system":"Rotterdam Metro","row":168}
+{"city":165,"opened":1976,"system":"Brussels Metro","row":9}
+{"city":173,"opened":1902,"system":"Berlin U-Bahn","row":85}
+{"city":174,"opened":1971,"system":"Munich U-Bahn","row":87}
+{"city":176,"opened":1912,"system":"Hamburg U-Bahn","row":86}
+{"city":186,"opened":2008,"system":"Lausanne Metro","row":194}
+{"city":188,"opened":1978,"system":"Vienna U-Bahn","row":5}
+{"city":191,"opened":1974,"system":"Prague Metro","row":72}
+{"city":193,"opened":1995,"system":"Warsaw Metro","row":176}
+{"city":197,"opened":1896,"system":"Budapest Metro","row":91}
+{"city":199,"opened":1955,"system":"Rome Metro","row":129}
+{"city":200,"opened":1964,"system":"Milan Metro","row":127}
+{"city":201,"opened":2006,"system":"Turin Metro","row":130}
+{"city":204,"opened":1993,"system":"Naples Metro","row":128}
+{"city":206,"opened":1990,"system":"Genoa Metro","row":126}
+{"city":208,"opened":1919,"system":"Madrid Metro","row":192}
+{"city":209,"opened":1924,"system":"Barcelona Metro","row":190}
+{"city":212,"opened":1995,"system":"Bilbao Metro","row":191}
+{"city":214,"opened":1959,"system":"Lisbon Metro","row":177}
+{"city":216,"opened":1904,"system":"Athens Metro","row":89}
+{"city":217,"opened":2024,"system":"Thessaloniki Metro","row":90}
+{"city":226,"opened":1950,"system":"Stockholm Metro","row":193}
+{"city":229,"opened":1966,"system":"Oslo Metro","row":170}
+{"city":232,"opened":2002,"system":"Copenhagen Metro","row":73}
+{"city":234,"opened":1982,"system":"Helsinki Metro","row":77}
+{"city":240,"opened":1935,"system":"Moscow Metro","row":181}
+{"city":241,"opened":1955,"system":"Saint Petersburg Metro","row":184}
+{"city":242,"opened":2005,"system":"Kazan Metro","row":180}
+{"city":244,"opened":1991,"system":"Yekaterinburg Metro","row":186}
+{"city":245,"opened":1986,"system":"Novosibirsk Metro","row":183}
+{"city":247,"opened":1960,"system":"Kyiv Metro","row":209}
+{"city":250,"opened":1975,"system":"Kharkiv Metro","row":208}
+{"city":251,"opened":1984,"system":"Minsk Metro","row":8}
+{"city":252,"opened":1979,"system":"Bucharest Metro","row":179}
+{"city":254,"opened":1998,"system":"Sofia Metro","row":18}
+{"city":257,"opened":1904,"system":"New York City Subway","row":222}
+{"city":258,"opened":1901,"system":"MBTA subway","row":216}
+{"city":259,"opened":1907,"system":"SEPTA Metro: L, B, M","row":225}
+{"city":262,"opened":1976,"system":"Washington Metro","row":228}
+{"city":263,"opened":1983,"system":"Baltimore Metro SubwayLink","row":215}
+{"city":264,"opened":1984,"system":"Metrorail","row":221}
+{"city":265,"opened":1979,"system":"MARTA","row":214}
+{"city":270,"opened":1892,"system":"Chicago \"L\"","row":217}
+{"city":276,"opened":1955,"system":"Red Line (RTA Rapid Transit)","row":218}
+{"city":284,"opened":1993,"system":"Metro Rail","row":220}
+{"city":285,"opened":1972,"system":"BART","row":227}
+{"city":296,"opened":2023,"system":"Skyline","row":219}
+{"city":298,"opened":1954,"system":"Toronto subway","row":21}
+{"city":299,"opened":1985,"system":"SkyTrain","row":22}
+{"city":300,"opened":1966,"system":"Montreal Metro","row":19}
+{"city":308,"opened":1969,"system":"Mexico City Metro","row":165}
+{"city":309,"opened":1991,"system":"Metrorrey","row":166}
+{"city":310,"opened":1994,"system":"SITEUR","row":164}
+{"city":313,"opened":2014,"system":"Panama Metro","row":172}
+{"city":317,"opened":2009,"system":"Santo Domingo Metro","row":74}
+{"city":321,"opened":1974,"system":"São Paulo Metro","row":17}
+{"city":322,"opened":1979,"system":"Rio de Janeiro Metro","row":15}
+{"city":323,"opened":2001,"system":"Federal District Metro","row":11}
+{"city":324,"opened":1986,"system":"Belo Horizonte Metro","row":10}
+{"city":326,"opened":1985,"system":"Porto Alegre Metro","row":13}
+{"city":327,"opened":2014,"system":"Salvador Metro","row":16}
+{"city":328,"opened":1985,"system":"Recife Metro","row":14}
+{"city":330,"opened":1913,"system":"Buenos Aires Underground","row":2}
+{"city":333,"opened":1975,"system":"Santiago Metro","row":23}
+{"city":336,"opened":1995,"system":"Medellín Metro","row":71}
+{"city":338,"opened":2011,"system":"Lima and Callao Metro","row":173}
+{"city":340,"opened":1983,"system":"Caracas Metro","row":231}
+{"city":341,"opened":2023,"system":"Quito Metro","row":75}
+{"city":350,"opened":1987,"system":"Cairo Metro","row":76}
+{"city":356,"opened":2011,"system":"Algiers Metro","row":1}
+{"city":362,"opened":2023,"system":"Lagos Rail Mass Transit","row":169}
+{"city":393,"opened":2019,"system":"Sydney Metro","row":4}
+{"city":411,"opened":2017,"system":"Shijiazhuang Metro","row":57}
+{"city":412,"opened":2020,"system":"Taiyuan Metro","row":59}
+{"city":413,"opened":2019,"system":"Hohhot Metro","row":39}
+{"city":414,"opened":2017,"system":"Changchun Rail Transit","row":25}
+{"city":415,"opened":2015,"system":"Nanchang Metro","row":47}
+{"city":416,"opened":2016,"system":"Nanning Metro","row":49}
+{"city":418,"opened":2017,"system":"Guiyang Metro","row":35}
+{"city":420,"opened":2019,"system":"Lanzhou Metro","row":44}
+{"city":423,"opened":2018,"system":"Ürümqi Metro","row":62}

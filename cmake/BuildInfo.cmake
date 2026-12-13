@@ -31,7 +31,9 @@ elseif(EXISTS "${PROJECT_SOURCE_DIR}/SOURCE_REVISION.txt")
   endif()
   set(_revision "${_head}")
 endif()
-file(GLOB _core CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}" "src/*.cpp" "src/*.hpp")
+file(GLOB _core CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}" "src/*.cpp" "src/*.hpp"
+     "src/world/*.cpp" "src/world/*.hpp" "src/world/*.inc"
+     "src/chronicle/*.cpp" "src/chronicle/*.hpp" "src/chronicle/*.inc")
 set(_input "")
 foreach(_name IN LISTS _core)
   file(READ "${PROJECT_SOURCE_DIR}/${_name}" _text)

@@ -1,5 +1,9 @@
 # 编译与平台验收
 
+当前图形版默认运行「经营世界」。`world_core` 自带离线城市、宏观经济和汇率表，`frontend/business` 自带地图数据。正常编译不依赖城市原稿、网络或 Python 数据处理库。新界面运行 `MimiEnterprise --world-check --output-dir 一个全新目录` 验收，旧界面使用 `--legacy` 或原 `--acceptance` 参数。
+
+CTest 包含首日、连续经营、轮换城市样本和旧版回归。完整城市组合运行构建目录内的 `world_grid_test --all`，所有路线的全年经营运行 `world_campaign_test --year`。参见[测试场景与真人验收条件](world-playtest.md)。
+
 集团内核和两个文字客户端使用 C++14，内置 SQLite 3.55.0 从随附的 C 源码编译。Windows 另有独立的 DirectX 12 设备探测工具。以下命令从仓库根目录执行，游戏与测试均可离线运行。
 
 ## Windows 10 与 Windows 11

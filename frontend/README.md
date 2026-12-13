@@ -1,4 +1,14 @@
-# MimiEnterprise 0.4.0 · 企业经营模拟
+# MimiEnterprise · 经营世界开发预览
+
+请把 Windows 便携包完整解压到可写目录，双击 `MimiEnterprise.exe`。保留同目录 DLL、`assets` 和 `docs`。主菜单点「广州商店首日」学习收银和结账，点「自选开局」选择城市、年代、行业和难度。默认经营可以申请一次救助。拟真经营中，欠款逾期满 14 天会自动清算。新世界保存在工作目录的 `Worlds` 文件夹里。
+
+随附的 `docs/world-guide.md` 解释了每种金融业务的收入来源、上手步骤、经营时钟与员工授权。`docs/world-sources.md` 列出了来源、许可及模拟边界。源码仓库中请从根目录打开同名文档。
+
+经营中按 Ctrl+K 或 ⌘K 搜索页面，支持中文事务、快捷键和英文别名。方向键选择，Enter 前往，Esc 取消。打开搜索会暂停时钟，空格可继续。
+
+## 旧版 0.4.0 周结算
+
+用 `MimiEnterprise.exe --legacy` 进入以下界面。
 
 使用 Windows 图形便携包时请完整解压到可写目录，再双击同一目录中的 `MimiEnterprise.exe`。保留旁边的 DLL 和整个 `assets` 文件夹。已有进度时，在原工作目录运行或用 `--save` 指向原 SQLite 文件。
 

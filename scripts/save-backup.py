@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import stat
 import shutil
 import sqlite3
 import zlib
@@ -30,14 +32,43 @@ def fingerprint(path):
 
 def inventory(directory):
     files = {}
-    for path in sorted(directory.iterdir()):
-        name = path.name.lower()
-        if name.endswith(("-wal", "-journal", "-shm", ".saving")) or ".creating." in name or ".tmp." in name:
-            raise ValueError(f"Close the clients and retain the entire directory for recovery: {path}")
-        if path.suffix.lower() in (*DATABASES, ".sav", ".cfg"):
-            files[path.name] = fingerprint(path)
+    directories = [directory]
+    worlds = directory / "Worlds"
+    if worlds.exists() or worlds.is_symlink():
+        attrs = getattr(worlds.lstat(), "st_file_attributes", 0)
+        check(worlds.is_dir() and not worlds.is_symlink() and not attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+              f"Expected a regular Worlds directory: {worlds}")
+        directories.append(worlds)
+    for folder in directories:
+        for path in sorted(folder.iterdir()):
+            name = path.name.lower()
+            if name.endswith(("-wal", "-journal", "-shm", ".saving")) or ".creating." in name or ".tmp." in name:
+                raise ValueError(f"Close the clients and retain the entire directory for recovery: {path}")
+            if folder != directory and not re.fullmatch(r"world-[a-z0-9_-]{1,48}\.sqlite3", name):
+                continue
+            if path.suffix.lower() in (*DATABASES, ".sav", ".cfg"):
+                files[path.relative_to(directory).as_posix()] = fingerprint(path)
     check(any(Path(name).suffix.lower() != ".cfg" for name in files), "No Simulator save found")
     return files
+
+
+def validate_world(db, path):
+    # Keep the snapshot opaque. Full semantic checks run on opening in the
+    # game. The backup tool independently verifies framing and payload damage.
+    tables = db.execute("SELECT type, name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+    check(tables == [("table", "clock"), ("table", "snapshot")], f"Invalid world schema: {path}")
+    meta = db.execute("SELECT id,length(uuid),revision,tick FROM clock LIMIT 2").fetchall()
+    check(len(meta) == 1 and meta[0][:2] == (1, 16) and all(isinstance(n, int) for n in meta[0][2:])
+          and 0 <= meta[0][2] < 100000000000
+          and meta[0][3] >= 0, f"Invalid world clock: {path}")
+    rows = db.execute("SELECT id,typeof(payload),length(payload) FROM snapshot LIMIT 2").fetchall()
+    check(len(rows) == 1 and rows[0][:2] == (1, "blob") and 0 < rows[0][2] <= 8 * 1024 * 1024,
+          f"Invalid world snapshot: {path}")
+    payload, stored = db.execute("SELECT payload,fingerprint FROM snapshot WHERE id=1").fetchone()
+    value = 14695981039346656037
+    for byte in payload:
+        value = ((value ^ byte) * 1099511628211) & 0xffffffffffffffff
+    check(stored == value & 0x7fffffffffffffff, f"World checksum mismatch: {path}")
 
 
 def validate(path):
@@ -45,11 +76,16 @@ def validate(path):
     if path.suffix.lower() in DATABASES:
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
-            check(db.execute("PRAGMA application_id").fetchone() == (0x47525032,)
-                  and db.execute("PRAGMA user_version").fetchone() == (2,), f"Unexpected save format: {path}")
+            signature = (db.execute("PRAGMA application_id").fetchone()[0],
+                         db.execute("PRAGMA user_version").fetchone()[0])
+            check(signature in ((0x47525032, 2), (0x574f5231, 1), (0x574f5231, 2), (0x574f5231, 3)),
+                  f"Unexpected save format: {path}")
             check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
                   and not db.execute("PRAGMA foreign_key_check").fetchall(), f"SQLite integrity failure: {path}")
-            check(db.execute("SELECT count(*) FROM meta").fetchone() == (1,), f"Incomplete campaign: {path}")
+            if signature[0] == 0x574f5231:
+                validate_world(db, path)
+            else:
+                check(db.execute("SELECT count(*) FROM meta").fetchone() == (1,), f"Incomplete campaign: {path}")
     elif path.suffix.lower() == ".sav":
         with path.open("rb") as stream:
             check(stream.readline(32) == b"SIMULATOR 1\n", f"Not a classic save: {path}")
@@ -68,7 +104,7 @@ def verify(backup):
     check(manifest.is_file() and not manifest.is_symlink(), f"Missing backup manifest: {manifest}")
     expected = json.loads(manifest.read_text(encoding="utf-8"))
     files = inventory(backup)
-    # Paths always come from the immediate directory listing, never from the manifest.
+    # Only paths enumerated by inventory() are read, never paths from the manifest.
     check(expected == {"format": 1, "sha256": files}, f"Backup contents changed: {backup}")
     for name in files:
         validate(backup / name)
@@ -81,6 +117,8 @@ def copy_set(source, target, restore):
           "Choose a fresh directory outside the source")
     files = verify(source) if restore else inventory(source)
     target.mkdir(mode=0o700, parents=True, exist_ok=False)
+    if any(name.startswith("Worlds/") for name in files):
+        (target / "Worlds").mkdir(mode=0o700)
     for name in files:
         with (source / name).open("rb") as src, (target / name).open("xb") as dst:
             shutil.copyfileobj(src, dst)

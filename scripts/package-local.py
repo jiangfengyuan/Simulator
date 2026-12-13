@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from project import ASSETS, FONT_DIGESTS, ROOT, STEM
+from project import ASSETS, FONT_DIGESTS, ROOT, STEM, WORLD_DOCS, chronicle_files
 
 MACHINE = {"x86": 0x14C, "x64": 0x8664, "arm64": 0xAA64}
 CLI = ("simulator_group.exe", "simulator.exe", "dx12_probe.exe")
@@ -58,6 +58,7 @@ def asset_names():
 
 def sources(names):
     required = [
+        "World_Cities_Directory.md", "tests/chronicle_expected.inc",
         ".gitignore", ".gitattributes", ".vscode/extensions.json", "CMakeLists.txt", "CMakePresets.json",
         "AGENTS.md", "README.md", "frontend/fonts.json", "frontend/CMakeLists.txt", "frontend/README.md", "third_party/sqlite/README.md",
         "third_party/sqlite/sqlite3.c", "third_party/sqlite/sqlite3.h",
@@ -66,6 +67,10 @@ def sources(names):
     # slots, acceptance captures or CMake build trees. Works in an extracted ZIP.
     patterns = (
         "cmake/*.cmake", "src/*.cpp", "src/*.hpp", "tests/*.cpp", "tests/*.cmake", "tests/*.py",
+        "src/world/*.cpp", "src/world/*.hpp", "src/world/*.inc",
+        "src/chronicle/*.cpp", "src/chronicle/*.hpp", "src/chronicle/*.inc",
+        "data/chronicle/*.jsonl", "data/chronicle/*.tsv",
+        "frontend/business/*.cpp", "frontend/business/*.hpp", "frontend/business/*.inc",
         "tests/fixtures/*.json", "scripts/*.ps1", "scripts/*.py", "docs/*.md", "docs/kimi/*.md",
         "frontend/*.cpp", "frontend/*.hpp", "frontend/tools/*.py", "frontend/tools/*.ps1", "frontend/*.rc.in",
         "frontend/graphics/*.cpp", "frontend/graphics/*.hpp", "frontend/graphics/*.mm",
@@ -75,6 +80,7 @@ def sources(names):
         ".github/workflows/*.yml",
     )
     files = set(required)
+    files.update(chronicle_files())
     for pattern in patterns:
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
     files.update("frontend/assets/" + n for n in (*names, *NOTICES))
@@ -90,7 +96,8 @@ def archive_revision(entries, stage):
             return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
         if git("status", "--porcelain", "--", "CMakeLists.txt", "CMakePresets.json", "cmake",
-               "src", "frontend", "scripts", "tests", "third_party/sqlite"):
+               "src", "frontend", "scripts", "tests", "data/chronicle", "docs/chronicle",
+               "World_Cities_Directory.md", "third_party/sqlite"):
             print("Local changes: no Git revision stamp for cross-host validation.")
             return
         revision = git("rev-parse", "--verify", "HEAD")
@@ -123,6 +130,8 @@ def pe_file(directory, name, arch):
 def programs(arch, directory):
     entries = {name: pe_file(directory, name, arch) for name in CLI}
     entries["README.md"] = ROOT / "docs/play.md"
+    entries.update({p: check_file(ROOT, ROOT / p) for p in chronicle_files()})
+    entries.update({"docs/" + name: check_file(ROOT, ROOT / "docs" / name) for name in WORLD_DOCS})
     entries["third_party/sqlite/README.md"] = ROOT / "third_party/sqlite/README.md"
     return entries
 
@@ -136,6 +145,10 @@ def gui_programs(arch, build, names):
         raise ValueError(f"Could not find {GUI} under {build}")
     entries = {GUI: pe_file(directory, GUI, arch), "README.md": ROOT / "frontend/README.md",
                "third_party/sqlite/README.md": ROOT / "third_party/sqlite/README.md"}
+    entries.update({p: check_file(ROOT, ROOT / p) for p in chronicle_files()})
+    entries.update({"docs/" + name: check_file(ROOT, ROOT / "docs" / name) for name in WORLD_DOCS})
+    for name in NOTICES:
+        entries["third_party/SDL3_ttf/" + name] = check_file(ASSETS, ASSETS / name)
     for dll, pinned in DLL_SHA.items():
         path = pe_file(directory, dll, arch)
         if digest(path) != pinned[arch]:

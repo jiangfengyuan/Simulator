@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "business/desk.hpp"
 #include <algorithm>
 
 namespace gui {
@@ -124,6 +125,7 @@ void App::inputDialog() {
     auto& r=*renderer_;
     std::string caption,hint="请输入整数";
     switch(input_) {
+    case Input::WorldText:caption=world_->caption;hint=world_->hint;break;
     case Input::Alias:case Input::Founder:caption="公司名称";hint="留空使用默认名称。名称保存在这份存档里。";break;
     case Input::Branch:caption="新分支存档名";hint="请用英文字母、数字、连字符或下划线。";break;
     case Input::Compare:caption="对照存档名";hint="填写同一目录下的存档名，省略 gui- 和扩展名。";break;

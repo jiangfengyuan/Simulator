@@ -1,5 +1,7 @@
 # 本地打包与离线交付
 
+经营世界仍为开发预览。源码包必须包含 `src/world` 和 `frontend/business` 下的 C++ 源码、头文件及四份 `.inc` 数据。Windows 程序压缩包在 `docs`、macOS 应用在 `Contents/Resources/docs` 提供试玩指南、[数据署名与许可](world-sources.md)、MPD 书目和验收方案。Windows 图形包在 `third_party/SDL3_ttf/licenses` 另附字体渲染库所用组件的许可。地名原稿、数据源缓存、验收截图和个人存档都不进入玩家包。正式发行前还需完成[真人试玩](world-playtest.md)。
+
 源码和 Windows 包使用 `scripts/package-local.py`。它从根 `CMakeLists.txt` 的 `project(Simulator VERSION ...)` 读取版本，打包已有的程序和当前源码。默认输出到 `out/`。用 `--output-dir` 可以在独立目录试包；一次命令生成的所有 ZIP 共用一份同版本 SHA-256 清单。
 
 macOS 应用另用 `scripts/package-macos.py`，通过 `ditto` 保留可执行权限和框架符号链接。操作与公证条件见 [macOS 打包](macos.md#打包与签名)。
