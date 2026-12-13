@@ -34,13 +34,14 @@ struct Technique {
 };
 inline std::uint64_t geometryAllowance(const GraphicsCapabilities& caps) {
     if(caps.memoryMiB>0 && caps.usedMiB>.78f*caps.memoryMiB) return 0;
+    if(limitedCache(caps)) return 32ull<<20;
     return caps.memoryMiB>=7500?192ull<<20:64ull<<20;
 }
 inline bool canKeepSurfaces(const GraphicsCapabilities& caps,const Technique& active,const Technique& requested) {
     // Never retain an oversized previous viewport when the player downsizes.
     // Leave room for the swapchain, vendor contexts and in-flight uploads.
     const auto largest=std::max(active.targetBytes(),requested.targetBytes());
-    return caps.memoryMiB>=4800 && caps.usedMiB>=0 && caps.usedMiB<caps.memoryMiB*.72f &&
+    return !limitedCache(caps) && caps.memoryMiB>=4800 && caps.usedMiB>=0 && caps.usedMiB<caps.memoryMiB*.72f &&
            largest<(448ull<<20) && caps.usedMiB+float(requested.targetBytes())/1048576.f<caps.memoryMiB*.8f;
 }
 inline bool canKeepReconstruction(const GraphicsCapabilities& caps,const Technique& a,const Technique& b) {

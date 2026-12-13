@@ -198,6 +198,8 @@ void App::settingsDialog() {
             entry("预计起始档位",quality);
             entry("目标真实帧率",to_string(p.budget(preview.light))+" FPS   ·   "+
                   one(1000.f/p.budget(preview.light))+" ms");
+            if(preview.light==2 && !preview.reflections && preview.ao==1 && preview.soft==1 && preview.local!=3)
+                tip("已关闭主要追踪效果。可开启反射、软阴影、环境遮蔽或高档局部灯光。",Brass);
             if(!previewStats.notes.empty()) tip(previewStats.notes,Brass);
             if(!perf_.notes.empty()) tip(perf_.notes,Brass);
         } else {
@@ -333,6 +335,10 @@ void App::settingsDialog() {
             entry("处理器拓扑",line);
             entry("街区并行构建上限",to_string(cap.workers)+" 个任务");
         }
+        if(cap.systemMiB>0) entry(cap.uma?"系统总内存 · CPU / GPU 共享":"系统内存",one(cap.systemMiB/1024.f)+" GiB");
+        if(!cap.uma && cap.dedicatedMiB>0) entry("独立显存",one(cap.dedicatedMiB/1024.f)+" GiB");
+        if(cap.armNvidia && cap.uma) tip("Windows ARM64 · 使用 DXGI 本地内存预算，已包含 GPU 共享区域。");
+        if(gfx::limitedCache(cap)) tip("小内存模式 · 仅保留一个场景输出，缩减模型缓存。");
         entry("驱动",cap.driver);
         entry("渲染器",backend_+(cap.native?"  ·  原生三维":"  ·  兼容"));
         entry(cap.uma?"统一内存用量 / 预算":"显存用量 / 预算",one(cap.usedMiB)+" / "+one(cap.memoryMiB)+" MiB");

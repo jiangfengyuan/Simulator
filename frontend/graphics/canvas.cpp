@@ -47,6 +47,7 @@ bool Canvas::open(SDL_Window* window,const char* requested,bool compat,Telemetry
     window_=window;
     telemetry_=&meter;
     auto& c=meter.caps;
+    c.systemMiB=SDL_GetSystemRAM();
 #ifdef MIMI_NATIVE
     if(!compat) try {
         device_=createDevice(window,meter);
@@ -57,6 +58,7 @@ bool Canvas::open(SDL_Window* window,const char* requested,bool compat,Telemetry
     } catch(const std::exception& why) {
         device_.reset();
         c=GraphicsCapabilities{};
+        c.systemMiB=SDL_GetSystemRAM();
         c.reason=why.what();
         SDL_Log("Native scene unavailable: %s",why.what());
     }

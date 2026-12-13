@@ -70,7 +70,7 @@ void Scene::loadMesh(const View& view,const Preferences& p,const GraphicsCapabil
     if(mesh.key) recent.push_front(std::move(mesh));
     mesh=std::move(next);
     const bool limited=caps.memoryMiB>0 && (caps.memoryMiB<5000 || caps.usedMiB>.8f*caps.memoryMiB);
-    const std::size_t budget=(limited?48u:128u)*1024*1024;
+    const std::size_t budget=(limitedCache(caps)?24u:limited?48u:128u)*1024*1024;
     std::size_t total=0;
     for(const auto& entry:recent) total+=entry.bytes();
     while(total>budget || recent.size()>7) {total-=recent.back().bytes();recent.pop_back();}

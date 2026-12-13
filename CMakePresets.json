@@ -57,6 +57,37 @@
       "cacheVariables": {
         "SIMULATOR_BUILD_GUI": "ON"
       }
+    },
+    {
+      "name": "win-x64-release",
+      "displayName": "Windows 10/11 · X64 · Direct3D 12",
+      "inherits": "win-x64",
+      "binaryDir": "${sourceDir}/build/win-x64-release",
+      "cacheVariables": {
+        "SIMULATOR_BUILD_GUI": "ON",
+        "MIMI_NATIVE": "ON"
+      }
+    },
+    {
+      "name": "win-arm64-release",
+      "displayName": "Windows 10/11 · ARM64 · Direct3D 12",
+      "inherits": "win-arm64",
+      "binaryDir": "${sourceDir}/build/win-arm64-release",
+      "cacheVariables": {
+        "SIMULATOR_BUILD_GUI": "ON",
+        "MIMI_NATIVE": "ON"
+      }
+    },
+    {
+      "name": "mac-arm64-release",
+      "displayName": "macOS 27 · Apple silicon · Metal",
+      "inherits": "mac-arm64-gui",
+      "binaryDir": "${sourceDir}/build/mac-arm64-release",
+      "cacheVariables": {
+        "SIMULATOR_BUILD_GUI": "ON",
+        "MIMI_NATIVE": "ON",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "27.0"
+      }
     }
   ],
   "buildPresets": [
@@ -96,6 +127,21 @@
       "name": "mac-arm64-gui",
       "configurePreset": "mac-arm64-gui",
       "configuration": "Release"
+    },
+    {
+      "name": "win-x64-release",
+      "inherits": "win-x64",
+      "configurePreset": "win-x64-release"
+    },
+    {
+      "name": "win-arm64-release",
+      "inherits": "win-arm64",
+      "configurePreset": "win-arm64-release"
+    },
+    {
+      "name": "mac-arm64-release",
+      "inherits": "mac-arm64-gui",
+      "configurePreset": "mac-arm64-release"
     }
   ],
   "testPresets": [
@@ -138,6 +184,21 @@
       "output": {
         "outputOnFailure": true
       }
+    },
+    {
+      "name": "win-x64-release",
+      "inherits": "win-x64",
+      "configurePreset": "win-x64-release"
+    },
+    {
+      "name": "win-arm64-release",
+      "inherits": "win-arm64",
+      "configurePreset": "win-arm64-release"
+    },
+    {
+      "name": "mac-arm64-release",
+      "inherits": "mac-arm64-gui",
+      "configurePreset": "mac-arm64-release"
     }
   ]
 }

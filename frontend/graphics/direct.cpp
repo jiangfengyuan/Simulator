@@ -309,15 +309,33 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
         std::fprintf(stderr,"MimiEnterprise / D3D12 debug layer enabled\n");
     }
     caps.api="Direct3D 12";caps.gpu=narrow(gpuDesc.Description);caps.cpu=processorName();
-    caps.memoryMiB=float(gpuDesc.DedicatedVideoMemory)/1048576;
+    caps.dedicatedMiB=caps.memoryMiB=float(gpuDesc.DedicatedVideoMemory)/1048576;
+#if defined(_M_ARM64) || defined(__aarch64__)
+    caps.armNvidia=gpuDesc.VendorId==0x10de;
+#endif
     LARGE_INTEGER version{};
     if(SUCCEEDED(adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice),&version))) {
         caps.driver=std::to_string(HIWORD(version.HighPart))+"."+std::to_string(LOWORD(version.HighPart))+
                     "."+std::to_string(HIWORD(version.LowPart))+"."+std::to_string(LOWORD(version.LowPart));
     }
     adapter.As(&monitor);
-    D3D12_FEATURE_DATA_ARCHITECTURE arch{};
-    if(SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE,&arch,sizeof(arch)))) caps.uma=arch.UMA!=0;
+    D3D12_FEATURE_DATA_ARCHITECTURE1 arch{};
+    if(SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE1,&arch,sizeof(arch))))
+        caps.uma=arch.UMA!=0;
+    else {
+        D3D12_FEATURE_DATA_ARCHITECTURE legacy{};
+        if(SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE,&legacy,sizeof(legacy))))
+            caps.uma=legacy.UMA!=0;
+    }
+    // RTX Spark reports a dedicated carveout. DXGI's local budget includes
+    // the shared segment as well. Do not sum these or assume the carveout
+    // represents the total memory available for a scene.
+    DXGI_QUERY_VIDEO_MEMORY_INFO local{};
+    if(monitor && SUCCEEDED(monitor->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&local)) &&
+       local.Budget) {
+        caps.memoryMiB=local.Budget/1048576.f;
+        caps.usedMiB=local.CurrentUsage/1048576.f;
+    }
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options{};
     D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_5};
     caps.ray=SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5,&options,sizeof(options))) &&
@@ -609,7 +627,7 @@ void Direct::begin(Frame& f,Telemetry& t) {
     }
     if(monitor) {
         DXGI_QUERY_VIDEO_MEMORY_INFO mem{};
-        if(SUCCEEDED(monitor->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&mem))) {
+        if(SUCCEEDED(monitor->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&mem)) && mem.Budget) {
             t.caps.usedMiB=mem.CurrentUsage/1048576.f;t.caps.memoryMiB=mem.Budget/1048576.f;
         }
     }
@@ -1150,7 +1168,9 @@ std::unique_ptr<Device> createDevice(SDL_Window* window,Telemetry& telemetry) {
     driver->init(window,telemetry);
     telemetry.caps.ray=bool(driver->tracing);
     telemetry.caps.fullPath=telemetry.caps.ray && bool(driver->primary);
-    telemetry.caps.fastRay=telemetry.caps.ray && telemetry.caps.memoryMiB>=8500;
+    auto& c=telemetry.caps;
+    c.fastRay=c.ray && (c.uma ? c.armNvidia && c.memoryMiB>=5000 && !smallSystem(c) :
+                         c.dedicatedMiB>=8500);
     return driver;
 }
 }} // namespace gui::gfx

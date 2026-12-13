@@ -66,7 +66,11 @@ struct GraphicsCapabilities {
     bool native=false,ray=false,fastRay=false,fullPath=false,uma=false,hdr=false,reflex=false,reconstruction=false;
     std::array<bool,6> filters{{true,true,false,false,false,false}};
     std::array<bool,6> generators{};
-    float memoryMiB=0,usedMiB=-1;
+    // System RAM, dedicated VRAM, and the driver's current local budget
+    // have different meanings. On UMA these are never added together.
+    int systemMiB=0;
+    float dedicatedMiB=0,memoryMiB=0,usedMiB=-1;
+    bool armNvidia=false;
     int preferredFilter=1,maxMultiplier=2;
     int recommended=0;
     unsigned physical=0,logical=0,workers=0,largestL3=0;

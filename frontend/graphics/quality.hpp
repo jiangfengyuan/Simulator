@@ -3,6 +3,15 @@
 
 namespace gui { namespace gfx {
 
+// Allow for the memory reserved by the OS and firmware. An unknown
+// capacity is not a reason to reject hardware or rewrite user settings.
+inline bool smallSystem(const GraphicsCapabilities& c) {
+    return c.systemMiB>0 && c.systemMiB<=9216;
+}
+inline bool limitedCache(const GraphicsCapabilities& c) {
+    return smallSystem(c) || (c.uma && c.systemMiB>0 && c.systemMiB<14336);
+}
+
 // Requested settings are never used as a working buffer. Device changes,
 // budget decisions and SDK failures only affect the current frame.
 // A driver refresh does not erase the local calibration. Never use a
@@ -11,6 +20,9 @@ inline int deviceCode(const GraphicsCapabilities& c) {
     unsigned h=2166136261u;
     for(unsigned char b:c.api) h=(h^b)*16777619u;
     for(unsigned char b:c.gpu) h=(h^b)*16777619u;
+    // Keep desktop measurements stable when only the live budget changes.
+    if(limitedCache(c)) h=(h^8u)*16777619u;
+    if(c.armNvidia) h=(h^64u)*16777619u;
     return 1+int(h%999999999u);
 }
 inline int measuredGrade(const Preferences& p,const GraphicsCapabilities& c) {
@@ -23,7 +35,12 @@ inline int recommendedGrade(const GraphicsCapabilities& c) {
     // always wins over the product family name.
     const float mb=c.memoryMiB;
     if(mb>0 && mb<2800) return 1;
-    if(mb>0 && mb<5000) return 2;
+    if((mb>0 && mb<5000) || limitedCache(c)) return 2;
+    // Polaris and Maxwell should not jump to High on the strength of
+    // memory size alone. M1 and M2 Pro have distinct raster budgets.
+    if(has("GTX 970") || has("RX 480") || has("RX 470")) return 2;
+    if(c.uma && (c.gpu=="Apple M1" || c.gpu=="Apple M2")) return 2;
+    if(c.armNvidia && c.uma && (c.systemMiB<24576 || mb<10500)) return 3;
     if(!c.ray || (c.uma && !c.fastRay)) return mb>=5500?3:2;
     if(has("RTX 20") || has("RTX 30") || has("RX 6") || has("Arc") ||
        (has("RX 7") && mb<13500) || mb<7500) return 3;
@@ -35,7 +52,7 @@ inline bool automaticReconstruction(const Preferences& p,const GraphicsCapabilit
     // Extra albedo, normal and distance buffers plus inference at native
     // resolution are expensive. Drop only automatic RR under load. Manual
     // DLAA and manual RR remain independent, even on an older RTX adapter.
-    if(!p.neural || p.priority!=int(Priority::Lighting) || step || grade<4) return false;
+    if(!p.neural || p.priority!=int(Priority::Lighting) || step || grade<4 || limitedCache(c)) return false;
     if(c.memoryMiB>0 && c.memoryMiB<8100) return false;
     if(c.gpu.find("RTX 20")!=std::string::npos || c.gpu.find("RTX 30")!=std::string::npos)
         return false;
@@ -99,7 +116,7 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
     const bool fast=p.priority==int(Priority::Speed);
     const bool lit=p.priority==int(Priority::Lighting);
     const bool protect=grade==5;
-    const bool canAutoRay=c.ray && (!c.uma || c.fastRay);
+    const bool canAutoRay=c.ray && (!c.uma || c.fastRay) && !smallSystem(c);
     if(!r.light) {
         r.light=fast || !canAutoRay || grade<3?1:grade==5 || (lit && grade>=4)?3:2;
         if(step>=2 && !protect) r.light=lit?std::min(r.light,2):1;
@@ -111,16 +128,19 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
     if(!r.rt) r.rt=std::max(1,grade-2-(step>=1 && !protect?1:0));
     if(!r.pt) r.pt=protect || r.fullPath?2:1;
     if(r.detail==5) r.detail=grade-1;
-    if(r.activity==3) r.activity=std::min(2,grade-1);
+    const bool trim=step>=2 && !protect;
+    if(r.activity==3) r.activity=std::max(0,std::min(2,grade-1)-(trim?1:0));
     if(r.shadow==5) r.shadow=std::max(0,grade-1-(fast?1:0)-(step>=2 && !protect?1:0));
-    if(r.reflections==2) r.reflections=grade>1?1:0;
+    if(r.reflections==2) r.reflections=r.light>1 || (grade>1 && !(step>=3 && grade<=2))?1:0;
     if(!r.reflectQuality) r.reflectQuality=r.rt;
     if(!r.lod) r.lod=std::min(3,grade);
-    if(!r.vegetation) r.vegetation=std::min(3,grade);
+    if(!r.vegetation) r.vegetation=std::max(1,std::min(3,grade)-(trim?1:0));
     if(!r.materials) r.materials=std::min(3,grade);
     if(!r.texture) r.texture=std::min(3,grade);
     if(!r.ao) r.ao=grade<=1?1:r.rt>=2?3:2;
-    if(!r.soft) r.soft=grade<=1?1:r.rt>=2?3:2;
+    // Manual RT on a Low template should still trace shadows and glossy
+    // surfaces. Respect explicit overrides, including switching both off.
+    if(!r.soft) r.soft=grade<=1 && r.light==1?1:r.rt>=2?3:2;
     if(!r.contact) r.contact=grade<=1?1:grade>=4?3:2;
     if(!r.local) r.local=grade<=1?1:(r.light==2?r.rt>=2:grade>=4)?3:2;
     if(!r.rayRange) r.rayRange=r.rt;

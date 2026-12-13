@@ -247,6 +247,9 @@ int main() {
         bool rr;
     };
     const Adapter devices[]={
+        {"GeForce GTX 970",3450,false,false,false,1,2,1,false},
+        {"Radeon RX 480 Series",7210,false,false,false,1,2,1,false},
+        {"GeForce RTX 3070 Ti",6980,true,false,false,2,3,2,false},
         {"GeForce RTX 2060",5900,true,false,false,2,3,2,false},
         {"GeForce RTX 3050 Laptop",3600,true,false,false,2,2,1,false},
         {"GeForce RTX 3090",21000,true,true,false,2,3,2,false},
@@ -260,7 +263,7 @@ int main() {
         {"Radeon RX 9070 XT",14700,true,true,false,3,4,3,false},
         {"Intel Arc B580",10300,true,true,false,4,3,2,false},
         {"Intel UHD",1970,false,false,true,1,1,1,false},
-        {"Apple M1",5650,false,false,true,5,3,1,false},
+        {"Apple M1",5650,false,false,true,5,2,1,false},
         {"Apple M2 Pro",14500,true,false,true,5,3,1,false},
         {"Apple M3",9500,true,true,true,5,3,2,false},
         {"Apple M4 Max",32700,true,true,true,5,4,3,false}
@@ -292,6 +295,45 @@ int main() {
             const auto unavailable=resolveGraphics(p,machine,3);
             assert(unavailable.filter==1 && unavailable.upscale==5 && p.dlss==1 && p.filter==2);
         }
+    }
+    {
+        // The same unified architecture can expose a tiny reserved carveout
+        // and a much larger local budget. Don't double-count those amounts.
+        Telemetry arm;
+        auto& cap=arm.caps;
+        cap.api="Direct3D 12";cap.gpu="NVIDIA RTX Spark";cap.cpu="NVIDIA N1X";
+        cap.uma=cap.armNvidia=cap.ray=cap.fullPath=cap.fastRay=true;
+        cap.memoryMiB=7296;cap.dedicatedMiB=512;cap.systemMiB=8192;cap.usedMiB=245;
+        cap.filters[2]=true;cap.preferredFilter=2;
+        Preferences request;
+        auto armPlan=resolveGraphics(request,arm,0);
+        assert(armPlan.grade==2 && armPlan.light==1 && !armPlan.guided && limitedCache(cap));
+        assert(geometryAllowance(cap)==(32ull<<20) && !canKeepSurfaces(cap,{},{}));
+        const int first=deviceCode(cap);
+        request.measured=4;request.device=first;
+        assert(resolveGraphics(request,arm,0).light==1);
+        cap.systemMiB=16384;cap.recommended=0;
+        assert(deviceCode(cap)!=first && !measuredGrade(request,cap));
+        armPlan=resolveGraphics(request,arm,0);
+        assert(armPlan.grade==3 && armPlan.light==2 && armPlan.filter==2 && !limitedCache(cap));
+        const int identity=deviceCode(cap);
+        cap.memoryMiB=6400;
+        assert(deviceCode(cap)==identity);
+        cap.ray=false;
+        request.light=3;request.pt=2;
+        assert(resolveGraphics(request,arm,0).light==1 && request.light==3 && request.pt==2);
+        // A manually selected ray tier still does real work on a low preset.
+        cap.ray=true;request.resetQuality(1);request.light=2;
+        const auto forced=resolveGraphics(request,arm,3);
+        assert(forced.light==2 && forced.soft>1 && forced.reflections);
+        request.soft=1;request.reflections=0;request.activity=2;request.vegetation=3;
+        const auto manual=resolveGraphics(request,arm,3);
+        assert(!manual.reflections && manual.soft==1 && manual.activity==2 && manual.vegetation==3);
+        cap.uma=cap.armNvidia=false;
+        cap.gpu="Radeon RX 6800 XT";cap.memoryMiB=14848;cap.systemMiB=7800;cap.recommended=0;
+        assert(recommendedGrade(cap)==2);
+        cap.systemMiB=16384;
+        assert(recommendedGrade(cap)==3);
     }
     {
         Preferences p;Telemetry machine;QualityController ctl;
