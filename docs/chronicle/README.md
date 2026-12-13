@@ -95,3 +95,54 @@ simulator_group --world --source CN94L
 - 历史基准与本局偏离并列。新岗位、企业进入、技术投入与当地经营结果可改变局部路径。改变一家店的经营决策不会改写法令原文，也不会给另一市场授予同一许可。
 
 游戏中的“有条件”表示在所列假设下可以申请的一种路线。对领照、资格和规模条件，部分在开局假定已满足，部分在融资、扩张、签约、付款或经营中再次检查。经营环境用于历史模拟，不能用作现实法律、税务、投资或移民意见。
+
+## 用离线数据核对一次裁定
+
+从仓库或解压后的发行目录读取 `data/chronicle/v2/manifest.json`。数据格式为第 2 版，和存档格式号分别管理。清单列有历史截止日、六个起点、维度与动作的中文说明、覆盖统计、标准化输入的 SHA-256，以及每个发行表的 SHA-256 和行数。各表均为 UTF-8 编码，每行一个 JSON 对象。城市编号沿用主目录与增补表，永不按拼音、版本或人口重排。
+
+例如下面的脚本会查到广州 2001 年零售的本地开业依据、可选外地供货商编号和年初人口口径。可将城市编号改为 28，年份改为 1990，对照同一条货路的另一端。对照进出口与汇兑条件时，用上文的 `--rights` 查交易日期及方向。
+
+```python
+from pathlib import Path
+import json
+
+root = Path("data/chronicle/v2")
+
+def rows(table):
+    with (root / (table + ".jsonl")).open(encoding="utf-8") as stream:
+        for line in stream:
+            yield json.loads(line)
+
+def by_id(table):
+    return {row["id"]: row for row in rows(table)}
+
+city, year, route = 3, 2001, "retail"
+start = next(s for s in rows("starts") if (s["city"], s["year"]) == (city, year))
+k = next(r["id"] for r in rows("routes") if r["key"] == route)
+places, sources = by_id("places"), by_id("sources")
+print(start["name"], start["asOf"], start["status"][k], start["selection"])
+print([(i, places[i]["name"]) for i in start["entryPartners"].get(route, [])])
+rule = by_id("rules").get(start["evidence"][k])
+if rule:
+    print(rule["condition"])
+    for code in rule["refs"]:
+        print(code, sources[code]["locator"], sources[code]["url"])
+for fact in start["facts"]["population"]:
+    print(fact["period"], fact["scope"], fact["text"], fact["refs"])
+```
+
+| 文件名，省略 `.jsonl` | 怎样使用 |
+|---|---|
+| `places` | `id` 是主键。经纬度为千分之一度，`modernRegion` 用于现代检索和分组。历史名称、市镇阶段、市场和关税范围须按时间查 `eras`、`identities`。首发用 `stage=base`，中国预留用 `china`，其他地区预留用 `region`。 |
+| `routes` | 用从 0 起的 `id` 索引状态和位集。内键 `key` 与命令名 `cli` 可能不同，例如制造为 `factory` 与 `manufacturing`。一项行业可有多种起步业务。 |
+| `starts` | 每个地点、年份一行。`status` 是逐路线结果，`historicalStatus` 保留应用发行范围前的判断。`evidence` 指向本地规则，空值需结合建城阶段、技术年份和缺证说明来读。`eligibleMask` 第 k 位和 `localRoutes` 是本地资格。`entryPartners` 是按总部和路线列出的可选跨境交易地点。没有列出的组合无法从该路径开局。 |
+| `coverage` | 各项背景在该期最贴近当地的证据层次、数量与提示。即使六栏都有内容，栏目仍可能只有经济体或区域资料。详见[覆盖报告](COVERAGE.md)。 |
+| `observations`、`context` | 地方及较大范围的底表，保留时间、适用地点、出处、说明和可用的定位信息。档案页只选取部分材料。`date` 保留原精度，`when` 表示模型开始使用的日期。 |
+| `population`、`centres` | 人口的 `value` 为人，按地点、年份和统计范围区分。开局的 `retrospectivePopulation` 只作事后参照。固定城市中心表按区域去重，`epochs` 依次为年份、建筑覆盖平方米、非住宅建筑覆盖平方米、区域 GDP 购买力平价估计或空值。 |
+| `money` | 按地点取不晚于查询日的最后一个 `since`。账面单位、现金单位、记账尺度、比价方法、证据来源分别保存。`scale` 以百万分之一为单位，不能当成银行牌价。 |
+| `events`、`rules` | 公布日、史实叙述、事件的游戏效果与准入裁定分别存放。日期整数为 YYYYMMDD，区间含起始日、不含结束日。规则同时匹配资金或交易来源、目的地、行业、动作和日期。`fixed` 可为地点数组或通配符，`unionAtDate` 按当日成员资格展开。明确限制 X 优先，其余按文件顺序取首个适用项。A 允许，C 有条件，U 证据不足。还须通过聚落、技术、发行及实际经营条件检查。 |
+| `sources` | `refs` 与 `source` 指向资料编号。`P` 为原始材料、主管机构或官方记录，`D` 为数据集，`S` 为二手资料。类别说明资料的性质，具体适用性仍要看原文、年份、地点和条款。 |
+
+在源代码目录运行 `python -B -X utf8 scripts/chronicle.py --check` 可以离线重算并逐项核对。核对只读。修改经复核的底表后，省去 `--check` 可一起重建数据、原生表、逐城档案和测试期望值。随后重编译游戏并运行 `ctest --test-dir <构建目录> --output-on-failure`。测试会用另一套判定路径遍历六期本地、内地及有向城市对，另检验政策生效前后、存档副本和链接。完整经营走查可运行构建目录内的 `world_grid_test --all`。
+
+重导外部数据是独立的维护步骤。原始工作簿、网页、扫描件和地理数据库不随游戏分发。先对照 `data/chronicle/inputs.jsonl`、来源定位与各导入脚本的版本要求。将本地缓存目录传给 `scripts/chronicle_import.py`、`scripts/chronicle_places.py`、`scripts/chronicle_transit.py` 和 `scripts/chronicle_centres.py`。工作簿导入另用 openpyxl 3.x 和 xlrd 2.0.2，网页表格导入用 lxml。换版时应重新核对地名、边界、缺值以及跨年断点。中文摘记、法规裁定和人工读表需逐行复核。
