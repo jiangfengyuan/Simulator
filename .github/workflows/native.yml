@@ -82,6 +82,11 @@ jobs:
             from: mac-arm64
             cli: build/x64/Release/simulator_group.exe
             python: python
+          - host: windows-11-vs2026-arm
+            preset: win-arm64
+            from: mac-arm64
+            cli: build/arm64/Release/simulator_group.exe
+            python: python
     runs-on: ${{ matrix.host }}
     timeout-minutes: 15
     steps:
@@ -96,6 +101,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then test "$(uname -m)" = arm64; fi
+          if [[ "${{ matrix.preset }}" == win-arm64 ]]; then test "$RUNNER_ARCH" = ARM64; fi
           cmake --preset ${{ matrix.preset }}
           cmake --build --preset ${{ matrix.preset }} --target simulator_group --parallel 3
           ${{ matrix.python }} tests/compare_builds.py resume --exe ${{ matrix.cli }} --seed exchange/seed --out received
@@ -152,8 +158,8 @@ jobs:
           test "$(plutil -extract LSMinimumSystemVersion raw "$bundle/Info.plist")" = "27.0"
           test "$(lipo -archs "$bundle/MacOS/MimiEnterprise")" = arm64
           "$bundle/MacOS/MimiEnterprise" --help
-      - name: Check real Metal framebuffers when the host exposes a GPU
-        timeout-minutes: 5
+      - name: Check Metal framebuffers, offline play and recovery when the host exposes a GPU
+        timeout-minutes: 14
         run: |
           device="$(xcrun swift -e 'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "none")')"
           if [[ "$device" = none ]]; then
@@ -164,6 +170,9 @@ jobs:
           exe=build/mac-arm64-release/frontend/MimiEnterprise.app/Contents/MacOS/MimiEnterprise
           "$exe" --graphics-check --smoke --width 960 --height 600 --output-dir build/metal-smoke
           python3 tests/verify_graphics.py build/metal-smoke --backend Metal --require smoke-campus smoke-office smoke-desk
+          "$exe" --graphics-check --quality-matrix --width 1280 --height 720 --output-dir build/metal-quality
+          python3 tests/verify_graphics.py build/metal-quality --backend Metal --require base-office-night preset-5
+          python3 tests/macos_desktop.py build/mac-arm64-release/frontend/MimiEnterprise.app --graphics --output-dir build/offline-desktop
 
   windows-gui:
     name: Windows GUI / ${{ matrix.label }}
