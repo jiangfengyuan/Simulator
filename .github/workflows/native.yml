@@ -129,13 +129,41 @@ jobs:
           test "$(build/mac-arm64-gui/simulator_group --build-info)" = "$("$native" --build-info)"
           ctest --preset mac-arm64-gui --output-on-failure --no-tests=error
 
+  mac-release:
+    name: macOS 27 / arm64 release
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and run the macOS 27 release preset on Apple silicon
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" -ge 27
+          test "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 27
+          python3 scripts/prepare-macos.py
+          cmake --preset mac-arm64-release
+          cmake --build --preset mac-arm64-release --parallel 3
+          ctest --preset mac-arm64-release --output-on-failure --no-tests=error
+          bundle=build/mac-arm64-release/frontend/MimiEnterprise.app/Contents
+          test "$(plutil -extract LSMinimumSystemVersion raw "$bundle/Info.plist")" = "27.0"
+          test "$(lipo -archs "$bundle/MacOS/MimiEnterprise")" = arm64
+          "$bundle/MacOS/MimiEnterprise" --help
+
   windows-gui:
-    name: Windows GUI / ${{ matrix.arch }}
-    runs-on: windows-2025-vs2026
+    name: Windows GUI / ${{ matrix.label }}
+    runs-on: ${{ matrix.host }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x64, x86, arm64]
+        include:
+          - {label: x64, arch: x64, preset: win-x64-release, host: windows-2025-vs2026}
+          - {label: x86, arch: x86, preset: win-x86, host: windows-2025-vs2026}
+          - {label: arm64, arch: arm64, preset: win-arm64-release, host: windows-2025-vs2026}
+          - {label: arm64 native, arch: arm64, preset: win-arm64-release, host: windows-11-vs2026-arm}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,11 +191,18 @@ jobs:
           python scripts/prepare-macos.py --assets-only
           arch=${{ matrix.arch }}
           dir="build/gui-$arch"
-          cmake --preset "win-$arch" -B "$dir" -DSIMULATOR_BUILD_GUI=ON
+          cmake --preset "${{ matrix.preset }}" -B "$dir" -DSIMULATOR_BUILD_GUI=ON
           cmake --build "$dir" --config Release --parallel 3
           python frontend/tools/validate_assets.py --runtime "$dir/frontend/Release/assets"
           python scripts/package-local.py "--$arch" "$dir/Release" "--gui-$arch" "$dir"
-      - name: Exercise x64 and WoW64 builds on Windows
-        if: matrix.arch != 'arm64'
+      - name: Run the native or WoW64 clients and exercise the session
+        if: matrix.arch != 'arm64' || matrix.host == 'windows-11-vs2026-arm'
         shell: bash
-        run: ctest --test-dir build/gui-${{ matrix.arch }} -C Release --output-on-failure --no-tests=error
+        run: |
+          if [[ "${{ matrix.arch }}" = arm64 ]]; then
+            test "$RUNNER_ARCH" = ARM64
+          fi
+          dir=build/gui-${{ matrix.arch }}
+          "$dir/Release/simulator_group.exe" --build-info
+          "$dir/frontend/Release/MimiEnterprise.exe" --help
+          ctest --test-dir "$dir" -C Release --output-on-failure --no-tests=error

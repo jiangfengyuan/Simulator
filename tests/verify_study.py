@@ -13,7 +13,8 @@ def check(ok, name, reason):
 
 
 PROFILES = {"standard": "时域抗锯齿", "extreme": "时域抗锯齿", "dlaa": "DLSS · DLAA",
-            "rr": "DLSS · DLAA + RR", "dlss-quality": "DLSS · 质量", "fsr": "FSR · 质量",
+            "rr": "DLSS · DLAA + RR", "quality-rr": "DLSS · 质量 + RR",
+            "dlss-quality": "DLSS · 质量", "fsr": "FSR · 质量",
             "xess": "XeSS · 质量", "metalfx": "MetalFX · 质量"}
 LIGHT = {"base": "常规光照", "rt": "光线追踪", "pt": "路径追踪", "rt3": "光线追踪",
          "pt2": "路径追踪", "full": "全路径追踪 · 实验"}
@@ -85,7 +86,7 @@ def validate(directory, runs=1, frames=60, rays=False, profile=None):
             check((directory / (name + ".bmp")).stat().st_size > 256, name, "missing evidence")
         result[name].append(r)
     check(not grouped, "frames", "unreported scenarios")
-    modes = (("rt3", "pt2", "full") if mode == "extreme" else ("rt", "pt") if mode == "rr"
+    modes = (("rt3", "pt2", "full") if mode == "extreme" else ("rt", "pt") if mode in ("rr", "quality-rr")
              else ("base", "rt", "pt") if rays or "rt-campus" in result else ("base",))
     expected = {f"{prefix}-{shot}" for prefix in modes for shot in SHOTS}
     check(set(result) == expected, directory, f"unexpected scenario set {set(result) ^ expected}")

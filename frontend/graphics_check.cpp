@@ -304,13 +304,13 @@ int App::graphicsStudy() {
     const auto original=game_->state().revision;
     const int frames=options_.studyFrames,runs=std::max(1,options_.studyRuns);
     const auto profile=options_.studyProfile.empty()?"standard":options_.studyProfile;
-    const bool extreme=profile=="extreme",rr=profile=="rr";
+    const bool extreme=profile=="extreme",rr=profile=="rr" || profile=="quality-rr";
     const int filter=profile=="fsr"?3:profile=="xess"?4:profile=="metalfx"?5:
                      profile=="dlaa" || profile=="dlss-quality" || rr?2:1;
     if(!t.caps.filters[filter] || (extreme && !t.caps.fullPath) ||
        (rr && (!t.caps.reconstruction || !t.caps.ray)))
         throw std::runtime_error("当前硬件或运行库不支持所选测试组合 "+profile);
-    const int scale=profile=="dlss-quality" || filter>=3?4:5;
+    const int scale=profile=="dlss-quality" || profile=="quality-rr" || filter>=3?4:5;
     const char* scalers[]={"","时域抗锯齿","DLSS","FSR","XeSS","MetalFX"};
     std::string scaler=scalers[filter];
     if(filter==2 && scale==5) scaler+=" · DLAA";

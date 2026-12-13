@@ -27,7 +27,7 @@ int main() {
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-profile","dlaa"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--compat"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile","invalid"}));
-    for(const auto* v:{"standard","dlaa","extreme","dlss-quality","fsr","xess","metalfx","rr"}) {
+    for(const auto* v:{"standard","dlaa","extreme","dlss-quality","fsr","xess","metalfx","rr","quality-rr"}) {
         CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile",v}));
         CHECK(parsed.studyProfile==v);
     }
