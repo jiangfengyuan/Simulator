@@ -99,6 +99,141 @@ void Builder::stack(float x,float y,float z,int count,float scale) {
     }
 }
 
+// The green enamel lamp has the same joints and emitter in the room
+// and the closeup. Keep the cord, tension spring and vents for the desk.
+void Builder::readingLamp(V3 anchor,float angle,float scale) {
+    Group base(pose,anchor,angle,scale);
+    const bool close=map.where==Place::Desk;
+    const int rim=close?40:detail>=3?18:12,rounds=close?20:8;
+    const Palette enamel{0x126049,Enamel},bakelite{0x222622,Enamel};
+    tube({0,0,0},{0,0,1.27f},19,bakelite,rim);
+    tube({0,0,1.27f},{0,0,2.8f},18.82f,brass,rim,.96f);
+    tube({0,0,2.8f},{0,0,6},18,enamel,rim,.81f);
+    tube({0,0,6},{0,0,9},6,brass,rounds,.82f);
+    tube({7,6,6},{7,6,7.9f},2.1f,legs,rounds);
+    tube({7,6,7.9f},{7,6,9.9f},1.67f,lampShade,12);
+    V3 ankle{0,0,10},elbow{-11,-11,51},fork{-26,36,74};
+    for(const auto& joint:{ankle,elbow,fork}) {
+        tube(joint-V3{3.9f,0,0},joint+V3{3.9f,0,0},4.4f,enamel,rounds);
+        tube(joint+V3{3.9f,0,0},joint+V3{4.6f,0,0},3.12f,brass,rounds);
+        tube(joint+V3{4.6f,0,0},joint+V3{4.98f,0,0},1.5f,legs,rounds);
+    }
+    for(float sign:{-1.f,1.f}) {
+        const V3 shift{sign*2.28f,0,0};
+        tube(ankle+shift,elbow+shift,1.1f,brass,10);
+        tube(elbow+shift,fork+shift,1.16f,brass,10);
+    }
+    if(close && detail) {
+        tube(ankle,elbow,.57f,bakelite);
+        tube(elbow,fork,.57f,bakelite);
+        for(int n=0;n<13;++n) {
+            V3 p=ankle+(elbow-ankle)*(.19f+n*.024f);
+            tube(p,p+(elbow-ankle)*.012f,1.48f,legs,9);
+        }
+        tube({0,0,.9f},{-35,-29,.9f},.75f,bakelite,8);
+        tube({-35,-29,.9f},{-111,-31,.9f},.75f,bakelite,8);
+        tube({-111,-31,.9f},{-184,-84,.9f},.75f,bakelite,8);
+    }
+    Group head(pose,{-26,36,53});
+    tube({0,0,0},{0,0,2.3f},20.6f,lampShade,rim);
+    oval(0,0,.24f,13,13,3.28f,lampShade,close?7:4,close?28:10);
+    tube({0,0,2.29f},{0,0,3.6f},21.2f,brass,rim);
+    tube({0,0,3.6f},{0,0,14.52f},21,enamel,rim,.54f);
+    tube({0,0,14.52f},{0,0,15.82f},11.6f,brass,rim,.96f);
+    tube({0,0,15.82f},{0,0,18.72f},10.91f,enamel,rim,.65f);
+    tube({0,0,18.72f},{0,0,19.27f},6.75f,brass,rim);
+    if(close && detail>=2) for(int k=0;k<18;++k) {
+        Group vent(pose,{},k*pi/9);
+        tube({9.87f,0,16.42f},{8,0,18.02f},.48f,bakelite,5);
+    }
+    fixture({0,0,-4.2f},180,{1.47f,.8f,.335f,1});
+}
+
+void Builder::lounge() {
+    // Reading light on a bent brass standard. Keep the emitter below the
+    // shade and outside the stem so a ray can actually reach the book.
+    {
+        Group lamp(pose,{-41,64,.66f},-.54f);
+        const int sides=detail>1?24:12;
+        tube({0,0,0},{0,0,1.2f},7.1f,legs,sides,.96f);
+        tube({0,0,1.2f},{0,0,1.75f},6.52f,brass,sides,.92f);
+        tube({0,0,1.75f},{0,0,15.7f},1.29f,walnut,8,.84f);
+        tube({0,0,15.7f},{0,0,40.2f},.74f,brass,8);
+        tube({0,0,40},{4,0,45},.74f,brass,8);
+        tube({4,0,45},{17,0,45},.74f,brass,8);
+        tube({17,0,45},{17,0,41},.85f,brass,8);
+        tube({17,0,32},{17,0,41.3f},8.9f,{0xf5bf75,Bulb},sides,.69f);
+        tube({17,0,41.3f},{17,0,41.98f},6.32f,brass,sides);
+        tube({17,0,31.86f},{17,0,32.39f},9.04f,brass,sides);
+        fixture({17,0,31.14f},83,{1.23f,.683f,.296f,1});
+    }
+    // Nesting tables with a honed stone top, smoked glass and splayed legs.
+    for(int i=0;i<2;++i) {
+        Group centre(pose,i?V3{29,49,.66f}:V3{14,51,.66f},i?.6f:0.f);
+        const float height=i?6.6f:9.4f,r=i?6.6f:10.2f;
+        const int edges=detail>=2?24:14;
+        for(int j=0;j<3;++j) {
+            Group leg(pose,{},2*j*pi/3+.28f);
+            tube({r*.82f,0,0},{r*.66f,0,height},.48f,brass,6,.85f);
+            tube({0,0,1.7f},{r*.78f,0,1.7f},.24f,brass,5);
+        }
+        tube({0,0,height-.84f},{0,0,height},r,brass,edges);
+        tube({0,0,height},{0,0,height+.49f},r*.966f,i?Palette{0x345249,TintedGlass}:
+             Palette{0xded5bf,Marble},edges);
+        if(!detail) continue;
+        if(i) {
+            tube({0,0,height+.5f},{0,0,height+1},2.65f,oak,12);
+            tube({0,0,height+1},{0,0,height+3.9f},1.74f,sheet,12,1.2f);
+            tube({0,0,height+3.9f},{0,0,height+4},1.71f,walnut,12);
+        } else {
+            Group journal(pose,{-1,0,height+.51f},-.32f);
+            box(.4f,-.35f,0,8,10,.44f,leather);
+            box(0,0,.46f,7.4f,9.7f,.74f,sheet);
+            box(0,0,1.22f,7.9f,10,.2f,felt);
+            box(-2.92f,0,1.45f,.35f,9.6f,.08f,brass);
+            box(.77f,-2.7f,1.45f,3.82f,.77f,.09f,brass);
+        }
+    }
+    // Leather piping, back cushions and short wooden feet. The near side
+    // remains below the interaction line of sight to both workstations.
+    for(int j=-1;j<=1;++j) {
+        const float u=10+j*22.f;
+        box(u,77.6f,12.4f,21.6f,3,9.9f,{0xa37356,Fabric});
+        box(u,83.55f,10,21.52f,.42f,11.2f,{0x8c5843,Fabric});
+    }
+    box(10,83.6f,8,70,.55f,.81f,walnut);
+    for(float side:{-1.f,1.f}) {
+        for(float y:{65.5f,80.5f}) box(10+side*32,y,.65f,2.2f,2.2f,2.1f,walnut);
+        oval(10+side*26.7f,74.7f,16.5f,5.4f,3.5f,5.2f,side<0?felt:Palette{0xc49750,Fabric},5,10);
+    }
+    if(!detail) return;
+    // Low credenza below the side windows, with brass pulls and a book
+    // collection. Leave the adjoining wall clear of the chart and clock.
+    box(-84,-43,.69f,16,54,11.1f,walnut);
+    box(-84,-43,11.8f,17.2f,55,1.35f,{0xd0b796,Marble});
+    for(int i=-1;i<=1;++i) {
+        const float v=-43+i*17.5f;
+        box(-75.54f,v,1.5f,1,16.6f,9.41f,oak);
+        box(-74.81f,v,7.77f,.7f,5.3f,.7f,brass);
+    }
+    for(int j=0;j<6;++j) {
+        const float v=j*2.1f-39;
+        box(-83,v,13.2f,8,1.88f,8.7f+(j%3),j%2?leather:felt);
+        box(-78.95f,v,15.8f,.19f,1.67f,.67f,brass);
+    }
+    houseplant(-83,-57,13.2f,.44f);
+    // Ivory dial and brass surround above the wood panelling.
+    const V3 dial{-91.6f,-5,44};
+    tube(dial-V3{2.3f,0,0},dial,8.14f,brass,24);
+    tube(dial,dial+V3{.27f,0,0},7.36f,{0xfff4d7,Dial},24);
+    for(int j=0;j<12;++j) {
+        const V3 radius{0,std::sin(j*pi/6),std::cos(j*pi/6)};
+        const V3 start=dial+V3{.41f,0,0};
+        tube(start+radius*5.9f,start+radius*6.69f,j%3?.135f:.25f,legs,4);
+    }
+    tube(dial+V3{.27f,0,0},dial+V3{.89f,0,0},.74f,brass,8);
+}
+
 void Builder::furnishing(Room id,int station) {
     const bool equipment=map.workshop==Workshop::Equipment;
     const bool projects=map.workshop==Workshop::Hours;
@@ -184,7 +319,10 @@ void Builder::furnishing(Room id,int station) {
         } else box(22,0,0,1.6f,18,15,legs);
     }
     box(0,0,15,52,23,1.7f,director?walnut:oak);
-    if(director) box(0,3,16.71f,31,12,.19f,felt);
+    if(director) {
+        box(0,3,16.71f,31,12,.19f,felt);
+        if(map.where!=Place::Building) readingLamp({22,-5.5f,16.72f},-.54f,.17f);
+    }
     monitor(2,-4,17,director?1.16f:.94f);
     chair(0,19,.42f,.15f);
     box(-17,1,16.72f,9,13,.92f,sheet);
@@ -208,6 +346,7 @@ void Builder::room(Room id,int n) {
     // Window area lights are inside the pane, directly behind the blinds.
     fixture({-44,-90.85f,38},118,{.53f,.73f,.87f,3});
     fixture({57,-90.85f,37},108,{.63f,.78f,.91f,3});
+    if(!hall && !factory) fixture({-90.65f,-48,39},117,{.57f,.72f,.85f,4});
     for(int side=0;side<2;++side) {
         Group half(pose,{},side?-pi*.5f:0);
         box(0,-96,0,196,4,6,walnut);
@@ -272,6 +411,7 @@ void Builder::room(Room id,int n) {
             box(10,73,2,72,19,7,leather);box(10,81,9,72,5,13,leather);
             for(int j=-1;j<=1;++j) box(10+j*22.f,70,9,21.4f,15,3.7f,{0xb28068,Fabric});
             for(int i:{-1,1}) box(10+i*35.f,73,4,5,20,12,walnut);
+            if(id==Room::Director) lounge();
         }
     }
     for(int k=0;k<2;++k) {
@@ -392,53 +532,7 @@ void Builder::desktop() {
     tube({75,82,1.5f},{80.6f,85,1.5f},1.53f,brass,10,.22f);
     tube({44,65.48f,1.55f},{55,71.33f,1.55f},1.81f,brass,12);
     tube({47,66.78f,3.33f},{56,71.57f,3.33f},.42f,brass,5);
-    // Articulated reading lamp. Pivot, reflector, diffuser and emitter all
-    // fit the close-up, including in the crop below the office navigation.
-    {
-        Group base(pose,{129,-112,-1});
-        const Palette enamel{0x126049,Enamel},bakelite{0x222622,Enamel};
-        tube({0,0,0},{0,0,1.27f},19,bakelite,36);
-        tube({0,0,1.27f},{0,0,2.8f},18.82f,brass,36,.96f);
-        tube({0,0,2.8f},{0,0,6},18,enamel,36,.81f);
-        tube({0,0,6},{0,0,9},6,brass,24,.82f);
-        tube({7,6,6},{7,6,7.9f},2.1f,legs,16);
-        tube({7,6,7.9f},{7,6,9.9f},1.67f,lampShade,12);
-        V3 ankle{0,0,10},elbow{-11,-11,51},fork{-26,36,74};
-        for(const auto& joint:{ankle,elbow,fork}) {
-            tube(joint-V3{3.9f,0,0},joint+V3{3.9f,0,0},4.4f,enamel,20);
-            tube(joint+V3{3.9f,0,0},joint+V3{4.6f,0,0},3.12f,brass,20);
-            tube(joint+V3{4.6f,0,0},joint+V3{4.98f,0,0},1.5f,legs,16);
-        }
-        for(float sign:{-1.f,1.f}) {
-            const V3 shift{sign*2.28f,0,0};
-            tube(ankle+shift,elbow+shift,1.1f,brass,10);
-            tube(elbow+shift,fork+shift,1.16f,brass,10);
-        }
-        if(detail) {
-            tube(ankle,elbow,.57f,bakelite);
-            tube(elbow,fork,.57f,bakelite);
-            for(int n=0;n<13;++n) {
-                V3 p=ankle+(elbow-ankle)*(.19f+n*.024f);
-                tube(p,p+(elbow-ankle)*.012f,1.48f,legs,9);
-            }
-            tube({0,0,.9f},{-35,-29,.9f},.75f,bakelite,8);
-            tube({-35,-29,.9f},{-111,-31,.9f},.75f,bakelite,8);
-            tube({-111,-31,.9f},{-184,-84,.9f},.75f,bakelite,8);
-        }
-        Group head(pose,{-26,36,53});
-        tube({0,0,0},{0,0,2.3f},20.6f,lampShade,40);
-        oval(0,0,.24f,13,13,3.28f,lampShade,7,28);
-        tube({0,0,2.29f},{0,0,3.6f},21.2f,brass,40);
-        tube({0,0,3.6f},{0,0,14.52f},21,enamel,40,.54f);
-        tube({0,0,14.52f},{0,0,15.82f},11.6f,brass,40,.96f);
-        tube({0,0,15.82f},{0,0,18.72f},10.91f,enamel,36,.65f);
-        tube({0,0,18.72f},{0,0,19.27f},6.75f,brass,32);
-        if(detail>=2) for(int k=0;k<18;++k) {
-            Group vent(pose,{},k*pi/9);
-            tube({9.87f,0,16.42f},{8,0,18.02f},.48f,bakelite,5);
-        }
-        fixture({0,0,-4.2f},180,{1.47f,.8f,.335f,1});
-    }
+    readingLamp({129,-112,-1},0,1);
     // A receipt and a round-handled seal under the lamp, clear of the HUD.
     if(detail) {
         Group pad(pose,{160,-11,0},-.18f);

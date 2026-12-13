@@ -105,7 +105,7 @@ float3 traceFixture(Finish m,float3 p,float3 v,float2 seed,int id RAY_ARGS) {
     float4 source=d.sources[id];
     float kind=d.power[id].w;
     float2 u=(seed-.5f)*source.w*(kind>2.5?.12f:.043f);
-    float3 delta=kind<1.5?float3(u,0):float3(u.x,0,u.y);
+    float3 delta=kind<1.5?float3(u,0):kind>3.5?float3(0,u):float3(u.x,0,u.y);
     float3 to=source.xyz+delta-p;
     float reach=length(to);
     if(reach<.37 || reach>=source.w || dot(m.n,to)<=0.0) return float3(0,0,0);
@@ -120,7 +120,7 @@ float3 localLight(Finish m,float3 p,float3 v,float2 seed RAY_ARGS) {
         float3 sum=float3(0,0,0);
         for(int i=0;i<int(d.historyInfo.w);++i) {
             float3 to=d.sources[i].xyz-p;
-            float facing=d.power[i].w<1.5f?to.z:-to.y;
+            float facing=d.power[i].w<1.5f?to.z:d.power[i].w>3.5f?-to.x:-to.y;
             if(facing<=0.0f || dot(to,to)>1.19f*d.sources[i].w*d.sources[i].w) continue;
             float2 u=fract01(seed+float(i)*float2(.32651f,.64133f));
             sum+=traceFixture(m,p,v,u,i RAY_PASS);

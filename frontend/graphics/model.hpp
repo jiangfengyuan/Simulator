@@ -20,7 +20,7 @@ inline V3 cross(V3 a,V3 b) {return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*
 // sRGB. The high byte identifies the procedural surface finish.
 enum Material : uint {Paint,Stone,Concrete,Steel,Glass,Grass,Leaves,Wood,Asphalt,
                       Water,Bulb,Brick,Slate,Fabric,Paper,Screen,Tile,Marble,Trim,OceanChart,LandChart,TradeRoute,
-                      Enamel,TintedGlass};
+                      Enamel,TintedGlass,Dial};
 struct Vertex {V3 p,n;uint colour,object;};
 static_assert(sizeof(Vertex)==32,"scene vertex layout");
 // A contiguous range of triangles translated together by the animation.
@@ -105,6 +105,8 @@ struct Builder {
     void monitor(float x,float y,float z,float size);
     void chair(float x,float y,float z,float angle);
     void stack(float x,float y,float z,int count,float scale=1);
+    void readingLamp(V3 anchor,float angle,float scale);
+    void lounge();
     void desktop();
     void atlas();
 };

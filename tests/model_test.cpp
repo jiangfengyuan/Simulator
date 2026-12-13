@@ -66,7 +66,7 @@ int main() {
         assert(s.mesh.staticIndices && s.mesh.staticIndices<=s.mesh.indices.size());
         assert(s.mesh.fixtures.size()<=maxFixtures && s.u.historyInfo.w<=maxFixtures);
         for(const auto& light:s.mesh.fixtures) {
-            assert(light.position.w>0 && light.power.w>=0 && light.power.w<=3);
+            assert(light.position.w>0 && light.power.w>=0 && light.power.w<=4);
             assert(std::isfinite(light.position.x+light.position.y+light.position.z));
         }
         uint cursor=s.mesh.staticIndices;
@@ -82,7 +82,7 @@ int main() {
         for(auto i:s.mesh.indices) assert(i<s.mesh.vertices.size());
         for(const auto& v:s.mesh.vertices) {
             assert(std::isfinite(v.p.x+v.p.y+v.p.z) && std::isfinite(v.n.x+v.n.y+v.n.z));
-            assert((v.colour>>24)<=TintedGlass);
+            assert((v.colour>>24)<=Dial);
             if((v.object&255u)>0) selectable|=1u<<((v.object&255u)-1);
         }
         assert((selectable&((1u<<count)-1))==((1u<<count)-1));
@@ -134,6 +134,26 @@ int main() {
     for(int j=0;j<12;++j) for(int type=0;type<3;++type) {
         map.room=Room(j);map.workshop=Workshop(type);check(2);
     }
+    map.room=Room::Director;check(2);
+    for(int detail=0;detail<=4;++detail) {
+        f.options.detail=detail;
+        f.options.clock=2;check(2);
+        int lamps=0,monitors=0,panes=0;
+        for(const auto& light:s.mesh.fixtures) {
+            lamps+=light.power.w==1;
+            monitors+=light.power.w==2;
+            panes+=light.power.w>=3;
+        }
+        assert(lamps==3 && monitors==2 && panes==3);
+        const auto faces=s.mesh.indices.data();
+        const auto midday=s.u.dial;
+        f.options.clock=4;
+        s.plan(f,t);s.prepare(f,t);
+        assert(!s.changed && faces==s.mesh.indices.data() && midday.x!=s.u.dial.x);
+        if(s.u.lighting.w>1) assert(s.u.historyInfo.w==6); // lamps, monitors and the moonlit side window
+        assert(std::abs(midday.w+1)<.001f && std::abs(s.u.dial.w-1)<.001f);
+    }
+    f.options.detail=5;f.options.clock=0;
     map.where=Place::Desk;check(0);
     bool lampVisible=false;
     for(const auto& emitter:s.mesh.fixtures) if(emitter.power.w==1) {

@@ -133,7 +133,8 @@ int App::graphicsCheck() {
         map_.room=Room::Director;map_.building=Facility::Headquarters;
         struct Setup {const char* name;Place where;int hour,sky;};
         const Setup views[]={{"plaza",Place::Campus,3,5},{"avenue",Place::City,4,3},
-                             {"window",Place::Department,2,1},{"lamp",Place::Desk,4,1}};
+                             {"window",Place::Department,2,1},{"lamp",Place::Desk,4,1},
+                             {"office-night",Place::Department,4,1}};
         for(const auto& v:views) {
             for(int i=0;i<(t.caps.fullPath?7:t.caps.ray?6:1);++i) {
                 const char* modes[]={"base","rt1","rt2","rt3","pt1","pt2","full"};

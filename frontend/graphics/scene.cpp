@@ -88,6 +88,10 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
     const float kx=v.area.w/1280,ky=v.area.h/620;
     const float t0=v.time;
     float hour=solarHour(f.options.clock,t0);
+    // Hand directions follow the displayed solar clock. Updating a shader
+    // constant leaves all mesh and acceleration-structure caches valid.
+    if(map.where==Place::Department && map.room==Room::Director)
+        u.dial={-std::sin(hour*pi/6),std::cos(hour*pi/6),-std::sin(hour*2*pi),std::cos(hour*2*pi)};
     int season=seasonOf(v.week),weather=skyFor(f.options.weather,v.week);
     const float sunrise=6+(season==1?-.75f:season==3?1.f:0);
     const float angle=(hour-sunrise)*pi/(24-2*sunrise);
@@ -135,7 +139,8 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
         auto power=fixture.power;
         const int kind=int(power.w);
         const float gain=kind==0?1-daylight:kind==1?1-.84f*daylight:
-                         kind==2?.94f-.56f*daylight:daylight*(.62f+clear*.38f);
+                         kind==2?.94f-.56f*daylight:daylight*(.62f+clear*.38f)
+                         +(kind==4?.095f*(1-daylight):0.f);
         if(gain<.002f) continue;
         u.sources[lights]=fixture.position;
         u.power[lights++]={power.x*gain,power.y*gain,power.z*gain,power.w};

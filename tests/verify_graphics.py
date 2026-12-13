@@ -27,7 +27,8 @@ def validate(directory, required=(), backend=None):
             modes.extend(["rt1", "rt2", "rt3", "pt1", "pt2"])
         if "full-plaza" in all_names:
             modes.append("full")
-        expected = {f"{m}-{v}" for m in modes for v in ["plaza", "avenue", "window", "lamp"]}
+        scenes = ["plaza", "avenue", "window", "lamp", "office-night"]
+        expected = {f"{m}-{v}" for m in modes for v in scenes}
         expected.update(f"preset-{i}" for i in range(1, 6))
     if all_names == {"compat"}:
         expected = all_names
@@ -89,7 +90,7 @@ def validate(directory, required=(), backend=None):
             check(all(math.isfinite(c) and c >= 0 for c in costs)
                   and abs(sum(costs) - float(row["gpu_mean_ms"])) < .02, name, "incorrect GPU timing breakdown")
     if matrix:
-        compare_lighting(directory, rows, modes)
+        compare_lighting(directory, rows, modes, scenes)
     print(f"{len(rows)} verified scenarios on {rows[0]['backend']}")
     return rows
 
@@ -112,10 +113,10 @@ def sample_rgb(path):
     return grid
 
 
-def compare_lighting(directory, rows, modes):
+def compare_lighting(directory, rows, modes, scenes):
     by_name = {r["scenario"]: r for r in rows}
     expected = {"base": "常规光照", "rt": "光线追踪", "pt": "路径追踪", "full": "全路径追踪 · 实验"}
-    for scene in ("plaza", "avenue", "window", "lamp"):
+    for scene in scenes:
         reference = by_name["base-" + scene]
         pics = {}
         for m in modes:

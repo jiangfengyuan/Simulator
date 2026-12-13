@@ -9,9 +9,9 @@ namespace gui { namespace gfx {
 struct Uniforms {
     V4 camera,oldCamera,sun,sky,world,quality,size,player,layout,temporal,passInfo;
     V4 trace,samples,lighting,surface,grade,lens,historyInfo;
-    V4 sources[maxFixtures],power[maxFixtures];
+    V4 sources[maxFixtures],power[maxFixtures],dial;
 };
-static_assert(sizeof(V4)==16 && sizeof(Uniforms)==672,"shader constants");
+static_assert(sizeof(V4)==16 && sizeof(Uniforms)==688,"shader constants");
 struct Technique {
     int width=0,height=0,outW=0,outH=0,shadow=0,light=1,filter=1;
     int upscale=0;

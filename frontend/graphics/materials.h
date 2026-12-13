@@ -12,7 +12,7 @@
 struct Uniforms {
     float4 camera,oldCamera,sun,sky,world,quality,size,player,layout,temporal,passInfo;
     float4 trace,samples,lighting,surface,grade,lens,historyInfo;
-    float4 sources[12],power[12];
+    float4 sources[12],power[12],dial;
 };
 struct Finish {
     float3 base;
@@ -237,8 +237,19 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
         emit=base*(id==10u?.64+3.94*night:1.43);
         rough=.29;
     } else if(id==13u) {
-        base*=1+.13*fine;
-        rough=.91;
+        // The felt and upholstery carry a subtle twill. Fade the weave
+        // below pixel size instead of letting it sparkle during a pan.
+        float thread=sin((uv.x+uv.y)*8.1f)*sin((uv.x-uv.y)*13.1f);
+        float width=d.surface.x>1.5f?saturate(1.12f-footprint*3.4f):0.0f;
+        base*=1+.13*fine+.105f*thread*width;
+        rough=.91-.038f*width*thread;
+    } else if(id==24u) {
+        float2 delta=p.yz-float2(-5,44);
+        float2 shortArm=d.dial.xy*clamp(dot(delta,d.dial.xy),0.0f,3.99f);
+        float2 longArm=d.dial.zw*clamp(dot(delta,d.dial.zw),0.0f,5.63f);
+        float edge=min(length(delta-shortArm)-.41f,length(delta-longArm)-.29f);
+        base*=.035f+.965f*smoothstep(-.12f,max(.09f,footprint*.48f),edge);
+        rough=.68;
     }
     if(d.player.y<3.0 && d.player.y>.5 && id!=9u) {
         bool wet=weather==3.0 || weather==5.0;
@@ -300,7 +311,7 @@ int keyFixture(float3 p,float3 n,CONST d) {
         float f=dot(to,to)/(source.w*source.w);
         // "to" points at the source. Reject receivers behind a desk
         // lamp or a screen before they can hide a nearer facing light.
-        float facing=d.power[i].w<1.5?to.z:-to.y;
+        float facing=d.power[i].w<1.5?to.z:d.power[i].w>3.5?-to.x:-to.y;
         float priority=nDot>0 && facing>0?d.power[i].y*saturate(1-f)/(f+.064):0;
         if(priority>gain) {gain=priority;best=i;}
     }
@@ -313,7 +324,7 @@ float3 fixtureRadiance(Finish m,float3 p,float3 v,int i,float3 delta,CONST d) {
     float3 dir=offset*rsqrt(d2);
     float t=d2/(source.w*source.w);
     float window=saturate(1-t);
-    float cone=energy.w<1.5?saturate(dir.z*1.42):saturate(-dir.y*1.38);
+    float cone=energy.w<1.5?saturate(dir.z*1.42):saturate((energy.w>3.5?-dir.x:-dir.y)*1.38);
     float falloff=window*window*cone/(t+.082f);
     return min(float3(7,6,5),energy.xyz*directLight(m,v,dir)*falloff);
 }
