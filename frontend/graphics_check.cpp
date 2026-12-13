@@ -298,6 +298,40 @@ int App::graphicsCheck() {
         }
         showDialog(Dialog::None);
     } else sample("compat",Place::Campus);
+    if(!options_.qualityMatrix) {
+        // Exercise the actual navigation, including the shorter Windows on
+        // Arm list after selecting the fourth desktop tier. Test both the
+        // unedited (smoke) and unsaved (full check) settings states.
+        const auto saved=p.qualityKey();
+        graphicTab_=0;showDialog(Dialog::Settings);drawFrame();
+        activate("设备");drawFrame();
+        if(!options_.graphicsSmoke) editor_.draft.exposure=p.exposure?0:1;
+        const auto draft=editor_.draft.qualityKey();
+        const char* labels[]={"最低配置","推荐配置","极致配置","超级配置"};
+        struct Platform {const char* label;int levels;const char* screenshot;};
+        const Platform pages[]={{"Windows x64",4,"requirements-x64"},{"Windows ARM64",2,"requirements-arm64"},
+                                {"macOS",4,"requirements-mac"}};
+        int index=0;
+        for(const auto& page:pages) {
+            activate(page.label);drawFrame();
+            ++index;
+            if(editor_.hardwarePage!=index || editor_.hardwareTier!=0)
+                throw std::runtime_error("切换硬件平台时未返回该平台的最低配置");
+            for(int i=0;i<page.levels;++i) {
+                activate(labels[i]);
+                if(i+1==page.levels) capture(page.screenshot);
+                drawFrame();
+                if(editor_.hardwareTier!=i || p.qualityKey()!=saved || editor_.draft.qualityKey()!=draft ||
+                   game_->state().revision!=original)
+                    throw std::runtime_error("查看配置表切换失败或意外修改画质与经营数据");
+            }
+        }
+        activate("本机信息");drawFrame();
+        if(editor_.hardwarePage || editor_.draft.qualityKey()!=draft || p.qualityKey()!=saved)
+            throw std::runtime_error("返回本机信息丢失了草稿");
+        showDialog(Dialog::None);
+        std::cout<<"Hardware reference verified: 10 targets, settings and campaign unchanged"<<std::endl;
+    }
     if(SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) && (t.caps.ray || t.caps.fullPath ||
        t.lightingMode>1)) throw std::runtime_error("已禁用射线查询，渲染器仍在报告光追");
     std::string error;

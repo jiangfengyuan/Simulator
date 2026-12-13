@@ -11,8 +11,8 @@
 | 构建参数 | 应验证的运行环境 |
 | --- | --- |
 | `Win32` | Windows 10 的 x86 系统，以及 Windows 10/11 x64 上的 32 位应用兼容模式。Windows 11 没有 32 位系统版本。 |
-| `x64` | Windows 10/11 x64 系统上的原生程序。 |
-| `ARM64` | Windows 10/11 on Arm 上的原生程序。最低可用的 Windows 10 ARM64 系统构建号、显卡和驱动组合须在目标机验证。 |
+| `x64` | Windows 10 22H2 64 位为最低兼容目标，推荐 Windows 11 64 位。 |
+| `ARM64` | 面向 Windows 11 on Arm 的原生程序。Windows 10 on Arm 只做兼容性研究。 |
 
 Windows 10 on Arm 也可以模拟运行 x86 应用。Windows 11 on Arm 另支持 x64 模拟。记录测试结果时，请区分原生与模拟运行。[微软的 Windows 架构说明](https://support.microsoft.com/en-gb/windows/experience/compatibility/32-bit-and-64-bit-windows-frequently-asked-questions?nochrome=true)和[Arm 模拟运行说明](https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation)给出了系统差异。
 
@@ -77,7 +77,7 @@ ctest --test-dir build/gui-x64 -C Release --output-on-failure
 .\build\gui-x64\frontend\Release\MimiEnterprise.exe --acceptance --output-dir out/gui-acceptance
 ```
 
-Windows x64 主机上的图形验收覆盖园区四栋楼、12 个部门、8 座城市、缩放与返回路径、零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。ARM64 已交叉编译，未在 ARM64 系统运行。macOS 的 Metal 实测范围见[验收记录](macos.md)。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
+Windows x64 主机上的图形验收覆盖园区四栋楼、12 个部门、8 座城市、缩放与返回路径、零售与制造首周、跨视图预览与取消、重复确认、资金不足、SQLite 写锁、重启恢复、键盘操作、900×600、150% 文字和长中文公司名。Windows 11 ARM64 原生测试与 WARP 软件渲染验证见[系统配置与实测范围](system-requirements.md#实测范围)。macOS 的 Metal 实测范围见[验收记录](macos.md)。完整命令及固定依赖 SHA-256 见[前端说明](../frontend/README.md)，各架构打包见[分发指南](packaging.md)。
 
 ## 本地打包和跨架构对照
 

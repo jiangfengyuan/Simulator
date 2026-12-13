@@ -274,6 +274,8 @@ int main() {
         {"GeForce RTX 3050 Laptop",3600,true,false,false,2,2,1,false},
         {"GeForce RTX 3090",21000,true,true,false,2,3,2,false},
         {"GeForce RTX 4060",7060,true,false,false,2,3,2,false},
+        {"GeForce RTX 4070 Ti SUPER",14400,true,true,false,2,4,3,true},
+        {"GeForce RTX 5090",29400,true,true,false,2,4,3,true},
         {"GeForce RTX 4080",14200,true,true,false,2,4,3,true},
         {"GeForce RTX 5070 Ti Laptop",11200,true,true,false,2,4,3,true},
         {"Radeon RX 580",7100,false,false,false,3,3,1,false},
@@ -286,7 +288,8 @@ int main() {
         {"Apple M1",5650,false,false,true,5,2,1,false},
         {"Apple M2 Pro",14500,true,false,true,5,3,1,false},
         {"Apple M3",9500,true,true,true,5,3,2,false},
-        {"Apple M4 Max",32700,true,true,true,5,4,3,false}
+        {"Apple M4 Max",32700,true,true,true,5,4,3,false},
+        {"Apple M5 Ultra",98000,true,true,true,5,4,3,false}
     };
     for(const auto& item:devices) {
         Telemetry machine;
@@ -317,6 +320,24 @@ int main() {
         }
     }
     {
+        Telemetry plus;
+        auto& cap=plus.caps;
+        cap.api="Direct3D 12";cap.uma=true;cap.systemMiB=16384;cap.memoryMiB=7800;
+        cap.gpu="Qualcomm(R) Adreno(TM) X1-85 GPU";
+        cap.cpu="Snapdragon(R) X Plus - X1P64100";
+        Preferences request;
+        const auto plan=resolveGraphics(request,plus,0);
+        assert(plan.grade==1 && plan.light==1 && !plan.fullPath);
+        cap.cpu="Snapdragon X1P-64-100";
+        assert(recommendedGrade(cap)==1);
+        request.measured=2;request.device=deviceCode(cap);
+        assert(resolveGraphics(request,plus,0).grade==2);
+        request.preset=3;
+        assert(resolveGraphics(request,plus,0).grade==3);
+        cap.cpu="Snapdragon(R) X Elite - X1E80100";
+        assert(recommendedGrade(cap)==3);
+    }
+    {
         // The same unified architecture can expose a tiny reserved carveout
         // and a much larger local budget. Don't double-count those amounts.
         Telemetry arm;
@@ -336,6 +357,12 @@ int main() {
         assert(deviceCode(cap)!=first && !measuredGrade(request,cap));
         armPlan=resolveGraphics(request,arm,0);
         assert(armPlan.grade==3 && armPlan.light==2 && armPlan.filter==2 && !limitedCache(cap));
+        cap.systemMiB=32768;cap.memoryMiB=18432;cap.recommended=0;
+        armPlan=resolveGraphics(request,arm,0);
+        assert(armPlan.grade==3 && armPlan.light==2 && armPlan.rt==1 && !armPlan.fullPath);
+        cap.systemMiB=65536;
+        assert(recommendedGrade(cap)==4);
+        cap.systemMiB=32768;
         const int identity=deviceCode(cap);
         cap.memoryMiB=6400;
         assert(deviceCode(cap)==identity);

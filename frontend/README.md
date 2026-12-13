@@ -133,7 +133,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 - 仅授权零售补货、经理审批和实际日志；自建公司、并入预览、同周分支对照。
 - Windows 11 的历史 x64、x86 窗口验收使用 Direct3D 12。当前跨平台 CI 单独检查编译、打包和会话测试。
 - 含 Python 的独立核心构建有 13 项 CTest。
-- ARM64 已编译并核对 PE 架构 `0xaa64`，未在 ARM64 系统试玩。Apple 芯片的桌面验收命令和旧版记录见 [macOS 说明](../docs/macos.md)。
+- Windows 11 ARM64 原生测试已覆盖 WARP 软件渲染。Snapdragon X Plus 与 RTX Spark 的硬件加速仍需实测。可从「显示与性能 → 设备」查阅[三平台配置表](../docs/system-requirements.md)。Apple 芯片的桌面验收命令和旧版记录见 [macOS 说明](../docs/macos.md)。
 
 ## 实现与运行资源
 

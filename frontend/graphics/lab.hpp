@@ -12,6 +12,8 @@ struct DisplayEditor {
     Preferences draft{};
     bool warn=false,replacing=false;
     int templateIndex=0;
+    // Local device is page zero. Reference pages never modify the draft.
+    int hardwarePage=0,hardwareTier=0;
     Uint64 expires=0;
     int oldX=0,oldY=0,oldW=0,oldH=0;
     bool oldFullscreen=false,hadMode=false;

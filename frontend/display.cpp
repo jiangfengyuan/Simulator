@@ -1,5 +1,6 @@
 #include "app.hpp"
 #include "graphics/quality.hpp"
+#include "graphics/requirements.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -50,7 +51,9 @@ void App::settingsDialog() {
     }
     const auto a=modal(1224,744,"显示与性能",Icon::Sliders);
     const float left=a.x+20,start=a.y+83,b=a.y+a.h-79;
-    const bool wide=a.w>=1050,compact=a.w<920;
+    // At 175–200% the live meter's paired lines no longer fit its
+    // fixed column. Use the existing single-pane layout at those scales.
+    const bool wide=a.w>=1050 && game_->textScale<=150,compact=a.w<920;
     const float rail=compact?122.f:big()?179.f:156.f,right=wide?250.f:0.f;
     const float x=left+rail+20,w=a.w-40-rail-20-right;
     const int tabs[]={0,4,5,6,7,8,9,10,11,1,2,3};
@@ -72,10 +75,11 @@ void App::settingsDialog() {
     previewStats.notes.clear();
     const auto preview=gfx::resolveGraphics(p,previewStats,0);
     const int grade=preview.grade;
+    const bool reference=graphicTab_==3 && e.hardwarePage!=0;
     if(wide) {
         const float px=x+w+22,pw=right-22;
         r.round(px,start,pw,b-start-3,9,Navy);
-        r.label("当前运行",px+17,start+24,pw-34,16,Honey,Align::Left,true);
+        r.label(reference?"本机运行":"当前运行",px+17,start+24,pw-34,16,Honey,Align::Left,true);
         r.rectangle(px+16,start+47,pw-32,1,alpha(Honey,80));
         float y=start+68;
         auto line=[&](const std::string& title,const std::string& value,Color c=White) {
@@ -99,7 +103,8 @@ void App::settingsDialog() {
         if(perf_.autoStep) line("自动调节","负载调整 "+to_string(perf_.autoStep)+" / 3",Honey);
         if(y+22<b) r.label(changed?"更改尚未应用":"设置已同步",px+17,b-27,pw-34,14,changed?Honey:Mint);
     }
-    r.label(e.message.empty()?(changed?"待应用":"已应用"):e.message,a.x+223,a.y+35,a.w-310,
+    const char* status=reference?(changed?"配置参考 · 画质草稿待应用":"配置参考 · 只读"):(changed?"待应用":"已应用");
+    r.label(e.message.empty()?status:e.message,a.x+223,a.y+35,a.w-310,
             14,e.message.empty()?Teal:Brass,Align::Right,true,true);
     scrollArea(start,b-4,modalScroll_);
     float y=start+5;
@@ -159,6 +164,19 @@ void App::settingsDialog() {
     auto lighting=[&]{
         choose("照明方式",p.light,{"自动","常规","光追","路径追踪"},[&](int i){return i<2||cap.ray;});
     };
+    if(graphicTab_==3) {
+        // Browsing the comparison sheet must never select a graphics preset.
+        const int pages=1+gfx::platformCount;
+        const int columns=w/pages<(big()?170.f:127.f)?2:pages;
+        const float width=(w+6)/columns;
+        for(int page=0;page<pages;++page) {
+            const auto label=page?gfx::hardwarePlatforms[page-1].name:"本机信息";
+            button(label,x+page%columns*width,y+page/columns*46,width-6,40,[this,page]{
+                editor_.hardwarePage=page;editor_.hardwareTier=0;modalScroll_=0;
+            },e.hardwarePage==page?Style::Dark:Style::Plain,Icon::None,false,14);
+        }
+        y+=46*((pages+columns-1)/columns)+7;
+    }
     if(graphicTab_==0) {
         if(cap.native) {
             section("渲染偏好");
@@ -328,6 +346,34 @@ void App::settingsDialog() {
         toggle("常显地点名称    V",game_->labels,x,y+22,w,[this]{game_->setLabels(!game_->labels);});y+=52;
         toggle("性能图表    Ctrl + F11",stats_,x,y+22,w,[this]{stats_=!stats_;});y+=54;
         tip("拖动管理簿装订边调整宽度。F10 切换字号，Alt + Enter 切换全屏。");
+    } else if(reference) {
+        const auto& platform=gfx::hardwarePlatforms[e.hardwarePage-1];
+        const int cols=w/platform.count<(big()?120.f:84.f)?2:platform.count;
+        const float width=(w+6)/cols;
+        for(int i=0;i<platform.count;++i) {
+            button(platform.targets[i].tier,x+i%cols*width,y+i/cols*44,width-6,38,[this,i]{
+                editor_.hardwareTier=i;modalScroll_=0;
+            },i==e.hardwareTier?Style::Selected:Style::Plain,Icon::None,false,14);
+        }
+        y+=44*((platform.count+cols-1)/cols)+9;
+        const auto& row=platform.targets[e.hardwareTier];
+        const float indent=std::max(94.f,float(r.measure("操作系统",14).width+18));
+        auto field=[&](const char* label,const char* value) {
+            // The CPU and GPU alternatives may occupy more than one line.
+            const auto heading=r.text(label,x,y+8,14,Muted,int(indent-8));
+            const auto detail=r.text(value,x+indent,y+8,15,Ink,int(w-indent),true);
+            y+=std::max(heading.height,detail.height)+16;
+            r.rectangle(x,y,w,1,Line);
+        };
+        field("操作系统",row.os);
+        field("处理器",row.processor);
+        field("图形设备",row.graphics);
+        field(platform.memoryLabel,row.memory);
+        field("画面目标",row.goal);
+        y+=13;
+        if(row.note) tip(row.note,Brass);
+        tip("以上为测试目标。查看配置不会更改画质。",Teal);
+        tip(platform.note);
     } else {
         entry("图形设备",cap.gpu);
         entry("处理器",cap.cpu);

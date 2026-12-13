@@ -35,12 +35,18 @@ inline int recommendedGrade(const GraphicsCapabilities& c) {
     // always wins over the product family name.
     const float mb=c.memoryMiB;
     if(mb>0 && mb<2800) return 1;
+    // X Plus and faster Snapdragon machines may report the same GPU.
+    // Match the CPU as well as the integrated adapter. Keep explicit
+    // preferences and a player's measured grade above this first-run hint.
+    if(c.uma && has("Adreno") &&
+       (c.cpu.find("X Plus")!=std::string::npos || c.cpu.find("X1P")!=std::string::npos)) return 1;
     if((mb>0 && mb<5000) || limitedCache(c)) return 2;
     // Polaris and Maxwell should not jump to High on the strength of
     // memory size alone. M1 and M2 Pro have distinct raster budgets.
     if(has("GTX 970") || has("RX 480") || has("RX 470")) return 2;
     if(c.uma && (c.gpu=="Apple M1" || c.gpu=="Apple M2")) return 2;
-    if(c.armNvidia && c.uma && (c.systemMiB<24576 || mb<10500)) return 3;
+    // Reserve headroom for the OS and the simulation on 32 GiB Spark systems.
+    if(c.armNvidia && c.uma && (c.systemMiB<=32768 || mb<10500)) return 3;
     if(!c.ray || (c.uma && !c.fastRay)) return mb>=5500?3:2;
     if(has("RTX 20") || has("RTX 30") || has("RX 6") || has("Arc") ||
        (has("RX 7") && mb<13500) || mb<7500) return 3;
