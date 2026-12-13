@@ -158,6 +158,12 @@ int App::graphicsCheck() {
             if(t.caps.reconstruction) {
                 p.rr=2;sample("dlaa-rr",Place::Campus,120,true);
                 p.dlss=4;sample("quality-rr",Place::Campus,120,true);
+                if(t.caps.fullPath) {
+                    p.pt=2;p.fullPath=1;
+                    sample("full-rr",Place::Campus,120,true);
+                    if(t.lighting!="全路径追踪 · 实验" || t.scaler.find("+ RR")==std::string::npos ||
+                       t.presented!=1) throw std::runtime_error("全路径追踪与光线重建未同时启用");
+                }
             }
         }
     } else if(surface_->native()) {
@@ -279,6 +285,8 @@ int App::graphicsCheck() {
         }
         showDialog(Dialog::None);
     } else sample("compat",Place::Campus);
+    if(SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) && (t.caps.ray || t.caps.fullPath ||
+       t.lightingMode>1)) throw std::runtime_error("已禁用射线查询，渲染器仍在报告光追");
     std::string error;
     if(!storage::writeNewFile(joinPath(options_.outputDirectory,"graphics.csv"),out.str(),error))
         throw std::runtime_error(error);

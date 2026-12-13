@@ -73,6 +73,9 @@ fragment Primary primaryPS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1
     return {h.distance>0?uint2(h.primitive+1,encodeNormal(h.n)):uint2(0),
             h.distance>0?h.distance/7200.0f:1.0f};
 }
+// Specialize at pipeline creation so the normal hybrid shader never
+// allocates the registers used by the exploratory camera integrator.
+constant bool cameraTransport [[function_constant(0)]];
 fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)]],
         constant Uniforms& d [[buffer(1)]],instance_acceleration_structure scene [[buffer(2)]],
         device const Model* vertices [[buffer(3)]],device const uint* indices [[buffer(4)]],
@@ -81,8 +84,10 @@ fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)
     uint2 sampleID=faces.read(uint2(f.p.xy)).xy;
     uint key=sampleID.x;
     // Skip the entire quad, never just one of the lanes needed for sharing.
-    if((quad_shuffle(key,ushort(0))|quad_shuffle(key,ushort(1))|
-        quad_shuffle(key,ushort(2))|quad_shuffle(key,ushort(3)))==0u) return {float4(0),float2(0)};
+    if(cameraTransport) {
+        if(!key) return {float4(0),float2(0)};
+    } else if((quad_shuffle(key,ushort(0))|quad_shuffle(key,ushort(1))|
+               quad_shuffle(key,ushort(2))|quad_shuffle(key,ushort(3)))==0u) return {float4(0),float2(0)};
     bool active=key!=0u;
     auto a=vertices[indices[(max(1u,key)-1u)*3]];
     float z=depth.sample(nearestTap,f.uv);
@@ -91,8 +96,7 @@ fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)
     float footprint=1.0f/(d.camera.z*d.size.x);
     Finish m=materialAt(w,n,a.colour,a.tag,footprint,d);
     float3 colour;
-    if(d.samples.w>.5) {
-        if(!active) return {float4(0),float2(0)};
+    if(cameraTransport) {
         colour=cameraSamples(m,w,f.p.xy RAY_PASS).xyz;
     } else {
         float sun=active && d.sun.w>.001 && d.lighting.x<1.5?visibility(w,m.n,shadows,d):0;

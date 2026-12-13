@@ -122,7 +122,7 @@ Pixel tracePS(Corner f) {
     // Do not issue a single ray for a quad completely outside the model.
     uint key=sampleID.x;
     Pixel o=(Pixel)0;
-#ifdef OPAQUE_ONLY
+#if defined(OPAQUE_ONLY) || defined(CAMERA_ONLY)
     if(!key) return o;
 #else
     if((key|QuadReadAcrossX(key)|QuadReadAcrossY(key)|QuadReadAcrossDiagonal(key))==0) return o;
@@ -139,7 +139,16 @@ Pixel tracePS(Corner f) {
 #else
     bool active=key!=0;
     float hitDistance=0;
-    if(d.samples.w>.5) {
+    // Keep the experimental camera integrator out of the register budget
+    // of the everyday hybrid shader. RR shares its guide export variant.
+#if defined(CAMERA_ONLY)
+    const bool fromCamera=true;
+#elif defined(HYBRID_ONLY)
+    const bool fromCamera=false;
+#else
+    bool fromCamera=d.samples.w>.5;
+#endif
+    if(fromCamera) {
         if(!active) return o;
         float4 full=cameraSamples(m,world,f.p.xy);
         o.colour=float4(full.xyz,d.passInfo.y==1?m.rough:1);hitDistance=full.w;

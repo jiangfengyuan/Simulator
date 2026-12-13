@@ -333,8 +333,16 @@ float3 litSurface(Finish m,float3 p,float shadow,float3 indirect,float3 reflecti
     fill*=1.0-.35*room*(1-d.sky.w);
     fill+=room*float3(.072,.056,.043)*(1.18-d.sky.w*.61)*(d.lighting.w<1.5?.28:1.0);
     if(d.quality.z<1.5) {
-        int light=keyFixture(p,m.n,d);
-        if(light>=0) key+=fixtureRadiance(m,p,v,light,float3(0,0,0),d);
+        if(room>.5) {
+            for(int i=0;i<int(d.historyInfo.w);++i) {
+                float3 to=d.sources[i].xyz-p;
+                if(dot(to,to)<d.sources[i].w*d.sources[i].w && dot(m.n,to)>0.0f)
+                    key+=fixtureRadiance(m,p,v,i,float3(0,0,0),d);
+            }
+        } else {
+            int light=keyFixture(p,m.n,d);
+            if(light>=0) key+=fixtureRadiance(m,p,v,light,float3(0,0,0),d);
+        }
     }
     // Warm pools of light under the lamps and the plaza's shop fronts.
     if(d.lighting.w>1.5 && room==0.0 && d.player.y>.5) {

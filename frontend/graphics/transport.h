@@ -31,8 +31,15 @@ float3 cosineRay(float3 n,float2 u) {
     return a*(r*cos(phi))+b*(r*sin(phi))+n*sqrt(max(0.0f,1.0f-u.x));
 }
 float2 randomPair(float2 pixel,float stepIndex,CONST d) {
-    float2 offset=float2(d.quality.w*13.03,stepIndex*29.41);
-    return float2(hash1(pixel+offset),hash1(pixel.yx-offset+4.789));
+    // Decorrelate dimensions and bounce indices, then rotate a progressive
+    // 2D sequence per pixel. Permuting the frame bits keeps each 2^n sample
+    // block intact without locking GGX selection to a diffuse direction.
+    uint2 q=uint2(pixel*32.0f);
+    uint h=q.x*0x9e3779b9u ^ q.y*0x85ebca6bu ^ uint(stepIndex)*0xc2b2ae35u;
+    h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
+    float2 shift=float2(h&65535u,h>>16)*(1.0f/65536.0f);
+    float index=float(uint(d.quality.w)^(h>>22));
+    return fract01(shift+index*float2(.754877666f,.569840296f));
 }
 float blocked(float3 pos,float3 dir,float range RAY_ARGS) {
 #ifdef __METAL_VERSION__
@@ -94,19 +101,35 @@ Hit closest(float3 origin,float3 dir,float range,bool interpolate RAY_ARGS) {
 float rayReach(CONST d) {
     return d.trace.w<1.5?280.0f:(d.trace.w<2.5?850.0f:1800.0f);
 }
-float3 localLight(Finish m,float3 p,float3 v,float2 seed RAY_ARGS) {
-    int id=keyFixture(p,m.n,d);
-    if(id<0) return float3(0,0,0);
+float3 traceFixture(Finish m,float3 p,float3 v,float2 seed,int id RAY_ARGS) {
     float4 source=d.sources[id];
     float kind=d.power[id].w;
     float2 u=(seed-.5f)*source.w*(kind>2.5?.12f:.043f);
     float3 delta=kind<1.5?float3(u,0):float3(u.x,0,u.y);
     float3 to=source.xyz+delta-p;
     float reach=length(to);
-    if(reach<.37 || dot(m.n,to)<=0.0) return float3(0,0,0);
+    if(reach<.37 || reach>=source.w || dot(m.n,to)<=0.0) return float3(0,0,0);
     if((d.lighting.w>2.5 || d.samples.w>.5) &&
         blocked(p+m.n*.117f,to/reach,reach-.25f RAY_PASS)>.5) return float3(0,0,0);
     return fixtureRadiance(m,p,v,id,delta,d);
+}
+float3 localLight(Finish m,float3 p,float3 v,float2 seed RAY_ARGS) {
+    // Desktop and office lights overlap. Sampling just the strongest one
+    // would produce a hard line where lamp and monitor exchange rank.
+    if(d.player.y>=3.0f) {
+        float3 sum=float3(0,0,0);
+        for(int i=0;i<int(d.historyInfo.w);++i) {
+            float3 to=d.sources[i].xyz-p;
+            float facing=d.power[i].w<1.5f?to.z:-to.y;
+            if(facing<=0.0f || dot(to,to)>1.19f*d.sources[i].w*d.sources[i].w) continue;
+            float2 u=fract01(seed+float(i)*float2(.32651f,.64133f));
+            sum+=traceFixture(m,p,v,u,i RAY_PASS);
+        }
+        return sum;
+    }
+    int id=keyFixture(p,m.n,d);
+    if(id<0) return float3(0,0,0);
+    return traceFixture(m,p,v,seed,id RAY_PASS);
 }
 float3 emittedAt(uint code,float3 p,float3 n,float3 base,CONST d) {
     uint id=code>>24;

@@ -139,9 +139,15 @@ def compare_lighting(directory, rows, modes):
             check("DLAA" in row["scaler"], name, "missing DLAA")
             for k in ("internal_w", "internal_h"):
                 check(row[k] == by_name["base-plaza"][k], name, "reduced DLAA resolution")
-    for name in ("dlaa-rr", "quality-rr"):
+    for name in ("dlaa-rr", "quality-rr", "full-rr"):
         if name in by_name:
             check("+ RR" in by_name[name]["scaler"], name, "missing ray reconstruction")
+    if "full-rr" in by_name:
+        row = by_name["full-rr"]
+        check(row["lighting"] == expected["full"] and int(row["generated_frames"]) == 0,
+              "full-rr", "camera path fallback or unexpected frame generation")
+        for k in ("internal_w", "internal_h", "scaler"):
+            check(row[k] == by_name["quality-rr"][k], "full-rr", "mismatched " + k)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@
 #include "opaquePS.h"
 #include "primaryPS.h"
 #include "tracedPS.h"
+#include "cameraPS.h"
 #include "guidedPS.h"
 
 namespace gui { namespace gfx {
@@ -215,7 +216,7 @@ struct Direct final : Device {
     std::deque<Geometry> recent;
     D3D12_INDEX_BUFFER_VIEW guiIndices{};
     D3D12_VERTEX_BUFFER_VIEW guiVertices{};
-    Pipeline standard,opaque,visible,primary,tracing,guided,occluders,ui,finalPass,resolve;
+    Pipeline standard,opaque,visible,primary,tracing,camera,guided,occluders,ui,finalPass,resolve;
     Scene scene;
     Telemetry* meter=nullptr;
     int destination=0;
@@ -338,7 +339,10 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     }
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options{};
     D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_5};
-    caps.ray=SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5,&options,sizeof(options))) &&
+    // Testing can suppress optional features, never assert support for
+    // something the selected device or operating system does not expose.
+    caps.ray=!SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) &&
+             SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5,&options,sizeof(options))) &&
              options.RaytracingTier>=D3D12_RAYTRACING_TIER_1_1 &&
              SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm))) &&
              sm.HighestShaderModel>=D3D_SHADER_MODEL_6_5 && SUCCEEDED(gpu.As(&rt));
@@ -485,6 +489,10 @@ void Direct::pipelines() {
         }
     }
     if(tracing) {
+        if(primary) {
+            pso.PS={cameraPS,sizeof(cameraPS)};
+            if(FAILED(gpu->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&camera)))) primary.Reset();
+        }
         pso.NumRenderTargets=6;
         pso.RTVFormats[2]=pso.RTVFormats[3]=pso.RTVFormats[4]=half4;
         pso.RTVFormats[5]=DXGI_FORMAT_R16_FLOAT;
@@ -896,7 +904,8 @@ void Direct::drawScene(Telemetry& telemetry) {
             for(auto& guide:guides) transition(cl,guide.Get(),sampled,target);
             cl->OMSetRenderTargets(6,outputs,FALSE,nullptr);
         } else cl->OMSetRenderTargets(2,&rtvs,TRUE,nullptr);
-        cl->SetPipelineState(m.light<2?opaque.Get():m.guided?guided.Get():tracing.Get());
+        cl->SetPipelineState(m.light<2?opaque.Get():m.guided?guided.Get():
+                             scene.resolved.fullPath?camera.Get():tracing.Get());
         cl->DrawInstanced(3,1,0,0);
     } else {
         cl->OMSetRenderTargets(2,&rtvs,TRUE,&dsv);

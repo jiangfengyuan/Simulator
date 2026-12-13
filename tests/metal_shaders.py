@@ -11,6 +11,7 @@ def main():
     if ("@shared_math@" in code or '#include "transport.h"' in code or '#include "bounce.h"' in code
             or '#include "reconstruct.h"' in code
             or not all(symbol in code for symbol in ("fragment Pixel tracePS", "fragment Primary primaryPS",
+                                                      "cameraTransport [[function_constant(0)]]",
                                                       "float4 cameraPath(", "float3 pathFilter(", "Irradiance traceLighting("))):
         raise ValueError("Incomplete embedded Metal shader source")
     compiler = ["xcrun", "-sdk", "macosx", "metal"]

@@ -75,7 +75,7 @@ struct Metal final : Device {
     MetalSurfaces active,spare;
     Technique failedScale;
     void bindRays(Pass);
-    Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,visible=nil,primary=nil,resolve=nil,finalPass=nil;
+    Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,visible=nil,primary=nil,camera=nil,resolve=nil,finalPass=nil;
     std::weak_ptr<Comparison> lastProof;
     Tex proof=nil,glyph=nil,shadows=nil;
     Slot frames[3];
@@ -88,7 +88,7 @@ struct Metal final : Device {
     }
     SDL_Surface* render(Frame&,Telemetry&,bool) override;
     void present() override {} // presentDrawable is encoded before commit
-    Pipe pipeline(id<MTLLibrary>,NSString*,NSString*,MTLPixelFormat,bool=false,bool=false,bool=false);
+    Pipe pipeline(id<MTLLibrary>,NSString*,NSString*,MTLPixelFormat,bool=false,bool=false,bool=false,int=-1);
     Tex texture(MTLPixelFormat,int,int,MTLTextureUsage extra=MTLTextureUsageUnknown);
     void targets(Telemetry&);
     void drawModel(Cmd,const Frame&,Telemetry&);
@@ -106,11 +106,18 @@ struct Metal final : Device {
 };
 
 Pipe Metal::pipeline(id<MTLLibrary> lib,NSString* vs,NSString* ps,MTLPixelFormat fmt,
-                     bool z,bool mv,bool alpha) {
+                     bool z,bool mv,bool alpha,int cameraMode) {
     MTLRenderPipelineDescriptor* p=[MTLRenderPipelineDescriptor new];
     p.label=ps?:vs;
     p.vertexFunction=[lib newFunctionWithName:vs];
-    if(ps) p.fragmentFunction=[lib newFunctionWithName:ps];
+    if(cameraMode>=0) {
+        auto constants=[MTLFunctionConstantValues new];
+        bool fromCamera=cameraMode!=0;
+        [constants setConstantValue:&fromCamera type:MTLDataTypeBool atIndex:0];
+        NSError* error=nil;
+        p.fragmentFunction=[lib newFunctionWithName:ps constantValues:constants error:&error];
+        require(p.fragmentFunction!=nil,p.label.UTF8String,error);
+    } else if(ps) p.fragmentFunction=[lib newFunctionWithName:ps];
     require(p.vertexFunction && (!ps || p.fragmentFunction),p.label.UTF8String);
     auto a=p.colorAttachments[0];
     a.pixelFormat=fmt;
@@ -167,14 +174,16 @@ Metal::Metal(SDL_Window* window,Telemetry& meter) {
         auto src=[NSString stringWithUTF8String:metalSource];
         id<MTLLibrary> lib=nil;
         if(@available(macOS 12.0,*)) {
-            if(gpu.supportsRaytracing && gpu.supportsRaytracingFromRender) {
+            if(!SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) &&
+               gpu.supportsRaytracing && gpu.supportsRaytracingFromRender) {
                 opts.preprocessorMacros=@{@"MIMI_METAL_RAYS":@1};
                 lib=[gpu newLibraryWithSource:src options:opts error:&err];
                 if(lib) try {
                     visible=pipeline(lib,@"buildingVS",@"visibilityPS",MTLPixelFormatRG32Uint,true);
-                    trace=pipeline(lib,@"planeVS",@"tracePS",hdrColour,false,true);
+                    trace=pipeline(lib,@"planeVS",@"tracePS",hdrColour,false,true,false,0);
                     c.ray=true;
                     primary=pipeline(lib,@"planeVS",@"primaryPS",MTLPixelFormatRG32Uint,true);
+                    camera=pipeline(lib,@"planeVS",@"tracePS",hdrColour,false,true,false,1);
                     c.fullPath=true;
                 } catch(const std::exception& e) { c.reason=e.what(); }
                 if(!lib && err) c.reason=err.localizedDescription.UTF8String;
@@ -414,7 +423,7 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     [e setFragmentTexture:shadows atIndex:1];
     [e setFragmentBytes:&u length:sizeof(Uniforms) atIndex:1];
     if(rays) {
-        [e setRenderPipelineState:trace];bindRays(e);
+        [e setRenderPipelineState:(scene.resolved.fullPath?camera:trace)];bindRays(e);
         [e setFragmentTexture:depth atIndex:3];[e setFragmentTexture:visibility atIndex:11];
         [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         [e endEncoding];++t.draws;
