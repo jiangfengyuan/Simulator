@@ -40,7 +40,7 @@ void Scene::plan(const Frame& f,Telemetry& t) {
     active=v.clip.w>0 && v.clip.h>0;
     const float k=f.zoom;
     u.layout={2*k/f.outW,-2*k/f.outH,2*f.x/f.outW-1,1-2*f.y/f.outH};
-    t.outputW=f.outW;t.outputH=f.outH;
+    t.outputW=f.outW;t.outputH=f.outH;t.viewportW=t.viewportH=0;
     t.draws=0;t.instances=0;
     if(!active) {
         valid=false;t.internalW=t.internalH=0;t.lighting="二维界面";t.scaler="原生";
@@ -51,7 +51,7 @@ void Scene::plan(const Frame& f,Telemetry& t) {
     active=viewport.w>=2 && viewport.h>=2;
     if(!active) {valid=false;return;}
     t.notes.clear();
-    mode.outW=viewport.w;mode.outH=viewport.h;
+    t.viewportW=mode.outW=viewport.w;t.viewportH=mode.outH=viewport.h;
     resolved=resolveGraphics(p,t,p.inspection?0:controller.update(p,t,valid));
     const auto& q=resolved;
     mode.light=q.light;mode.filter=q.filter;mode.guided=q.guided;mode.upscale=q.upscale;

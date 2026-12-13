@@ -274,13 +274,26 @@ int App::graphicsStudy() {
     auto& t=perf_;
     const auto original=game_->state().revision;
     const int frames=options_.studyFrames,runs=std::max(1,options_.studyRuns);
+    const auto profile=options_.studyProfile.empty()?"standard":options_.studyProfile;
+    const bool extreme=profile=="extreme",rr=profile=="rr";
+    const int filter=profile=="fsr"?3:profile=="xess"?4:profile=="metalfx"?5:
+                     profile=="dlaa" || profile=="dlss-quality" || rr?2:1;
+    if(!t.caps.filters[filter] || (extreme && !t.caps.fullPath) ||
+       (rr && (!t.caps.reconstruction || !t.caps.ray)))
+        throw std::runtime_error("当前硬件或运行库不支持所选测试组合 "+profile);
+    const int scale=profile=="dlss-quality" || filter>=3?4:5;
+    const char* scalers[]={"","时域抗锯齿","DLSS","FSR","XeSS","MetalFX"};
+    std::string scaler=scalers[filter];
+    if(filter==2 && scale==5) scaler+=" · DLAA";
+    else if(filter>1) scaler+=" · 质量";
     std::ostringstream out,raw;
     out<<std::fixed<<std::setprecision(4)
        <<"scenario,run,real_frames,render_fps,frame_p95_ms,frame_p99_ms,low_1_fps,max_ms,over_50ms,"
          "gpu_mean_ms,submit_ms,peak_mib,output_w,output_h,internal_w,internal_h,lighting,scaler,"
          "gpu_setup_ms,gpu_shadow_ms,gpu_shading_ms,gpu_resolve_ms,gpu_compose_ms,gpu_fg_input_ms\n";
     raw<<std::fixed<<std::setprecision(4)
-       <<"scenario,run,frame,interval_ms,gpu_ms,submit_ms,place,internal_w,internal_h,lighting,scaler\n";
+       <<"scenario,run,frame,interval_ms,gpu_ms,submit_ms,place,internal_w,internal_h,lighting,scaler,"
+         "viewport_w,viewport_h,profile,rt_level,pt_level,generated_frames\n";
     struct Shot { const char* name; Place where; int hour,weather,motion; };
     const Shot shots[]={
         {"campus",Place::Campus,2,1,0},{"pan",Place::Campus,2,1,1},
@@ -290,19 +303,28 @@ int App::graphicsStudy() {
         {"enter",Place::Campus,2,1,3}
     };
     map_.building=Facility::Headquarters;map_.room=Room::Director;
-    for(int run=1;run<=runs;++run) for(int light=1;light<=(t.caps.ray?3:1);++light) {
-        p.preset=4;p.detail=2;p.activity=2;p.shadow=4;p.reflections=1;
-        p.light=light;p.priority=0;p.filter=1;p.vsync=0;p.frameGen=1;
-        p.rt=2;p.pt=1;p.sampling=2;p.inspection=true;
+    for(int run=1;run<=runs;++run) for(int pass=rr?2:1;pass<=(t.caps.ray?3:1);++pass) {
+        const int light=extreme?std::min(3,pass+1):pass;
+        const bool full=extreme && pass==3;
+        const char* prefix=extreme?(pass==1?"rt3-":pass==2?"pt2-":"full-"):
+                                   (light==1?"base-":light==2?"rt-":"pt-");
+        p.resetQuality(extreme?5:4);
+        p.detail=extreme?4:2;p.activity=2;p.shadow=4;p.reflections=1;
+        p.light=light;p.priority=0;p.filter=filter;p.vsync=0;p.frameGen=1;
+        p.dlss=filter==2?scale:0;p.scale=filter>=3?scale-1:0;p.rr=rr?2:1;
+        p.rt=extreme?3:2;p.pt=extreme?2:1;p.sampling=extreme?3:2;p.inspection=true;p.fullPath=full;
+        const auto expectedScaler=scaler+(rr?" + RR":"");
+        const char* expectedLight=full?"全路径追踪 · 实验":light==1?"常规光照":light==2?"光线追踪":"路径追踪";
         for(const auto& shot:shots) {
-            const std::string name=std::string(light==1?"base-":light==2?"rt-":"pt-")+shot.name;
+            const std::string name=std::string(prefix)+shot.name;
             p.clock=shot.hour;p.weather=shot.weather;
             inspectionTime_=0;place(shot.where);
-            for(int i=0;i<48;++i) {surface_->beforeInput();drawFrame();}
+            const int warmup=extreme && light==3 && !shot.motion?256:48;
+            for(int i=0;i<warmup;++i) {SDL_PumpEvents();surface_->beforeInput();drawFrame();}
             struct Record {
                 double dt;
                 float gpu,submit;
-                int location,w,h;
+                int location,w,h,viewportW,viewportH;
             };
             std::vector<Record> rows;rows.reserve(frames);
             std::vector<double> times;times.reserve(frames);
@@ -330,9 +352,12 @@ int App::graphicsStudy() {
                 }
                 surface_->beforeInput();drawFrame();
                 const auto now=SDL_GetTicksNS();
-                if(t.presented>1 || t.lighting!=(light==1?"常规光照":light==2?"光线追踪":"路径追踪"))
-                    throw std::runtime_error("帧时间研究发生意外回退或插帧");
-                rows.push_back({(now-before)*1.e-6,t.gpuTime,t.submitTime,int(map_.where),t.internalW,t.internalH});
+                if(t.presented!=1 || t.lighting!=expectedLight || t.scaler!=expectedScaler ||
+                   t.rtLevel!=p.rt || t.ptLevel!=p.pt || (scale==5 &&
+                   (t.internalW!=t.viewportW || t.internalH!=t.viewportH)))
+                    throw std::runtime_error("帧时间研究发生意外回退或插帧 "+name+" "+t.lighting+" "+t.scaler+" "+t.notes);
+                rows.push_back({(now-before)*1.e-6,t.gpuTime,t.submitTime,int(map_.where),
+                                t.internalW,t.internalH,t.viewportW,t.viewportH});
                 before=now;
                 times.push_back(rows.back().dt);
                 gpu+=t.gpuTime;submit+=t.submitTime;peak=std::max(peak,double(t.caps.usedMiB));
@@ -356,7 +381,8 @@ int App::graphicsStudy() {
             for(int j=0;j<frames;++j) {
                 const auto& a=rows[j];
                 raw<<name<<','<<run<<','<<j<<','<<a.dt<<','<<a.gpu<<','<<a.submit<<','<<a.location<<','
-                   <<a.w<<','<<a.h<<','<<t.lighting<<','<<t.scaler<<'\n';
+                   <<a.w<<','<<a.h<<','<<t.lighting<<','<<t.scaler<<','<<a.viewportW<<','<<a.viewportH<<','
+                   <<profile<<','<<p.rt<<','<<p.pt<<",0\n";
             }
             if(game_->state().revision!=original || game_->state().week!=1 || game_->desk().cash!=120000)
                 throw std::runtime_error("采样不应改变经营数据");

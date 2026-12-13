@@ -36,6 +36,7 @@ struct Options {
     bool compatibility = false;
     bool graphicsCheck = false, calibrate = false, qualityMatrix = false;
     int studyFrames = 0,studyRuns = 0;
+    std::string studyProfile;
     bool acceptance = false;
     bool direct = false;
 };

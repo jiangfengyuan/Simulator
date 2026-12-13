@@ -24,6 +24,13 @@ int main() {
     CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--study-runs","3"})
           && parsed.studyFrames==600 && parsed.studyRuns==3);
     CHECK(!parse({"gui","--study-frames","600"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-profile","dlaa"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--compat"}));
+    CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile","invalid"}));
+    for(const auto* v:{"standard","dlaa","extreme","dlss-quality","fsr","xess","metalfx","rr"}) {
+        CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile",v}));
+        CHECK(parsed.studyProfile==v);
+    }
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-runs","2"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","59"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--study-runs","6"}));

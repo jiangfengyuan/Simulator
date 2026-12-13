@@ -58,7 +58,12 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
         } else if (arg == "--preferences") options.preferencePath = value;
         else if (arg == "--import") options.importPath = value;
         else if (arg == "--output-dir") options.outputDirectory = value;
-        else {
+        else if (arg == "--study-profile") {
+            if (value!="standard" && value!="dlaa" && value!="extreme" && value!="dlss-quality" &&
+                value!="fsr" && value!="xess" && value!="metalfx" && value!="rr")
+                return fail("--study-profile 支持 standard、dlaa、extreme、dlss-quality、fsr、xess、metalfx 或 rr。");
+            options.studyProfile=value;
+        } else {
             long long number;
             if (!parseInteger(value, number)) return fail(arg + " 需要有效的整数。");
             if (arg == "--expect-cash") {
@@ -87,7 +92,8 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
             else return fail("未知选项或数值超出范围 " + arg);
         }
     }
-    if((options.studyFrames && !options.graphicsCheck) || (options.studyRuns && !options.studyFrames))
+    if((options.studyFrames && (!options.graphicsCheck || options.compatibility)) ||
+       ((options.studyRuns || !options.studyProfile.empty()) && !options.studyFrames))
         return fail("帧时间研究需要 --graphics-check --study-frames 60–3600，可选 --study-runs 1–5。");
     if(options.qualityMatrix && (!options.graphicsCheck || options.calibrate || options.studyFrames || options.compatibility))
         return fail("独立画质对照需要 --graphics-check --quality-matrix。");

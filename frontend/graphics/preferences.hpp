@@ -76,7 +76,7 @@ struct Telemetry {
     std::string lighting="常规光照",scaler="原生",generation="关",notes;
     float submitTime=0; // CPU time recording, waiting and presenting (not GPU time).
     float renderFps=0,displayFps=0,cpuTime=0,gpuTime=0,p95=0,low=0;
-    int outputW=0,outputH=0,internalW=0,internalH=0,draws=0,instances=0;
+    int outputW=0,outputH=0,viewportW=0,viewportH=0,internalW=0,internalH=0,draws=0,instances=0;
     // Adjacent timestamps on the direct queue, independent of SDK Present.
     using PhaseTimes=std::array<float,6>;
     PhaseTimes phases{};
