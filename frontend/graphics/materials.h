@@ -239,10 +239,10 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
     } else if(id==13u) {
         // The felt and upholstery carry a subtle twill. Fade the weave
         // below pixel size instead of letting it sparkle during a pan.
-        float thread=sin((uv.x+uv.y)*8.1f)*sin((uv.x-uv.y)*13.1f);
+        float weave=sin((uv.x+uv.y)*8.1f)*sin((uv.x-uv.y)*13.1f);
         float width=d.surface.x>1.5f?saturate(1.12f-footprint*3.4f):0.0f;
-        base*=1+.13*fine+.105f*thread*width;
-        rough=.91-.038f*width*thread;
+        base*=1+.13*fine+.105f*weave*width;
+        rough=.91-.038f*width*weave;
     } else if(id==24u) {
         float2 delta=p.yz-float2(-5,44);
         float2 shortArm=d.dial.xy*clamp(dot(delta,d.dial.xy),0.0f,3.99f);
