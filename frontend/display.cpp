@@ -273,6 +273,8 @@ void App::settingsDialog() {
             choose("DLSS 模式",p.dlss,{"自动","超级性能","性能","平衡","质量","DLAA"});
             choose("DLSS 光线重建",p.rr,{"自动","关闭","开启"},[&](int i){return i!=2||cap.reconstruction;});
             tip("DLAA 使用沙盘原生像素。光线重建依赖 DLSS 和光追照明，在原生分辨率下开销较高。");
+            if(preview.guided && preview.upscale==5)
+                tip("DLAA + 光线重建负载较高。可用「画面对比」比较关闭光线重建或改用 DLSS 质量档的耗时。",Brass);
             if(p.rr==2 && !preview.guided) tip("光线重建暂未生效，请在照明方式中选择光追或路径追踪。",Brass);
         }
         if(p.filter>=3 || (!p.filter && !cap.filters[2]))

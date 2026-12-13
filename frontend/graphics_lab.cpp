@@ -14,6 +14,12 @@ std::string number(float value) {
     std::snprintf(s,sizeof(s),"%.1f",double(value));
     return s;
 }
+std::string timeLabel(float ms) {
+    if(ms<0) return "—";
+    char label[32];
+    std::snprintf(label,sizeof(label),ms<1?"%.2f ms":"%.1f ms",double(ms));
+    return label;
+}
 const char* const legs[]={"晴日园区","城市交通","雨后街道","夜间灯光","经理办公室","缩放与进楼"};
 float clamp(float v,float lo,float hi) {return std::max(lo,std::min(hi,v));}
 }
@@ -21,7 +27,10 @@ float clamp(float v,float lo,float hi) {return std::max(lo,std::min(hi,v));}
 void App::startInspection(bool detection) {
     auto& e=editor_;
     if(!surface_->native()) return;
-    e.end();e.message.clear();e.stats={};e.scene=surface_->lastView();
+    // A recommendation must be checked from the player's original camera,
+    // not the last stop of the calibration tour.
+    if(e.stage!=Stage::Results) e.origin=surface_->lastView();
+    e.end();e.message.clear();e.stats={};e.scene=e.origin;
     if(e.scene.clip.w<2 || e.scene.clip.h<2 || detection) {
         const float w=mapWidth(),h=bottom()-top();
         e.scene.clip={0,top(),w,h};
@@ -73,9 +82,16 @@ bool App::inspectionFrame() {
         if(e.side==5) {
             const Place route[]={Place::Campus,Place::Building,Place::Department,Place::Desk,Place::Campus};
             view.map.where=route[std::min(4,int(elapsed/2))];
-            const float k=.22f*(1-std::cos(elapsed*3.14159265f));
-            view.area.x-=view.area.w*k*.5f;view.area.y-=view.area.h*k*.5f;
-            view.area.w*=1+k;view.area.h*=1+k;
+            if(view.map.where==Place::Desk) {
+                // Match App::office including the full-width lighting target.
+                const float w=std::min(W(),H()*2.25f),h=std::min(w*.61f,bottom()-top());
+                view.clip={0,top(),W(),bottom()-top()};
+                view.area={(W()-w)*.5f,top()+(bottom()-top()-h)*.6f,w,h};
+            } else {
+                const float k=.22f*(1-std::cos(elapsed*3.14159265f));
+                view.area.x-=view.area.w*k*.5f;view.area.y-=view.area.h*k*.5f;
+                view.area.w*=1+k;view.area.h*=1+k;
+            }
         }
         // Measure one stable candidate. Dynamic resolution would otherwise
         // silently mix different costs in each percentile.
@@ -108,7 +124,15 @@ bool App::inspectionFrame() {
     }
     if(e.frame>=warm && !done) {
         e.intervals.push_back(double(end-e.last)*1.e-6);
-        e.gpu+=perf_.gpuTime;e.peak=std::max(e.peak,perf_.caps.usedMiB);
+        if(perf_.gpuTime>0) {e.gpu+=perf_.gpuTime;++e.gpuCount;}
+        if(perf_.phaseTimesValid) {
+            // Adjacent, non-overlapping queue timestamps. Leave these blank
+            // on backends exposing only a completed command buffer duration.
+            e.shade+=perf_.phases[1]+perf_.phases[2];
+            e.resolve+=perf_.phases[3];
+            ++e.phaseCount;
+        }
+        e.peak=std::max(e.peak,perf_.caps.usedMiB);
     }
     e.last=end;++e.frame;
     if(!done) return true;
@@ -122,10 +146,18 @@ bool App::inspectionFrame() {
     double slow=0;
     for(std::size_t i=count-tail;i<count;++i) slow+=e.intervals[i];
     result.low=slow>0?float(tail*1000./slow):0;
-    result.fps=float(count*1000./duration);result.ms=float(e.gpu/count);
+    result.fps=float(count*1000./duration);
+    if(e.gpuCount) result.ms=float(e.gpu/e.gpuCount);
+    if(e.phaseCount) {
+        result.shade=float(e.shade/e.phaseCount);
+        result.resolve=float(e.resolve/e.phaseCount);
+    }
+    result.target=p.budget(perf_.lightingMode);
     result.p95=float(e.intervals[std::size_t(std::ceil(count*.95))-1]);
     result.memory=e.peak;result.width=perf_.internalW;result.height=perf_.internalH;
     result.lighting=perf_.lighting;result.scaler=perf_.scaler;
+    if(perf_.lightingMode==2) result.lighting+=perf_.rtLevel==3?" 极致":perf_.rtLevel==2?" 高":" 标准";
+    if(perf_.lightingMode==3 && !p.fullPath) result.lighting+=perf_.ptLevel==2?" Ultra":" 标准";
     e.resetLeg();
     if(++e.side==total) {
         e.stage=test?Stage::Results:Stage::Inspect;
@@ -166,18 +198,51 @@ void App::comparisonDialog() {
     auto& e=editor_;auto& r=*renderer_;
     const float box=W()*.5f;
     r.rectangle(0,0,W(),H(),Night);
+    const auto budget=[](const gfx::RunSummary& d){return 1000.f/std::max(1,d.target);};
+    // Both sides share one millisecond scale. The white tick is the target
+    // frame time on that side, independent of the frame-generation ratio.
+    const float span=1.04f*std::max({budget(e.stats[0]),budget(e.stats[1]),e.stats[0].ms,e.stats[1].ms});
+    r.rectangle(box-1,15,1,96,alpha(Dim,104));
     for(int i=0;i<2;++i) {
         const auto& d=e.stats[i];
         const float x=i*box+22,w=box-44;
-        r.label(std::string(i?"B   待应用   ":"A   当前   ")+d.lighting+"  ·  "+d.scaler,x,25,w,16,
-                i?Honey:Mint,Align::Left,true);
-        r.label(number(d.fps)+" FPS    GPU "+number(d.ms)+" ms    P95 "+number(d.p95)+" ms",
-                x,52,w,14,White);
-        r.label(std::to_string(d.width)+" × "+std::to_string(d.height)+"    "+number(d.memory)+" MiB",x,76,w,13,Dim);
+        const float limit=budget(d);
+        r.label(std::string(i?"B   待应用   ":"A   当前   ")+d.lighting+"  ·  "+d.scaler,
+                x,18,w*.74f,16,i?Honey:Mint,Align::Left,true);
+        r.label(std::to_string(d.width)+" × "+std::to_string(d.height),x+w*.75f,18,w*.25f,13,Dim,Align::Right);
+        r.label(number(d.fps)+" FPS    1% 低帧  "+number(d.low)+"    P95  "+timeLabel(d.p95),
+                x,45,w*.74f,14,White);
+        if(d.memory>=0) r.label(number(d.memory)+" MiB",x+w*.75f,45,w*.25f,13,Dim,Align::Right);
+        const bool split=d.shade>=0 && d.resolve>=0;
+        const float k=w/span;
+        r.label("GPU  "+timeLabel(d.ms),x,71,w*.29f,14,White,Align::Left,true);
+        if(split) {
+            r.label("光照  "+timeLabel(d.shade),x+w*.31f,71,w*.27f,13,Mint);
+            r.label("重建  "+timeLabel(d.resolve),x+w*.6f,71,w*.25f,13,Honey);
+        }
+        r.label(std::to_string(d.target)+" FPS",x+w*.85f,71,w*.15f,13,Dim,Align::Right);
+        r.rectangle(x,90,w,6,alpha(Dim,56));
+        if(d.ms>0) {
+            r.rectangle(x,90,d.ms*k,6,Dim);
+            if(split) {
+                r.rectangle(x,90,k*d.shade,6,Mint);
+                r.rectangle(x+k*d.shade,90,k*d.resolve,6,Honey);
+            }
+        }
+        r.rectangle(x+k*limit-1,85,2,16,White);
+        r.label("目标  "+timeLabel(limit),x,111,w,12,Dim,Align::Right);
+        const auto& a=e.stats[0];
+        if(i && a.ms>0 && d.ms>0) {
+            const float change=d.ms-a.ms;
+            const std::string sign=change<0?"减少 ":"增加 ";
+            r.label(std::abs(change)<.005f?"两侧 GPU 耗时相近":"相对 A  ·  GPU 耗时"+sign+timeLabel(std::abs(change)),
+                    x,111,w*.68f,12,change<=0?Mint:Honey);
+        } else r.label("真实渲染帧   ·   插帧关闭",x,111,w*.68f,12,Dim);
     }
-    const float scale=std::min((W()-36)/e.proof->w,(H()-178)/e.proof->h);
+    const float space=H()-212;
+    const float scale=std::min((W()-36)/e.proof->w,space/e.proof->h);
     const float w=e.proof->w*scale,h=e.proof->h*scale;
-    e.image={(W()-w)/2,93+(H()-178-h)/2,w,h};
+    e.image={(W()-w)/2,127+(space-h)/2,w,h};
     const auto a=e.image;const float mid=a.x+a.w*e.split;
     surface_->compare(e.proof,a,e.split,e.zoom,e.cx,e.cy);
     r.rectangle(mid-2,a.y,4,h,alpha(Night,140));r.rectangle(mid-1,a.y,2,h,Honey);
@@ -208,7 +273,7 @@ void App::detectionDialog() {
         cell(number(d.fps)+" FPS",cy,.22f,.19f,Teal,true);
         if(!compact) cell("1% 低帧  "+number(d.low),cy,.41f,.19f,Muted);
         cell("P95  "+number(d.p95)+" ms",cy,compact?.41f:.60f,compact?.29f:.20f,Ink);
-        cell("GPU  "+number(d.ms)+" ms",cy,compact?.70f:.80f,compact?.30f:.20f,Muted);
+        cell("GPU  "+timeLabel(d.ms),cy,compact?.70f:.80f,compact?.30f:.20f,Muted);
     }
     const bool manual=e.draft.preset!=0;
     const float bottom=a.y+a.h;

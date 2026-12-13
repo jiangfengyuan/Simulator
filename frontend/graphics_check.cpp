@@ -32,7 +32,9 @@ int App::graphicsCheck() {
         p.filter=perf_.caps.filters[2]?2:1;p.light=perf_.caps.ray?3:1;p.pt=1;
         if(p.filter==2) p.dlss=5;
         const auto initial=p.qualityKey();
-        place(Place::Campus);drawFrame();showDialog(Dialog::Settings);
+        place(Place::Desk);drawFrame();
+        const auto before=surface_->lastView();
+        showDialog(Dialog::Settings);
         startInspection(true);
         while(editor_.running()) {
             SDL_PumpEvents();surface_->beforeInput();drawFrame();
@@ -53,6 +55,9 @@ int App::graphicsCheck() {
         if(editor_.stage!=gfx::DisplayEditor::Stage::Inspect || p.qualityKey()!=initial ||
            expected.qualityKey()!=editor_.draft.qualityKey())
             throw std::runtime_error("对比推荐覆盖了手动项目或直接应用了设置");
+        if(editor_.scene.map.where!=Place::Desk || editor_.scene.clip.w!=before.clip.w ||
+           editor_.scene.time!=before.time || editor_.scene.area.h!=before.area.h)
+            throw std::runtime_error("实测后未恢复原来的办公桌机位");
         capture("recommendation-pair");drawFrame();
         activate("应用设置");
         if(expected.qualityKey()!=p.qualityKey() || game_->state().revision!=revision)
@@ -259,6 +264,12 @@ int App::graphicsCheck() {
                editor_.stats[0].lighting==editor_.stats[1].lighting ||
                editor_.stats[0].fps<=0 || editor_.stats[1].fps<=0 || p.qualityKey()!=origin)
                 throw std::runtime_error("冻结对比失败或更改了玩家设置");
+            for(int side=0;side<2;++side) {
+                const auto& stats=editor_.stats[side];
+                if(stats.low<=0 || stats.p95<=0 || stats.target!=p.budget(side?3:1) ||
+                   (t.phaseTimesValid && (stats.shade<=0 || stats.resolve<0 || stats.shade+stats.resolve>stats.ms+.05f)))
+                    throw std::runtime_error("画面对比的帧时间或 GPU 分项不一致");
+            }
             capture("quality-pair");drawFrame();
             editor_.split=.27f;editor_.zoom=2;capture("quality-zoom");drawFrame();
             activate("还原");
