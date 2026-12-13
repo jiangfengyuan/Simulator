@@ -39,6 +39,18 @@ int main() {
         GraphicsCapabilities mac;
         mac.memoryMiB=5200;mac.usedMiB=805;
         assert(canKeepSurfaces(mac,a,b) && geometryAllowance(mac)==(64ull<<20));
+        assert(canKeepReconstruction(mac,a,b) && !a.sameReconstruction(b));
+        auto next=a;
+        next.light=3;next.shadow=768;
+        assert(next.sameReconstruction(a) && !canKeepReconstruction(mac,a,next));
+        next.filter=3;
+        assert(!next.sameReconstruction(a) && !canKeepReconstruction(mac,next,b));
+        next=a;next.upscale=4;
+        assert(!next.sameReconstruction(a) && !canKeepReconstruction(mac,next,b));
+        next=a;next.guided=true;
+        assert(!next.sameReconstruction(a) && !canKeepReconstruction(mac,next,b));
+        next=a;next.outH=1600;
+        assert(!next.sameReconstruction(a) && !canKeepReconstruction(mac,next,b));
         mac.memoryMiB=14000;
         assert(geometryAllowance(mac)==(192ull<<20));
         b.guided=true;b.outH=b.height=2160;

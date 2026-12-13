@@ -27,7 +27,12 @@ public:
     bool generating(const Frame&,const Scene&,Telemetry&);
     void tag(ID3D12GraphicsCommandList*,Images,const Scene&,Telemetry&);
     void plan(Scene&,Telemetry&);
-    void configure(Scene&,Telemetry&);
+    // resume only selects an already initialized context. The remaining
+    // lifecycle methods must be called with the direct queue drained.
+    bool resume(const Technique&);
+    bool hasSpare() const;
+    void discardSpare();
+    void configure(Scene&,Telemetry&,bool keepPrevious);
     bool upscale(ID3D12GraphicsCommandList*,Images,const Scene&,Telemetry&);
 private:
     struct Impl;

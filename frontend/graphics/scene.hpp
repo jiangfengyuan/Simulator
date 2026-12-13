@@ -20,6 +20,9 @@ struct Technique {
     bool sameSize(const Technique& b) const {
         return width==b.width && height==b.height && outW==b.outW && outH==b.outH;
     }
+    bool sameReconstruction(const Technique& b) const {
+        return filter>1 && filter==b.filter && upscale==b.upscale && guided==b.guided && sameSize(b);
+    }
     bool sameMetalTargets(const Technique& b) const {
         return sameSize(b) && filter==b.filter && (light>1)==(b.light>1);
     }
@@ -39,6 +42,13 @@ inline bool canKeepSurfaces(const GraphicsCapabilities& caps,const Technique& ac
     const auto largest=std::max(active.targetBytes(),requested.targetBytes());
     return caps.memoryMiB>=4800 && caps.usedMiB>=0 && caps.usedMiB<caps.memoryMiB*.72f &&
            largest<(448ull<<20) && caps.usedMiB+float(requested.targetBytes())/1048576.f<caps.memoryMiB*.8f;
+}
+inline bool canKeepReconstruction(const GraphicsCapabilities& caps,const Technique& a,const Technique& b) {
+    // The desk expands horizontally. Treat a new monitor, SDK, preset or
+    // guide layout as a cold start and release the now-obsolete contexts.
+    return a.filter>1 && a.filter==b.filter && a.upscale==b.upscale && a.guided==b.guided &&
+           a.outH==b.outH && a.outW!=b.outW && canKeepSurfaces(caps,a,b) &&
+           (!a.guided || caps.memoryMiB>=8500);
 }
 class Scene {
 public:

@@ -189,6 +189,15 @@ int App::graphicsCheck() {
                     p.multiplier=2;
                     for(int j=0;j<6;++j) drawFrame();
                 }
+                // The second reconstruction view must still send frame
+                // generation tags and constants to the presentation view.
+                const auto reconstruction=t.scaler;
+                for(const auto placeId:{Place::Desk,Place::Campus,Place::Desk,Place::Campus}) {
+                    place(placeId);
+                    for(int j=0;j<12;++j) {surface_->beforeInput();drawFrame();}
+                    if(!t.caps.filters[i] || !t.caps.generators[i] || t.scaler!=reconstruction)
+                        throw std::runtime_error("切换办公桌后重建或帧生成不可用 "+t.notes);
+                }
                 // Switch away from the viewport and enter an interior with
                 // frame generation requested. Neither presentation path owns
                 // any business state.

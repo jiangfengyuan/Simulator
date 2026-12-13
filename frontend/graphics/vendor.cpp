@@ -85,7 +85,10 @@ struct Nvidia {
     std::wstring path=sdkDirectory(L"nvidia");
     const wchar_t* search=path.c_str();
     bool ready=false,reflex=false;
+    // Frame generation belongs to viewport 0 even when the secondary
+    // reconstruction context handles the expanded desk.
     sl::ViewportHandle view{0};
+    uint resolveIndex=0;
     sl::FrameToken* token=nullptr;
     sl::DLSSOptions options;
     uint serial=0;
@@ -95,7 +98,7 @@ struct Nvidia {
     sl::DLSSGState state;
     SL_FUN_DECL(slInit);SL_FUN_DECL(slShutdown);SL_FUN_DECL(slSetD3DDevice);
     SL_FUN_DECL(slSetTagForFrame);SL_FUN_DECL(slGetNewFrameToken);
-    SL_FUN_DECL(slUpgradeInterface);SL_FUN_DECL(slEvaluateFeature);
+    SL_FUN_DECL(slUpgradeInterface);SL_FUN_DECL(slEvaluateFeature);SL_FUN_DECL(slFreeResources);
     SL_FUN_DECL(slIsFeatureSupported);SL_FUN_DECL(slSetConstants);SL_FUN_DECL(slGetFeatureFunction);
     SL_FUN_DECL(slDLSSGetOptimalSettings);SL_FUN_DECL(slDLSSSetOptions);
     SL_FUN_DECL(slReflexSetOptions);SL_FUN_DECL(slReflexSleep);SL_FUN_DECL(slPCLSetMarker);
@@ -111,7 +114,7 @@ struct Nvidia {
         if(!lease.owner || !lib.open(path,L"sl.interposer.dll")) return;
 #define IMPORT(fn) if(!lib.load(#fn,fn)) return
         IMPORT(slInit);IMPORT(slShutdown);IMPORT(slSetD3DDevice);IMPORT(slSetTagForFrame);
-        IMPORT(slGetNewFrameToken);IMPORT(slUpgradeInterface);IMPORT(slEvaluateFeature);
+        IMPORT(slGetNewFrameToken);IMPORT(slUpgradeInterface);IMPORT(slEvaluateFeature);IMPORT(slFreeResources);
         IMPORT(slIsFeatureSupported);IMPORT(slSetConstants);IMPORT(slGetFeatureFunction);
 #undef IMPORT
         sl::Preferences p{};
@@ -225,7 +228,7 @@ struct Nvidia {
             {&mv,sl::kBufferTypeMotionVectors,sl::eValidUntilPresent,&input},
             {&hudless,sl::kBufferTypeHUDLessColor,sl::eValidUntilPresent,&full},
             {&ui,sl::kBufferTypeUIColorAndAlpha,sl::eValidUntilPresent,&full}};
-        auto r=s.mode.filter==2?ok:slSetConstants(constants(s),*token,view);
+        auto r=s.mode.filter==2 && !resolveIndex?ok:slSetConstants(constants(s),*token,view);
         if(r==ok) r=slSetTagForFrame(*token,view,tags,UINT(std::size(tags)),cl);
         if(r!=ok) t.notes+="DLSS-G 标记失败 "+std::to_string(int(r));
     }
@@ -286,7 +289,8 @@ struct Nvidia {
         else t.notes+="Reflex 设置未生效。";
     }
     int configure(Scene& s,Telemetry& stats) {
-        Result code=slDLSSSetOptions(view,options);
+        const sl::ViewportHandle viewport{resolveIndex};
+        Result code=slDLSSSetOptions(viewport,options);
         if(code!=ok || !slDLSSDSetOptions) return int(code);
         sl::DLSSDOptions rr{};
         rr.mode=s.mode.guided?options.mode:sl::DLSSMode::eOff;
@@ -302,7 +306,7 @@ struct Nvidia {
         inv[1]={up.x,up.y,up.z,0};
         inv[2]={front.x,front.y,front.z,0};
         inv[3]={-3600.01f*front.x,-3600.01f*front.y,-3600.01f*front.z,1};
-        code=slDLSSDSetOptions(view,rr);
+        code=slDLSSDSetOptions(viewport,rr);
         if(code!=ok && s.mode.guided) {
             stats.caps.reconstruction=false;
             stats.notes="光线重建不可用 "+std::to_string(int(code));
@@ -312,6 +316,7 @@ struct Nvidia {
     }
     int run(ID3D12GraphicsCommandList* cl,Images image,const Scene& s) {
         if(!token) return -1;
+        const sl::ViewportHandle viewport{resolveIndex};
         sl::Resource colour{sl::ResourceType::eTex2d,image.colour,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE};
         sl::Resource depth{sl::ResourceType::eTex2d,image.depth,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE};
         sl::Resource velocity{sl::ResourceType::eTex2d,image.velocity,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE};
@@ -321,9 +326,9 @@ struct Nvidia {
             {&depth,sl::kBufferTypeDepth,sl::eValidUntilEvaluate},
             {&velocity,sl::kBufferTypeMotionVectors,sl::eValidUntilEvaluate},
             {&output,sl::kBufferTypeScalingOutputColor,sl::eValidUntilEvaluate}};
-        Result r=slSetConstants(constants(s),*token,view);
-        if(r==ok) r=slSetTagForFrame(*token,view,tags,UINT(std::size(tags)),cl);
-        const sl::BaseStructure* inputs[]={&view};
+        Result r=slSetConstants(constants(s),*token,viewport);
+        if(r==ok) r=slSetTagForFrame(*token,viewport,tags,UINT(std::size(tags)),cl);
+        const sl::BaseStructure* inputs[]={&viewport};
         sl::Resource guides[4]{};
         if(s.mode.guided && r==ok) {
             for(int k=0;k<4;++k) {
@@ -335,7 +340,7 @@ struct Nvidia {
                 {&guides[1],sl::kBufferTypeSpecularAlbedo,sl::eValidUntilEvaluate},
                 {&guides[2],sl::kBufferTypeNormalRoughness,sl::eValidUntilEvaluate},
                 {&guides[3],sl::kBufferTypeSpecularHitDistance,sl::eValidUntilEvaluate}};
-            r=slSetTagForFrame(*token,view,g,4,cl);
+            r=slSetTagForFrame(*token,viewport,g,4,cl);
         }
         if(r==ok) r=slEvaluateFeature(s.mode.guided?sl::kFeatureDLSS_RR:sl::kFeatureDLSS,*token,inputs,1,cl);
         return int(r);
@@ -347,16 +352,17 @@ struct Nvidia {
 struct Amd {
     Library loader;
     ffxFunctions api{};
-    ffxContext context=nullptr;
+    ffxContext contexts[2]{};
+    int index=0;
     bool init() {
         if(!loader.open(sdkDirectory(L"amd"),L"amd_fidelityfx_loader_dx12.dll")) return false;
         ffxLoadFunctions(&api,loader.dll);
         return api.CreateContext && api.DestroyContext && api.Dispatch;
     }
-    void close() {if(context) api.DestroyContext(&context,nullptr);context=nullptr;}
-    ~Amd() {close();}
+    void close(int i) {if(contexts[i]) api.DestroyContext(&contexts[i],nullptr);contexts[i]=nullptr;}
+    ~Amd() {close(0);close(1);}
     int configure(ID3D12Device* device,UINT width,UINT height) {
-        close();
+        close(index);
         ffxCreateBackendDX12Desc d3d{};
         d3d.header.type=FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
         d3d.device=device;
@@ -369,7 +375,7 @@ struct Amd {
         desc.header.pNext=&d3d.header;
         desc.flags=FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE|FFX_UPSCALE_ENABLE_AUTO_EXPOSURE;
         desc.maxRenderSize={width,height};desc.maxUpscaleSize={width,height};
-        return int(api.CreateContext(&context,&desc.header,nullptr));
+        return int(api.CreateContext(&contexts[index],&desc.header,nullptr));
     }
     int run(ID3D12GraphicsCommandList* cl,Images image,const Scene& s,float dt) {
         ffxDispatchDescUpscale pass{};
@@ -387,7 +393,7 @@ struct Amd {
         pass.reset=s.reset;
         pass.cameraNear=.01f;pass.cameraFar=7200.01f;
         pass.cameraFovAngleVertical=1.0472f;pass.viewSpaceToMetersFactor=.2f;
-        return int(api.Dispatch(&context,&pass.header));
+        return int(api.Dispatch(&contexts[index],&pass.header));
     }
 };
 #endif
@@ -399,17 +405,27 @@ struct Intel {
     decltype(&xessD3D12Init) initialize=nullptr;
     decltype(&xessD3D12Execute) execute=nullptr;
     decltype(&xessDestroyContext) destroy=nullptr;
-    xess_context_handle_t context=nullptr;
+    xess_context_handle_t contexts[2]{};
+    int index=0;
     xess_d3d12_init_params_t settings{};
     bool init(ID3D12Device* device) {
         if(!library.open(sdkDirectory(L"intel"),L"libxess.dll") ||
            !library.load("xessD3D12CreateContext",create) || !library.load("xessGetInputResolution",resolution) ||
            !library.load("xessD3D12Init",initialize) || !library.load("xessD3D12Execute",execute) ||
            !library.load("xessDestroyContext",destroy)) return false;
-        return create(device,&context)>=0 && context;
+        return ensure(device,0);
     }
-    ~Intel() {if(context) destroy(context);}
-    void plan(Scene& s,Telemetry& t) {
+    bool ensure(ID3D12Device* device,int i) {
+        return contexts[i] || (create(device,&contexts[i])>=0 && contexts[i]);
+    }
+    void close(int i) {if(contexts[i]) destroy(contexts[i]);contexts[i]=nullptr;}
+    ~Intel() {close(0);close(1);}
+    int configure(ID3D12Device* device) {
+        if(!ensure(device,index)) return -1;
+        return std::min(0,int(initialize(contexts[index],&settings)));
+    }
+    void plan(ID3D12Device* device,Scene& s,Telemetry& t) {
+        if(!ensure(device,index)) {fallback(s,t,-1);return;}
         auto& m=s.mode;
         settings.outputResolution={UINT(m.outW),UINT(m.outH)};
         const xess_quality_settings_t qualities[]={XESS_QUALITY_SETTING_AA,XESS_QUALITY_SETTING_ULTRA_PERFORMANCE,
@@ -417,7 +433,7 @@ struct Intel {
         settings.qualitySetting=qualities[m.upscale];
         settings.initFlags=XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE;
         xess_2d_t size{};
-        auto result=resolution(context,&settings.outputResolution,settings.qualitySetting,&size);
+        auto result=resolution(contexts[index],&settings.outputResolution,settings.qualitySetting,&size);
         if(result<0 || !size.x || !size.y) {fallback(s,t,int(result));return;}
         m.width=int(size.x);m.height=int(size.y);
     }
@@ -428,7 +444,7 @@ struct Intel {
         data.jitterOffsetX=s.u.temporal.x;data.jitterOffsetY=-s.u.temporal.y;
         data.exposureScale=1;data.resetHistory=s.reset;
         data.inputWidth=s.mode.width;data.inputHeight=s.mode.height;
-        return std::min(0,int(execute(context,cl,&data)));
+        return std::min(0,int(execute(contexts[index],cl,&data)));
     }
 };
 #endif
@@ -447,6 +463,35 @@ struct Vendor::Impl {
 #ifdef MIMI_INTEL
     Intel intel;
 #endif
+    int current=0;
+    Technique shape[2]{};
+    void select(int i) {
+        current=i;
+#ifdef MIMI_NV
+        nv.resolveIndex=uint(i);
+#endif
+#ifdef MIMI_AMD
+        amd.index=i;
+#endif
+#ifdef MIMI_INTEL
+        intel.index=i;
+#endif
+    }
+    void close(int i) {
+        const auto& m=shape[i];
+        if(m.filter==1) return;
+#ifdef MIMI_NV
+        if(m.filter==2)
+            nv.slFreeResources(m.guided?sl::kFeatureDLSS_RR:sl::kFeatureDLSS,sl::ViewportHandle{i});
+#endif
+#ifdef MIMI_AMD
+        if(m.filter==3) amd.close(i);
+#endif
+#ifdef MIMI_INTEL
+        if(m.filter==4) intel.close(i);
+#endif
+        shape[i]={};
+    }
 };
 Vendor::Vendor():impl(new Impl()) {}
 Vendor::~Vendor() {
@@ -600,35 +645,53 @@ void Vendor::plan(Scene& scene,Telemetry& stats) {
     if(scene.mode.filter==2) impl->nv.plan(scene,stats);
 #endif
 #ifdef MIMI_INTEL
-    if(scene.mode.filter==4) impl->intel.plan(scene,stats);
+    if(scene.mode.filter==4) impl->intel.plan(impl->device,scene,stats);
 #endif
 }
-void Vendor::configure(Scene& scene,Telemetry& t) {
-#if !defined(MIMI_NV) && !defined(MIMI_AMD) && !defined(MIMI_INTEL)
-    (void)scene;(void)t;
-#else
+bool Vendor::hasSpare() const {return impl->shape[1-impl->current].filter>1;}
+void Vendor::discardSpare() {impl->close(1-impl->current);}
+bool Vendor::resume(const Technique& request) {
+    const int other=1-impl->current;
+    if(!impl->shape[other].sameReconstruction(request)) return false;
+    // The new camera is a cut. Constants and reset flags are still sent on
+    // every dispatch, so no old colour or motion history crosses that cut.
+    impl->select(other);
+    return true;
+}
+void Vendor::configure(Scene& scene,Telemetry& t,bool keepPrevious) {
+    auto& p=*impl;
     const auto& m=scene.mode;
-    int result=0;
-    (void)t;
-#ifdef MIMI_AMD
-    impl->amd.close();
-#endif
-    // With no optional libraries only the built-in temporal resolve is available.
-    switch(m.filter) {
-        case 1:break;
+    discardSpare();
+    if(keepPrevious && p.shape[p.current].filter==m.filter) p.select(1-p.current);
+    else p.close(p.current);
+    if(m.filter==1) return;
+    auto create=[&]() -> int {
 #ifdef MIMI_NV
-        case 2: result=impl->nv.configure(scene,t);break;
+        if(m.filter==2) return p.nv.configure(scene,t);
 #endif
 #ifdef MIMI_AMD
-        case 3: result=impl->amd.configure(impl->device,m.outW,m.outH);break;
+        if(m.filter==3) return p.amd.configure(p.device,m.outW,m.outH);
 #endif
 #ifdef MIMI_INTEL
-        case 4: result=std::min(0,int(impl->intel.initialize(impl->intel.context,&impl->intel.settings)));break;
+        if(m.filter==4) return p.intel.configure(p.device);
 #endif
-        default:return;
+        return -1;
+    };
+    int result=create();
+    // A driver may permit only a single live instance. Reuse the original
+    // viewport after releasing both allocations before falling back to TAA.
+    if(result && hasSpare()) {
+        p.shape[p.current]=m;
+        p.close(p.current);
+        p.select(1-p.current);
+        p.close(p.current);
+        result=create();
     }
-    if(result) fallback(scene,t,result);
-#endif
+    p.shape[p.current]=m;
+    if(result) {
+        p.close(p.current);
+        fallback(scene,t,result);
+    }
 }
 bool Vendor::upscale(ID3D12GraphicsCommandList* list,Images image,const Scene& s,Telemetry& t) {
 #if !defined(MIMI_NV) && !defined(MIMI_AMD) && !defined(MIMI_INTEL)

@@ -233,7 +233,7 @@ struct Direct final : Device {
     void begin(Frame&,Telemetry&);
     void bind();
     void pipelines();
-    bool sceneTargets();
+    void sceneTargets();
     void copyAtlas(Board&,Flight&);
     void uploadMesh(Flight&);
     void buildAcceleration(Flight&);
@@ -519,15 +519,18 @@ void Direct::resize(int w,int h) {
     }
     scene.invalidate();
 }
-bool Direct::sceneTargets() {
+void Direct::sceneTargets() {
     const auto& m=scene.mode;
     auto& slot=flight[current];
     const bool reshape=!depth || !allocated.sameSize(m) || allocated.guided!=m.guided;
     const bool configure=reshape || allocated.filter!=m.filter || allocated.upscale!=m.upscale;
     const auto& caps=meter->caps;
     const bool cache=canKeepSurfaces(caps,allocated,m);
-    if(configure && (m.filter!=1 || allocated.filter!=1 || clean)) {
-        // Third-party contexts may retain views outside our command queue.
+    const bool pair=configure && canKeepReconstruction(caps,allocated,m);
+    const bool resumed=pair && vendor.resume(m);
+    if(configure && (clean || (!resumed && (m.filter!=1 || allocated.filter!=1)))) {
+        // Recreating a context or replacing tagged frame-generation buffers
+        // requires idle resources. A cached resolve only switches handles.
         drain();vendor.release(false);
     }
     auto keep=[&](Resource& r){if(r) slot.retained.push_back(std::move(r));};
@@ -580,7 +583,7 @@ bool Direct::sceneTargets() {
     if((m.light>=2 || (opaque && budget)) && !visibility)
         visibility=texture(DXGI_FORMAT_R32G32_UINT,m.width,m.height,sampled,frameCount+10);
     allocated=m;
-    return configure;
+    if(configure && !resumed) vendor.configure(scene,*meter,pair);
 }
 void Direct::begin(Frame& f,Telemetry& t) {
     resize(f.outW,f.outH);
@@ -616,6 +619,7 @@ void Direct::begin(Frame& f,Telemetry& t) {
         for(auto& g:recent) g.retire(slot);
         recent.clear();
         spare.retire(slot);
+        if(vendor.hasSpare()) {drain();vendor.discardSpare();}
     }
     beforeInput(); // Offscreen captures and validation have no event loop.
     begun=false;
@@ -623,7 +627,7 @@ void Direct::begin(Frame& f,Telemetry& t) {
     vendor.plan(scene,t);
     scene.prepare(f,t);
     if(scene.active && (scene.reallocate || !depth)) {
-        if(sceneTargets()) vendor.configure(scene,t);
+        sceneTargets();
         scene.report(f,t);
     }
     vendor.submission();
