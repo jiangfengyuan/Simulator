@@ -6,9 +6,11 @@
 
 园区旁常驻一本经营簿，能对照报价、现金流和本周待办。按 B 收起或展开，拖动书脊调整宽度。打开显示设置，在分辨率优先、光照优先、帧率至上三档之间选择，也可固定昼夜和天气。季节每 13 个经营周变化一次。
 
+按 **Ctrl+K**（Mac 为 **⌘K**）可以按事务找页面。例如输入「回款」，再按 ↓、Enter 直达往来账单。按 F2 打开经营终端，在同一张表上比较签约前后的余额、回款时间与预计期末现金。预览不会占用资金或产能。
+
 ## 先玩图形版
 
-Apple 芯片 Mac 可从[本机构建与试玩说明](docs/macos.md)生成 `MimiEnterprise.app`。应用包内含 Metal 客户端、SDL 框架和中文字体。当前包使用本地临时签名，跨机器分发需另行签名和公证。
+Apple 芯片 Mac 可从[本机构建与试玩说明](docs/macos.md)生成 `MimiEnterprise.app`。应用包内含 Metal 客户端、SDL 框架和中西文字体。当前包使用本地临时签名，跨机器分发需另行签名和公证。
 
 Windows 将 `MimiEnterprise-0.4.0-gui-windows-*.zip` 完整解压到可写目录，启动 `MimiEnterprise.exe`。
 
@@ -52,7 +54,7 @@ Windows 将 `MimiEnterprise-0.4.0-gui-windows-*.zip` 完整解压到可写目录
 
 使用 `-DSIMULATOR_BUILD_GUI=ON` 可构建 SDL3 客户端 `simulator_gui`。园区、办公室和经营终端共享真实会话，支持 22 行业开局、合同条款、经理、集团、周报和沙盒。
 
-从 GitHub 克隆后，先按[开发机准备步骤](docs/packaging.md#在另一台开发机补齐依赖)准备 SDL 和中文字体。本地源码 ZIP 已包含字体。场景、行业插画与图标由 C++ 实时绘制，不加载图片素材。
+从 GitHub 克隆后，先按[开发机准备步骤](docs/packaging.md#在另一台开发机补齐依赖)准备 SDL，运行 `python scripts/prepare-macos.py --assets-only` 补齐中西文字体。本地源码 ZIP 已包含字体。场景、行业插画与图标由 C++ 实时绘制，不加载图片素材。
 
 ```powershell
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON

@@ -281,18 +281,12 @@ void Renderer::harbor(Rect a,float time,bool evening) {
     }
 }
 
-void Renderer::wordmark(Rect area) {
-    const float x=area.x,y=area.y,w=area.w,h=area.h,cx=x+w/2;
-    const float s=std::min(w*.15f,h*.38f);
-    const auto gold=rgb(238,194,125);
-    icon(Icon::Sail,cx,y+h*.23f,s,gold);
-    for(float side:{-1.f,1.f}) {
-        line(cx+side*s*.86f,y+h*.23f,cx+side*w*.39f,y+h*.23f,alpha(gold,150),1);
-        dot(cx+side*s*.72f,y+h*.23f,1.8f,gold);
-    }
-    const int sz=int(w*.137f*100/textScale_);
-    const std::string name="MimiEnterprise";
-    label(name,x+1.4f,y+h*.694f+2,w,sz,rgb(31,32,22,144),Align::Center,true);
-    label(name,x,y+h*.694f,w,sz,rgb(255,244,213),Align::Center,true);
+void Renderer::wordmark(Rect a) {
+    // Use the native output density for the wordmark, independent of menu text zoom.
+    const int size=int(a.w*.14f*100/textScale_);
+    const float cy=a.y+a.h*.5f;
+    heading("MimiEnterprise",a.x+1,cy+2,a.w,size,rgb(10,26,24,140));
+    heading("MimiEnterprise",a.x,cy,a.w,size,rgb(255,248,222));
+
 }
 } // namespace gui

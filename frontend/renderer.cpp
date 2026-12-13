@@ -30,8 +30,16 @@ Renderer::Renderer(gfx::Canvas* renderer,const std::string& assetDirectory,int t
         error_ = std::string("SDL_ttf 初始化失败 ")+SDL_GetError();
         return;
     }
-    base_=TTF_OpenFont((assetDirectory+"/NotoSansCJKsc-Regular.otf").c_str(),16.f);
-    if(!base_) { error_=std::string("无法打开中文字体 ")+SDL_GetError(); return; }
+    const char* han[]={"SourceHanSansSC-Regular.otf","SourceHanSansSC-Medium.otf","SourceHanSerifCN-Bold.otf"};
+    const char* latin[]={"IBMPlexSans-Regular.otf","IBMPlexSans-SemiBold.otf","SourceSerif4-Semibold.otf"};
+    auto open=[&](Font& target,const char* filename) {
+        target.reset(TTF_OpenFont((assetDirectory+"/"+filename).c_str(),16.f));
+        if(!target) error_=std::string("无法加载字体 ")+filename+"  "+SDL_GetError();
+        return bool(target);
+    };
+    for(size_t i=0;i<base_.size();++i) {
+        if(!open(base_[i].latin,latin[i]) || !open(base_[i].han,han[i])) return;
+    }
     ready_=true;
 }
 
@@ -44,8 +52,8 @@ void Renderer::resetTextures() {
 
 Renderer::~Renderer() {
     resetTextures();
-    for(auto& p:fonts_) TTF_CloseFont(p.second);
-    if(base_) TTF_CloseFont(base_);
+    fonts_.clear();
+    for(auto& pair:base_) { pair.latin.reset(); pair.han.reset(); }
     TTF_Quit();
 }
 
@@ -72,43 +80,67 @@ void Renderer::clip(Rect rect) {
 }
 void Renderer::clearClip() { renderer_->clip(nullptr); }
 
-TTF_Font* Renderer::font(int size,bool bold) {
-    const int px=std::max(9,int(std::round(size*textScale_*.01f*density_)));
-    const int id=bold?-px:px;
-    auto it=fonts_.find(id);
-    if(it!=fonts_.end()) return it->second;
-    if(fonts_.size()>=96) {
-        auto stale=fonts_.begin();
-        TTF_CloseFont(stale->second);
+int Renderer::pixels(int size) const {
+    return std::max(10,int(std::round(size*textScale_*.01f*density_)));
+}
+
+TTF_Font* Renderer::font(int px,Face role) {
+    const auto key=std::make_pair(px,role);
+    auto it=fonts_.find(key);
+    if(it!=fonts_.end()) {
+        it->second.seen=frame_;
+        return it->second.latin.get();
+    }
+    if(fonts_.size()>=64) {
+        auto stale=std::min_element(fonts_.begin(),fonts_.end(),[](const auto& a,const auto& b){
+            return a.second.seen<b.second.seen;
+        });
         fonts_.erase(stale);
     }
-    auto* face=TTF_CopyFont(base_);
-    if(!face || !TTF_SetFontSize(face,float(px))) {
-        if(face) TTF_CloseFont(face);
-        throw std::runtime_error(SDL_GetError());
+    const auto& base=base_[size_t(role)];
+    FontPair pair;
+    auto sized=[px](TTF_Font* original,float scale) {
+        Font result(TTF_CopyFont(original));
+        if(!result || !TTF_SetFontSize(result.get(),px*scale)) throw std::runtime_error(SDL_GetError());
+        TTF_SetFontHinting(result.get(),TTF_HINTING_LIGHT);
+        return result;
+    };
+    pair.han=sized(base.han.get(),1.f);
+    pair.latin=sized(base.latin.get(),role==Face::Display?1.f:1.07f);
+    // The same shaping path measures, wraps, truncates and draws mixed text.
+    // Start with Plex for tabular figures. Han faces cover the Chinese spans.
+    if(!TTF_AddFallbackFont(pair.latin.get(),pair.han.get())) throw std::runtime_error(SDL_GetError());
+    if(role==Face::Display) {
+        // The regional serif intentionally covers fewer rare names than the
+        // pan-CJK sans. Keep these legible when used in a company heading.
+        pair.extra=sized(base_[size_t(Face::Emphasis)].han.get(),1.f);
+        if(!TTF_AddFallbackFont(pair.latin.get(),pair.extra.get())) throw std::runtime_error(SDL_GetError());
     }
-    TTF_SetFontHinting(face,TTF_HINTING_LIGHT);
-    if(bold) TTF_SetFontStyle(face,TTF_STYLE_BOLD);
-    fonts_[id]=face;
-    return face;
+    pair.seen=frame_;
+    return fonts_.emplace(key,std::move(pair)).first->second.latin.get();
 }
 
 Size Renderer::measure(const std::string& value,int size,int wrap,bool bold) {
+    return extent(value,pixels(size),wrap,bold?Face::Emphasis:Face::Body);
+}
+Size Renderer::measureHeading(const std::string& value,int size) {
+    return extent(value,pixels(size),0,Face::Display);
+}
+Size Renderer::extent(const std::string& value,int px,int wrap,Face role) {
     if(value.empty()) return {};
-    TTF_Font* face=font(size,bold);
+    TTF_Font* face=font(px,role);
     int w=0,h=0;
     if(wrap>0) TTF_GetStringSizeWrapped(face,value.c_str(),value.size(),int(wrap*density_),&w,&h);
     else TTF_GetStringSize(face,value.c_str(),value.size(),&w,&h);
     return {int(std::ceil(w/density_)),int(std::ceil(h/density_))};
 }
 
-const gfx::Image* Renderer::textTexture(const std::string& value,int size,int wrap,bool bold) {
-    const int pixels=int(std::round(size*textScale_*.01f*density_));
+const gfx::Image* Renderer::textTexture(const std::string& value,int px,int wrap,Face role) {
     const int limit=int(wrap*density_);
-    const auto key=std::to_string(bold?-pixels:pixels)+"/"+std::to_string(limit)+"/"+value;
+    const auto key=std::to_string(px*4+int(role))+"/"+std::to_string(limit)+"/"+value;
     auto it=textTextures_.find(key);
     if(it!=textTextures_.end()) { it->second.seen=frame_; return &it->second.image; }
-    TTF_Font* face=font(size,bold);
+    TTF_Font* face=font(px,role);
     auto* surface=limit>0
         ? TTF_RenderText_Blended_Wrapped(face,value.c_str(),value.size(),theme::White,limit)
         : TTF_RenderText_Blended(face,value.c_str(),value.size(),theme::White);
@@ -123,7 +155,7 @@ const gfx::Image* Renderer::textTexture(const std::string& value,int size,int wr
 
 Size Renderer::text(const std::string& value,float x,float y,int size,Color c,int wrap,bool bold) {
     if(value.empty()) return {};
-    auto* texture=textTexture(value,size,wrap,bold);
+    auto* texture=textTexture(value,pixels(size),wrap,bold?Face::Emphasis:Face::Body);
     if(!texture) return {};
     const auto snap=[&](float a){return std::round(a*density_)/density_;};
     Rect rect={snap(x),snap(y+offsetY_),texture->w/density_,texture->h/density_};
@@ -133,16 +165,38 @@ Size Renderer::text(const std::string& value,float x,float y,int size,Color c,in
 
 void Renderer::label(const std::string& value,float x,float centerY,float w,int size,Color c,
                      Align align,bool bold,bool shorten) {
+    singleLine(value,x,centerY,w,size,c,align,bold?Face::Emphasis:Face::Body,shorten);
+}
+
+void Renderer::heading(const std::string& value,float x,float centerY,float w,int size,Color color,Align align) {
+    singleLine(value,x,centerY,w,size,color,align,Face::Display,false);
+}
+
+void Renderer::singleLine(const std::string& value,float x,float centerY,float w,int size,Color c,
+                          Align align,Face role,bool shorten) {
     if(value.empty() || w<1) return;
+    int px=pixels(size);
     std::string str=value;
-    if(shorten && measure(value,size,0,bold).width>w) {
-        TTF_Font* face=font(size,bold);
+    if(shorten && extent(value,px,0,role).width>w) {
         size_t n=0;
-        const int available=int((w-measure("…",size,0,bold).width-2)*density_);
-        if(available>0) TTF_MeasureString(face,value.c_str(),value.size(),available,nullptr,&n);
+        int available=int((w-extent("…",px,0,role).width-2)*density_);
+        if(available>0) TTF_MeasureString(font(px,role),value.c_str(),value.size(),available,nullptr,&n);
+        n=std::min(n,value.size());
+        while(n>0 && n<value.size() && (value[n]&0xc0)==0x80) --n;
         str=value.substr(0,n)+"…";
     }
-    auto* texture=textTexture(str,size,0,bold);
+    // Avoid trying to put an unbounded company name into a single atlas row.
+    if(str.size()*px>gfx::Board::width/2) {
+        const auto width=extent(str,px,0,role).width;
+        if(width>w) px=std::max(10,int(px*w/width));
+    }
+    auto* texture=textTexture(str,px,0,role);
+    // Rasterize constrained amounts at their final size to keep digits sharp.
+    // Preserve the entire value, even in a compact layout or a large-text mode.
+    if(texture && texture->w>w*density_+1 && px>10) {
+        const int fit=std::max(10,int(px*w*density_/texture->w));
+        if(fit<px) texture=textTexture(str,fit,0,role);
+    }
     if(!texture) return;
     const float actual=texture->w/density_;
     const float factor=std::min(1.f,w/actual);

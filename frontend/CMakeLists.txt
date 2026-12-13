@@ -7,15 +7,34 @@ else()
     find_package(SDL3_ttf 3.2.2 EXACT REQUIRED CONFIG PATHS "${SIMULATOR_SDL3_TTF_ROOT}" NO_DEFAULT_PATH)
 endif()
 
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/NotoSansCJKsc-Regular.otf")
-    message(FATAL_ERROR "Missing NotoSansCJKsc-Regular.otf. See docs/packaging.md for the font and SHA-256.")
-endif()
+# One allowlist for Windows installs, the signed Mac bundle and offline packages.
+set(font_manifest "${CMAKE_CURRENT_SOURCE_DIR}/fonts.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${font_manifest}")
+file(READ "${font_manifest}" font_catalog)
+string(JSON font_count LENGTH "${font_catalog}")
+math(EXPR last_font "${font_count} - 1")
+set(game_assets assets/SDL3-LICENSE.txt assets/SDL3_ttf-LICENSE.txt)
+foreach(i RANGE ${last_font})
+    string(JSON name MEMBER "${font_catalog}" ${i})
+    string(JSON expected GET "${font_catalog}" "${name}" sha256)
+    set(asset "${CMAKE_CURRENT_SOURCE_DIR}/assets/${name}")
+    if(NOT EXISTS "${asset}" OR IS_SYMLINK "${asset}")
+        message(FATAL_ERROR "Missing ${name}. Run python scripts/prepare-macos.py --assets-only (all platforms).")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${asset}")
+    file(SHA256 "${asset}" actual)
+    if(NOT actual STREQUAL expected)
+        message(FATAL_ERROR "Unexpected SHA-256 for ${name}. See docs/packaging.md.")
+    endif()
+    list(APPEND game_assets "assets/${name}")
+endforeach()
 
 add_executable(simulator_gui
     main.cpp
     options.cpp
     app.cpp
     journal.cpp
+    finder.cpp
     display.cpp
     graphics_check.cpp
     graphics_lab.cpp
@@ -63,6 +82,11 @@ target_compile_definitions(simulator_gui PRIVATE SIMULATOR_VERSION="${PROJECT_VE
     SIMULATOR_IDENTIFIER="${simulator_identifier}")
 
 if(BUILD_TESTING)
+    find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME gui_font_assets COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/font_assets.py")
+    endif()
     add_executable(gui_session_test ../tests/gui_session_test.cpp game.cpp options.cpp)
     target_include_directories(gui_session_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(gui_session_test PRIVATE group_session sim_sqlite)
@@ -77,9 +101,8 @@ if(APPLE)
     return()
 endif()
 
-set(game_assets assets/NotoSansCJKsc-Regular.otf assets/NotoSansSC-OFL.txt
-                assets/SDL3-LICENSE.txt assets/SDL3_ttf-LICENSE.txt)
 list(TRANSFORM game_assets PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+set_property(TARGET simulator_gui APPEND PROPERTY LINK_DEPENDS ${game_assets})
 add_custom_command(TARGET simulator_gui POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:simulator_gui>/assets"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${game_assets} "$<TARGET_FILE_DIR:simulator_gui>/assets"

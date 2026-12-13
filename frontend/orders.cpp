@@ -79,7 +79,7 @@ void App::quoteCard(bool rush,float x,float y,float w,float h) {
     panel(x,y,w,h);
     r.round(a,y+row(17),37,37,10,rush?Cream:Foam);
     r.icon(rush?Icon::Bolt:Icon::Folder,a+18.5f,y+row(17)+18.5f,21,rush?Brass:Teal);
-    r.label(title,a+51,y+row(34),aw*.46f,19,Ink,Align::Left,true);
+    r.heading(title,a+51,y+row(34),aw*.46f,21,Pine);
     badge(q.accepted?"可签约":"暂不可签",a+aw-115,y+row(34),115,q.accepted?Teal:Warn,q.accepted?Foam:Peach);
     const float cell=(aw-10)/2;
     r.label("合同总额",a,y+row(78),cell,13,Muted);

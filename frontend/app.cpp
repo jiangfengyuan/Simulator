@@ -83,7 +83,9 @@ App::App() = default;
 
 App::~App() {
     if (input_ != Input::None && window_) SDL_StopTextInput(window_);
-    if(pointer_) { SDL_SetCursor(SDL_GetDefaultCursor()); SDL_DestroyCursor(pointer_); }
+    if(pointer_ || beam_) SDL_SetCursor(SDL_GetDefaultCursor());
+    if(pointer_) SDL_DestroyCursor(pointer_);
+    if(beam_) SDL_DestroyCursor(beam_);
     renderer_.reset();
     surface_.reset();
     if (window_) SDL_DestroyWindow(window_);
@@ -113,6 +115,7 @@ bool App::initialize(const Options& options, std::string& error) {
     }
     SDL_SetWindowMinimumSize(window_, 720, 480);
     pointer_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+    beam_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
 #ifdef _WIN32
     const char* backend = "direct3d12";
 #elif defined(__APPLE__)
@@ -221,10 +224,10 @@ void App::updateLayout(int width,int height) {
     if(surface_->outputSize(&w,&h) && w>0 && h>0)
         renderer_->setDensity(std::min(w/W(),h/H()));
     perf_.outputW=w; perf_.outputH=h;
-    inputCaret_={};
+    inputCaret_={}; inputBox_={};
     // The first resize is issued before the save session and HUD exist.
     if(game_) shiftMap(0,0);
-    resizingBook_=panning_=false;
+    cancelPointer();
     hotspots_.clear();
 }
 
@@ -423,12 +426,74 @@ void App::scroll(int delta) {
     if(lastLayer_>0) modalScroll_=std::max(0,std::min(maxModalScroll_,modalScroll_+delta));
     else scroll_=std::max(0,std::min(maxScroll_,scroll_+delta));
 }
+void App::cancelPointer() {
+    pressedControl_=-1;
+    pressedName_.clear();
+    resizingBook_=panning_=dragged_=track_.dragging=false;
+}
+
+void App::trackScroll(float y) {
+    if(track_.max<=0 || track_.thumb>=track_.hit.h) return;
+    const float fraction=(y-track_.hit.y-track_.grab)/(track_.hit.h-track_.thumb);
+    const int next=int(std::lround(std::max(0.f,std::min(1.f,fraction))*track_.max));
+    scroll(next-(lastLayer_>0?modalScroll_:scroll_));
+}
+
+void App::focusControl(int index) {
+    focus_=index;
+    if(index<0 || index>=int(hotspots_.size()) || !hotspots_[index].scrollable) return;
+    const auto& rect=hotspots_[index].rect;
+    if(rect.y<clipTop_) scroll(int(std::floor(rect.y-clipTop_-8)));
+    else if(rect.y+rect.h>clipBottom_) scroll(int(std::ceil(rect.y+rect.h-clipBottom_+8)));
+}
+
+void App::stepFocus(int direction) {
+    const int count=int(hotspots_.size());
+    int index=focus_<0 && direction<0?0:focus_;
+    for(int n=0;n<count;++n) {
+        index=(index+count+direction)%count;
+        if(!hotspots_[index].disabled) { focusControl(index);return; }
+    }
+    focus_=-1;
+}
+
+bool App::focusNeighbor(SDL_Scancode key) {
+    if(focus_<0 || focus_>=int(hotspots_.size())) return false;
+    const bool horizontal=key==SDL_SCANCODE_LEFT || key==SDL_SCANCODE_RIGHT;
+    if(!horizontal && key!=SDL_SCANCODE_UP && key!=SDL_SCANCODE_DOWN) return false;
+    const int sign=key==SDL_SCANCODE_UP || key==SDL_SCANCODE_LEFT?-1:1;
+    const auto& origin=hotspots_[focus_].rect;
+    float best=1e9f;
+    int next=-1;
+    for(int i=0;i<int(hotspots_.size());++i) {
+        const auto& item=hotspots_[i];
+        if(i==focus_ || item.disabled) continue;
+        const auto& r=item.rect;
+        const float dx=r.x-origin.x+(r.w-origin.w)*.5f,dy=r.y-origin.y+(r.h-origin.h)*.5f;
+        const float forward=sign*(horizontal?dx:dy);
+        if(forward<2) continue;
+        // Favor adjacent cells of the same row/column, even for unequal widths.
+        const float distance=std::abs(horizontal?dy:dx);
+        const float extents=(horizontal?r.h+origin.h:r.w+origin.w)*.5f;
+        const bool aligned=distance<extents-1;
+        const float score=(aligned?0.f:W()+H())+forward+distance*.5f+3*std::max(0.f,distance-extents);
+        if(score<best) {best=score;next=i;}
+    }
+    if(next>=0) focusControl(next);
+    return true;
+}
+
 void App::press(int index) {
     if(index<0 || index>=int(hotspots_.size()) || hotspots_[index].disabled) return;
     auto action=hotspots_[index].action;
+    const bool remember=index==focus_ && lastLayer_==0;
+    if(remember) returnFocus_={index,hotspots_[index].label,game_->page,game_->view,home_};
     hotspots_.clear();
+    cancelPointer();
     focus_=-1;
     if(action) action();
+    if(remember && dialog_==Dialog::None && input_==Input::None && !game_->pending())
+        returnFocus_={};
 }
 
 void App::events(bool& quit) {
@@ -471,6 +536,7 @@ void App::events(bool& quit) {
             const auto oldDialog=dialog_;
             const auto oldInput=input_;
             const bool pending=bool(game_->pending());
+            cancelPointer();
             key(e.key);
             // A following mouse event in the same pump must not activate a
             // control behind a new modal, or a room that has just closed.
@@ -488,8 +554,7 @@ void App::events(bool& quit) {
         } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST || e.type==SDL_EVENT_WINDOW_MINIMIZED ||
                   e.type==SDL_EVENT_WILL_ENTER_BACKGROUND) {
             editor_.drag=false;
-            resizingBook_=panning_=dragged_=false;
-            pressedName_.clear();
+            cancelPointer();
             focus_=-1;
             if(input_!=Input::None) {
                 SDL_ClearComposition(window_);
@@ -501,6 +566,11 @@ void App::events(bool& quit) {
             if(!SDL_TextInputActive(window_) && !SDL_StartTextInput(window_)) inputError_=SDL_GetError();
         } else if(e.type==SDL_EVENT_MOUSE_MOTION) {
             if(!surface_->convert(&e)) continue;
+            if(track_.dragging) {
+                mouseX_=e.motion.x; mouseY_=e.motion.y;
+                trackScroll(mouseY_);
+                continue;
+            }
             if(editor_.drag) {
                 const auto box=editor_.image;
                 editor_.split=std::max(.01f,std::min(.99f,(e.motion.x-box.x)/box.w));
@@ -515,6 +585,20 @@ void App::events(bool& quit) {
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button==SDL_BUTTON_LEFT) {
             if(!surface_->convert(&e)) continue;
             mouseX_=e.button.x; mouseY_=e.button.y;
+            focus_=-1;
+            cancelPointer();
+            const Point pointer{mouseX_,mouseY_};
+            if(input_!=Input::None && SDL_PointInRectFloat(&pointer,&inputBox_)) {
+                if(editing_.empty()) placeCaret(mouseX_,e.button.clicks>=2);
+                continue;
+            }
+            if(track_.max>0 && SDL_PointInRectFloat(&pointer,&track_.hit)) {
+                track_.dragging=true;
+                const float offset=mouseY_-track_.top;
+                track_.grab=offset>=0 && offset<track_.thumb?offset:track_.thumb*.5f;
+                trackScroll(mouseY_);
+                continue;
+            }
             if(editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
                 const Point p{mouseX_,mouseY_};
                 if(SDL_PointInRectFloat(&p,&editor_.image)) {
@@ -531,9 +615,28 @@ void App::events(bool& quit) {
             if(onMap() && mouseX_<mapWidth() && mouseY_>=top() && mouseY_<bottom()) {
                 downX_=mouseX_;downY_=mouseY_;panning_=true;dragged_=false;
                 pressedName_=hit<0?std::string{}:hotspots_[hit].label;
-            } else press(hit);
+            } else if(hit>=0 && !hotspots_[hit].disabled) {
+                // Never commit on pointer-down. Recheck identity AND geometry
+                // after any redraw. Dragging off a control cancels the action.
+                pressedControl_=hit;
+                pressedName_=hotspots_[hit].label;
+                pressedRect_=hotspots_[hit].rect;
+            }
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && editor_.drag) {
             editor_.drag=false;
+        } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && track_.dragging) {
+            if(surface_->convert(&e)) trackScroll(e.button.y);
+            cancelPointer();
+        } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && pressedControl_>=0) {
+            int hit=-1;
+            if(surface_->convert(&e)) {
+                mouseX_=e.button.x; mouseY_=e.button.y;
+                hit=controlAtMouse();
+            }
+            const bool valid=hit==pressedControl_ && hotspots_[hit].label==pressedName_ &&
+                SDL_RectsEqualFloat(&pressedRect_,&hotspots_[hit].rect);
+            cancelPointer();
+            if(valid) press(hit);
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_UP && e.button.button==SDL_BUTTON_LEFT && (panning_ || resizingBook_)) {
             if(resizingBook_) {resizingBook_=false;game_->storeDisplay();continue;}
             panning_=false;
@@ -544,7 +647,13 @@ void App::events(bool& quit) {
         } else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button==SDL_BUTTON_RIGHT && onMap()) {
             leavePlace();hotspots_.clear();
         } else if(e.type==SDL_EVENT_MOUSE_WHEEL) {
+            cancelPointer();
+            focus_=-1;
             const float delta=e.wheel.y*(e.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?-1:1);
+            if(input_==Input::Find) {
+                if(delta && editing_.empty()) moveResult(delta<0?1:-1);
+                continue;
+            }
             if(editor_.stage==gfx::DisplayEditor::Stage::Inspect) {
                 changeZoom(delta>0?1.5f:1.f/1.5f);continue;
             }
@@ -562,6 +671,11 @@ void App::events(bool& quit) {
 void App::key(const SDL_KeyboardEvent& e) {
     const auto k=e.scancode;
     const bool alt=(e.mod&SDL_KMOD_ALT)!=0;
+    if(k==SDL_SCANCODE_K && !alt && (e.mod&(SDL_KMOD_CTRL|SDL_KMOD_GUI))) {
+        if(input_==Input::Find && editing_.empty()) cancelInput();
+        else openFinder();
+        return;
+    }
 #ifdef __APPLE__
     if(input_==Input::None && (e.mod&SDL_KMOD_GUI)) {
         if(k==SDL_SCANCODE_COMMA && !game_->pending() && dialog_==Dialog::None) showDialog(Dialog::Settings);
@@ -588,22 +702,17 @@ void App::key(const SDL_KeyboardEvent& e) {
     }
     if(input_!=Input::None) {editKey(e);return;}
     if(k==SDL_SCANCODE_F10) {setScale();return;}
-    if(k==SDL_SCANCODE_TAB && !hotspots_.empty()) {
-        const int count=int(hotspots_.size()),dir=(e.mod&SDL_KMOD_SHIFT)?-1:1;
-        if(focus_==-1 && dir==-1) focus_=0;
-        for(int n=0;n<count;++n) {
-            focus_=(focus_+count+dir)%count;
-            if(!hotspots_[focus_].disabled) break;
+    if(k==SDL_SCANCODE_TAB) { stepFocus((e.mod&SDL_KMOD_SHIFT)?-1:1);return; }
+    if(!onMap() && !alt && !(e.mod&(SDL_KMOD_CTRL|SDL_KMOD_GUI))) {
+        if(focusNeighbor(k)) return;
+        if(k==SDL_SCANCODE_HOME || k==SDL_SCANCODE_END ||
+           k==SDL_SCANCODE_PAGEUP || k==SDL_SCANCODE_PAGEDOWN) {
+            const int page=std::max(64,int(clipBottom_-clipTop_)-36);
+            const int limit=lastLayer_>0?maxModalScroll_:maxScroll_;
+            scroll(k==SDL_SCANCODE_HOME?-limit:k==SDL_SCANCODE_END?limit:k==SDL_SCANCODE_PAGEUP?-page:page);
+            focus_=-1;
+            return;
         }
-        if(hotspots_[focus_].scrollable) {
-            const auto& r=hotspots_[focus_].rect;
-            if(r.y<clipTop_) scroll(int(r.y-clipTop_-8));
-            else if(r.y+r.h>clipBottom_) scroll(int(r.y+r.h-clipBottom_+8));
-        }
-        return;
-    }
-    if(k==SDL_SCANCODE_PAGEUP || k==SDL_SCANCODE_PAGEDOWN) {
-        scroll(k==SDL_SCANCODE_PAGEUP?-300:300);return;
     }
     if((k==SDL_SCANCODE_RETURN || k==SDL_SCANCODE_KP_ENTER || k==SDL_SCANCODE_SPACE) && focus_>=0) {
         press(focus_);return;
@@ -667,7 +776,7 @@ void App::key(const SDL_KeyboardEvent& e) {
 void App::activateInput(Input target,const std::string& value) {
     input_=target; inputValue_=value; cursor_=value.size();
     inputError_.clear(); editing_.clear(); selectAll_=!value.empty(); focus_=-1;
-    inputCaret_={};
+    inputCaret_={}; inputBox_={}; inputScroll_=0;
     if(!SDL_StartTextInput(window_)) inputError_=SDL_GetError();
 }
 
@@ -690,7 +799,32 @@ void App::positionIME(float x,float top,float bottom) {
 void App::cancelInput() {
     if(input_!=Input::None && window_) SDL_StopTextInput(window_);
     input_=Input::None; inputValue_.clear(); inputError_.clear(); editing_.clear();
-    cursor_=0; selectAll_=false; focus_=-1;
+    cursor_=0; selectAll_=false; focus_=-1; inputBox_={};
+}
+
+size_t App::textOffset(const std::string& line,float x) const {
+    if(x<=0 || line.empty()) return 0;
+    // Keep positions as UTF-8 byte offsets. Compare shaped prefix widths,
+    // including proportional Latin, rather than assuming a fixed cell size.
+    std::vector<size_t> stops{0};
+    for(size_t i=1;i<line.size();++i)
+        if((line[i]&0xc0)!=0x80) stops.push_back(i);
+    stops.push_back(line.size());
+    const auto width=[&](size_t i) {
+        return renderer_->measure(line.substr(0,stops[i]),18).width;
+    };
+    size_t lo=0,hi=stops.size()-1;
+    while(hi-lo>1) {
+        const size_t mid=(lo+hi)/2;
+        if(width(mid)<=x) lo=mid;
+        else hi=mid;
+    }
+    return stops[x*2<width(lo)+width(hi)?lo:hi];
+}
+
+void App::placeCaret(float x,bool all) {
+    selectAll_=all && !inputValue_.empty();
+    cursor_=all?inputValue_.size():textOffset(inputValue_,x-inputOrigin_);
 }
 
 void App::type(const std::string& str) {
@@ -708,6 +842,14 @@ void App::type(const std::string& str) {
 void App::editKey(const SDL_KeyboardEvent& e) {
     if(!editing_.empty()) return; // IME owns its candidate selection.
     auto k=e.scancode;
+    if(input_==Input::Find) {
+        if(k==SDL_SCANCODE_UP || k==SDL_SCANCODE_DOWN || k==SDL_SCANCODE_TAB ||
+           k==SDL_SCANCODE_PAGEUP || k==SDL_SCANCODE_PAGEDOWN) {
+            moveResult(k==SDL_SCANCODE_PAGEUP?-5:k==SDL_SCANCODE_PAGEDOWN?5:
+                       k==SDL_SCANCODE_UP || (k==SDL_SCANCODE_TAB && (e.mod&SDL_KMOD_SHIFT))?-1:1);
+            return;
+        }
+    }
     if(e.repeat && k!=SDL_SCANCODE_LEFT && k!=SDL_SCANCODE_RIGHT &&
        k!=SDL_SCANCODE_BACKSPACE && k!=SDL_SCANCODE_DELETE) return;
     if(k==SDL_SCANCODE_ESCAPE) {cancelInput();return;}
@@ -748,6 +890,7 @@ void App::editKey(const SDL_KeyboardEvent& e) {
 
 void App::commitInput() {
     if(!editing_.empty()) return;
+    if(input_==Input::Find) {visitResult(resultIndex_);return;}
     const auto& v=inputValue_;
     if(input_==Input::Alias) {
         if(!game_->setCompanyName(game_->selectedCompany,v)) {inputError_=game_->message();return;}

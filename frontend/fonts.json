@@ -1,0 +1,68 @@
+{
+  "SourceHanSansSC-Regular.otf": {
+    "repository": "adobe-fonts/source-han-sans",
+    "revision": "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2",
+    "path": "OTF/SimplifiedChinese/SourceHanSansSC-Regular.otf",
+    "sha256": "f1d8611151880c6c336aabeac4640ef434fa13cbfbf1ffe82d0a71b2a5637256",
+    "license": "SourceHanSans-OFL.txt"
+  },
+  "SourceHanSansSC-Medium.otf": {
+    "repository": "adobe-fonts/source-han-sans",
+    "revision": "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2",
+    "path": "OTF/SimplifiedChinese/SourceHanSansSC-Medium.otf",
+    "sha256": "1df61d31687d04fd2f928a3bb6ca6cd61f0e988cc267cf317f32406edbb49f70",
+    "license": "SourceHanSans-OFL.txt"
+  },
+  "SourceHanSans-OFL.txt": {
+    "repository": "adobe-fonts/source-han-sans",
+    "revision": "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2",
+    "path": "LICENSE.txt",
+    "sha256": "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"
+  },
+  "SourceHanSerifCN-Bold.otf": {
+    "repository": "adobe-fonts/source-han-serif",
+    "revision": "7889f11bf31170b5d092a083b357c8c8130f89e0",
+    "path": "SubsetOTF/CN/SourceHanSerifCN-Bold.otf",
+    "sha256": "4ee555ae58b3d22f6a95c2c494f2c36b7cccfc1d2224635f6461a03756f0e3c1",
+    "license": "SourceHanSerif-OFL.txt"
+  },
+  "SourceHanSerif-OFL.txt": {
+    "repository": "adobe-fonts/source-han-serif",
+    "revision": "7889f11bf31170b5d092a083b357c8c8130f89e0",
+    "path": "LICENSE.txt",
+    "sha256": "9ff5bb567e1b92c801fc1069e5fbf992ff8efccacb9db94e5959a5b3ba9bb903"
+  },
+  "IBMPlexSans-Regular.otf": {
+    "repository": "IBM/plex",
+    "revision": "ba3013d72a8419a22c758cc51c44e04ac7ea565b",
+    "path": "packages/plex-sans/fonts/complete/otf/IBMPlexSans-Regular.otf",
+    "sha256": "ddbbb4cf24c2d4297cb9ba36dd00c27cea3e9065bfb1777809c49ae18809da93",
+    "license": "IBMPlexSans-OFL.txt"
+  },
+  "IBMPlexSans-SemiBold.otf": {
+    "repository": "IBM/plex",
+    "revision": "ba3013d72a8419a22c758cc51c44e04ac7ea565b",
+    "path": "packages/plex-sans/fonts/complete/otf/IBMPlexSans-SemiBold.otf",
+    "sha256": "fd84d59cdcd3139e0ab3cf477b0abd3ba9f4aae2b58d10ca6b1bfa64abad046f",
+    "license": "IBMPlexSans-OFL.txt"
+  },
+  "IBMPlexSans-OFL.txt": {
+    "repository": "IBM/plex",
+    "revision": "ba3013d72a8419a22c758cc51c44e04ac7ea565b",
+    "path": "LICENSE.txt",
+    "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  },
+  "SourceSerif4-Semibold.otf": {
+    "repository": "adobe-fonts/source-serif",
+    "revision": "80d3f8894c09c937bebfa9011247d2e1c79fd6f4",
+    "path": "OTF/SourceSerif4-Semibold.otf",
+    "sha256": "25e034392847d9965c92f98971b3646436b7ab919ece9118b0c0e5ec94c02efc",
+    "license": "SourceSerif4-OFL.txt"
+  },
+  "SourceSerif4-OFL.txt": {
+    "repository": "adobe-fonts/source-serif",
+    "revision": "80d3f8894c09c937bebfa9011247d2e1c79fd6f4",
+    "path": "LICENSE.md",
+    "sha256": "c21d7293d87b6d7ab1d0229a2f55b77f33a7613a6a4e66f6693d68d7d8d09464"
+  }
+}

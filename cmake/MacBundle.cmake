@@ -18,8 +18,7 @@ add_custom_command(OUTPUT "${icon}"
     COMMAND iconutil --convert icns "${iconset}" --output "${icon}"
     DEPENDS macos/MakeIcon.swift macos/Simulator.svg VERBATIM)
 set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-set(assets assets/NotoSansCJKsc-Regular.otf assets/NotoSansSC-OFL.txt assets/SDL3-LICENSE.txt
-    assets/SDL3_ttf-LICENSE.txt)
+set(assets ${game_assets})
 set_source_files_properties(${assets} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/assets)
 file(GLOB notices CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/licenses/*.txt")
 set_source_files_properties(${notices} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/assets/licenses)

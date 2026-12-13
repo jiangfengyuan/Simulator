@@ -10,12 +10,12 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from project import ASSETS, FONT, FONT_SHA, ROOT, STEM
+from project import ASSETS, FONT_DIGESTS, ROOT, STEM
 
 MACHINE = {"x86": 0x14C, "x64": 0x8664, "arm64": 0xAA64}
 CLI = ("simulator_group.exe", "simulator.exe", "dx12_probe.exe")
 GUI = "MimiEnterprise.exe"
-ASSET_TEXT = ("NotoSansSC-OFL.txt", "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
+ASSET_TEXT = ("SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt")
 NOTICES = tuple("licenses/" + name + ".txt" for name in ("NOTICE", "freetype", "harfbuzz", "plutosvg", "plutovg"))
 # Release DLLs from the two pinned VC archives in docs/packaging.md.
 DLL_SHA = {
@@ -48,18 +48,18 @@ def check_file(base, path):
 
 def asset_names():
     # Every scene is drawn by the native client. Never ship image files from earlier builds.
-    names = {FONT, *ASSET_TEXT}
+    names = {*FONT_DIGESTS, *ASSET_TEXT}
     for name in names:
-        check_file(ASSETS, ASSETS / name)
-    if digest(check_file(ASSETS, ASSETS / FONT)) != FONT_SHA:
-        raise ValueError(f"Restore the pinned {FONT} as described in docs/packaging.md")
+        file = check_file(ASSETS, ASSETS / name)
+        if name in FONT_DIGESTS and digest(file) != FONT_DIGESTS[name]:
+            raise ValueError(f"Restore the pinned {name} as described in docs/packaging.md")
     return sorted(names)
 
 
 def sources(names):
     required = [
         ".gitignore", ".gitattributes", ".vscode/extensions.json", "CMakeLists.txt", "CMakePresets.json",
-        "AGENTS.md", "README.md", "frontend/CMakeLists.txt", "frontend/README.md", "third_party/sqlite/README.md",
+        "AGENTS.md", "README.md", "frontend/fonts.json", "frontend/CMakeLists.txt", "frontend/README.md", "third_party/sqlite/README.md",
         "third_party/sqlite/sqlite3.c", "third_party/sqlite/sqlite3.h",
     ]
     # Limit the archive to project inputs. Do not walk installed SDKs, personal

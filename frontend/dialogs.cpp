@@ -5,16 +5,19 @@ namespace gui {
 using namespace theme;
 using std::to_string;
 
-App::Region App::modal(float width,float height,const std::string& name,Icon icon,bool close) {
+App::Region App::modal(float width,float height,const std::string& name,Icon icon,bool close,float anchorHeight) {
     auto& r=*renderer_;
-    float w=std::min(W()-48,width),h=std::min(H()-30,height),x=(W()-w)*.5f,y=(H()-h)*.5f;
+    float w=std::min(W()-48,width),h=std::min(H()-30,height),x=(W()-w)*.5f;
+    const float y=(H()-std::max(h,std::min(anchorHeight,H()-30)))*.5f;
     r.shadow(x,y,w,h,18,92);
-    r.round(x,y,w,h,18,Paper);
-    r.round(x+20,y+17,38,38,10,Foam);
-    r.icon(icon,x+39,y+36,22,Teal);
-    r.label(name,x+72,y+35,w-150,20,Ink,Align::Left,true);
+    r.round(x,y,w,h,12,Paper);
+    r.round(x+1,y+1,w-2,h-2,11,alpha(White,210),1);
+    r.round(x+20,y+17,38,38,8,Deep);
+    r.icon(icon,x+39,y+36,22,Honey);
+    r.heading(name,x+72,y+35,w-150,22,Pine);
     if(close) iconButton(Icon::Close,"关闭",x+w-60,y+17,38,[this]{showDialog(Dialog::None);},Style::Ghost);
     r.rectangle(x+20,y+70,w-40,1,Line);
+    r.rectangle(x+20,y+69,38,3,Teal);
     return {x,y,w,h};
 }
 
@@ -73,8 +76,48 @@ void App::helpDialog() {
     }
     r.label("M 世界地图    C 城市    H 园区    O 办公桌    1–8 进入地标    右键或 Esc 返回",x,a.y+a.h-183,w,14,Teal);
     r.label("滚轮或加减键缩放，拖动或用方向键平移，0 复位，V 切换地点名称。",x,a.y+a.h-147,w,14,Muted);
-    r.label("Tab 切换焦点，Enter 确认，翻页键或滚轮查看更多内容。",x,a.y+a.h-111,w,14,Muted);
+    r.label("Ctrl / Cmd + K 快速前往。Tab 选择，Enter 确认，Home / End 跳到列表首尾。",x,a.y+a.h-111,w,14,Muted);
     button("知道了",x+w-179,a.y+a.h-70,179,46,[this]{showDialog(Dialog::None);},Style::Primary,Icon::Check);
+}
+
+void App::textField(float x,float y,float w,const std::string& placeholder) {
+    auto& r=*renderer_;
+    r.round(x,y,w,58,9,White);r.round(x,y,w,58,9,Teal,1.8f);
+    const bool replacing=selectAll_ && !editing_.empty();
+    const auto prefix=replacing?std::string{}:inputValue_.substr(0,cursor_);
+    const auto suffix=replacing?std::string{}:inputValue_.substr(cursor_);
+    size_t mark=0;
+    if(compositionStart_<0) mark=editing_.size();
+    for(int n=0;n<compositionStart_ && mark<editing_.size();++n) {
+        ++mark;
+        while(mark<editing_.size() && (editing_[mark]&0xc0)==0x80) ++mark;
+    }
+    const float cursor=float(r.measure(prefix+editing_.substr(0,mark),18).width);
+    const auto line=prefix+editing_+suffix;
+    const float full=float(r.measure(line,18).width),visible=w-32;
+    // A click inside a long name must not pull the entire line to the right.
+    // Follow the caret only after it passes either edge of the field.
+    inputScroll_=std::min(std::max(0.f,full-visible),std::max(cursor-visible,std::min(inputScroll_,cursor)));
+    const float start=x+14-inputScroll_;
+    inputBox_={x,y,w,58}; inputOrigin_=start;
+    r.clip({x+10,y+1,w-20,56});
+    if(selectAll_ && editing_.empty()) r.rectangle(start,y+8,cursor+2,42,rgb(186,226,220));
+    if(inputValue_.empty() && editing_.empty() && !placeholder.empty())
+        r.label(placeholder,start+6,y+29,w-38,15,Muted,Align::Left,false,true);
+    else {
+        // Clip before rasterization too. At 200% on a HiDPI screen the full
+        // name could be wider than the device's texture atlas.
+        const size_t first=textOffset(line,inputScroll_-64);
+        const float right=inputScroll_+visible+64;
+        const size_t last=full>right?textOffset(line,right):line.size();
+        const auto offset=first?r.measure(line.substr(0,first),18).width:0;
+        r.text(line.substr(first,last-first),start+offset,y+29-r.measure("国",18).height/2,18,Ink);
+    }
+    if(!editing_.empty()) r.rectangle(start+float(r.measure(prefix,18).width),y+47,
+                                     float(r.measure(editing_,18).width),2,Teal);
+    if(!selectAll_ || replacing) r.rectangle(start+cursor,y+13,2,32,Teal);
+    positionIME(start+cursor,y+11,y+49);
+    r.clearClip();
 }
 
 void App::inputDialog() {
@@ -100,26 +143,7 @@ void App::inputDialog() {
     const auto a=modal(658,330,caption,Icon::Pencil,false);
     const float x=a.x+24,y=a.y,w=a.w-48;
     r.label(hint,x,y+105,w,14,Muted);
-    r.round(x,y+136,w,58,9,White);r.round(x,y+136,w,58,9,Teal,1.8f);
-    const bool replacing=selectAll_ && !editing_.empty();
-    const auto prefix=replacing?std::string{}:inputValue_.substr(0,cursor_);
-    const auto suffix=replacing?std::string{}:inputValue_.substr(cursor_);
-    size_t mark=0;
-    if(compositionStart_<0) mark=editing_.size();
-    for(int n=0;n<compositionStart_ && mark<editing_.size();++n) {
-        ++mark;
-        while(mark<editing_.size() && (editing_[mark]&0xc0)==0x80) ++mark;
-    }
-    const float cursor=float(r.measure(prefix+editing_.substr(0,mark),18).width);
-    const float start=x+14-std::max(0.f,cursor-w+32);
-    r.clip({x+10,y+137,w-20,56});
-    if(selectAll_ && editing_.empty()) r.rectangle(start,y+144,cursor+2,42,rgb(186,226,220));
-    r.text(prefix+editing_+suffix,start,y+165-r.measure("国",18).height/2,18,Ink);
-    if(!editing_.empty()) r.rectangle(start+float(r.measure(prefix,18).width),y+183,
-                                     float(r.measure(editing_,18).width),2,Teal);
-    if(!selectAll_ || replacing) r.rectangle(start+cursor,y+149,2,32,Teal);
-    positionIME(start+cursor,y+147,y+185);
-    r.clearClip();
+    textField(x,y+136,w);
     r.label(inputError_,x,y+218,w,14,Warn);
     if(input_==Input::Alias) {
         const auto old=game_->legacyAlias(game_->selectedCompany);

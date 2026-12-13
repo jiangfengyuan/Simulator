@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from project import ASSETS, FONT, FONT_SHA, ROOT
+from project import ASSETS, FONT_ASSETS, ROOT
 
 DEPS = ROOT / "build/deps"
 FRAMEWORKS = {
@@ -34,7 +34,8 @@ def obtain(cache, name, urls, expected, offline):
             for url in urls:
                 try:
                     subprocess.run(["curl", "-fLSs", "--proto", "=https", "--proto-redir", "=https",
-                                    "--retry", "2", "--connect-timeout", "20", "--max-time", "180",
+                                    "--retry", "2", "--connect-timeout", "20", "--speed-time", "30",
+                                    "--speed-limit", "256", "--max-time", "600" if name.endswith(".otf") else "180",
                                     "-o", candidate, url], check=True)
                     verify(candidate, expected)
                     candidate.rename(path)
@@ -46,13 +47,16 @@ def obtain(cache, name, urls, expected, offline):
 
 
 def prepare_assets(cache, offline):
-    if not (ASSETS / FONT).exists():
-        suffix = "Sans/OTF/SimplifiedChinese/" + FONT
-        font = obtain(cache, FONT, ["https://raw.githubusercontent.com/notofonts/noto-cjk/main/" + suffix,
-                                    "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/" + suffix], FONT_SHA, offline)
-        with font.open("rb") as source, (ASSETS / FONT).open("xb") as output:
-            shutil.copyfileobj(source, output)
-    verify(ASSETS / FONT, FONT_SHA)
+    for name, info in FONT_ASSETS.items():
+        target = ASSETS / name
+        if name.endswith(".otf") and not target.exists():
+            repo, ref, path = info["repository"], info["revision"], info["path"]
+            urls = [f"https://raw.githubusercontent.com/{repo}/{ref}/{path}",
+                    f"https://cdn.jsdelivr.net/gh/{repo}@{ref}/{path}"]
+            font = obtain(cache, name, urls, info["sha256"], offline)
+            with font.open("rb") as source, target.open("xb") as output:
+                shutil.copyfileobj(source, output)
+        verify(target, info["sha256"])
     subprocess.run([sys.executable, ROOT / "frontend/tools/validate_assets.py"], check=True)
 
 

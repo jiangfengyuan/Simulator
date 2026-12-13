@@ -386,6 +386,205 @@ void App::buildAcceptance() {
         }
         throw std::runtime_error("验收找不到可点击控件 "+name);
     };
+    // Verify the actual event queue and window-coordinate conversion. These
+    // checks all run on a fresh slot and must leave the first week untouched.
+    auto pointer=[this](Uint32 type,float x,float y,Uint8 clicks=1) {
+        SDL_Event event{};
+        event.type=type;
+        if(type==SDL_EVENT_MOUSE_MOTION) {
+            event.motion.windowID=SDL_GetWindowID(window_);
+            event.motion.state=SDL_BUTTON_LMASK;
+            surface_->toWindow(x,y,&event.motion.x,&event.motion.y);
+        } else {
+            event.button.windowID=SDL_GetWindowID(window_);
+            event.button.button=SDL_BUTTON_LEFT;
+            event.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;
+            event.button.clicks=clicks;
+            surface_->toWindow(x,y,&event.button.x,&event.button.y);
+        }
+        SDL_PushEvent(&event);
+    };
+    auto enterText=[this](const char* value) {
+        SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;
+        e.text.windowID=SDL_GetWindowID(window_);e.text.text=value;SDL_PushEvent(&e);
+    };
+    auto finderKey=[this] {
+#ifdef __APPLE__
+        injectKey(SDL_SCANCODE_K,SDL_KMOD_GUI);
+#else
+        injectKey(SDL_SCANCODE_K,SDL_KMOD_CTRL);
+#endif
+    };
+    acceptanceSteps_.push_back([this,pointer]{
+        const auto a=renderer_->measure("¥111,111",20,0,true);
+        const auto b=renderer_->measure("¥888,888",20,0,true);
+        accept(a.height>0 && a.width>55 && std::abs(a.width-b.width)<=2,
+            "西文财务数字使用等宽字距，不同金额不会使列宽跳动");
+        for(const auto& item:hotspots_) if(item.label=="结算本周") {
+            const auto& q=item.rect;
+            pointer(SDL_EVENT_MOUSE_BUTTON_DOWN,q.x+q.w/2,q.y+q.h/2);return;
+        }
+        throw std::runtime_error("找不到结算按钮");
+    });
+    acceptanceSteps_.push_back([this,pointer]{
+        accept(pressedControl_>=0 && dialog_==Dialog::None,"按下按钮尚未执行操作");
+        pointer(SDL_EVENT_MOUSE_MOTION,5,5);
+        pointer(SDL_EVENT_MOUSE_BUTTON_UP,5,5);
+    });
+    acceptanceSteps_.push_back([this,finderKey]{
+        accept(dialog_==Dialog::None && pressedControl_<0,"移出按钮后松开可取消点击");
+        finderKey();
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(input_==Input::Find && SDL_TextInputActive(window_),"快捷键打开页面搜索并激活输入法");
+        screenshotStep("quick-navigation");
+        SDL_Event e{};e.type=SDL_EVENT_TEXT_EDITING;e.edit.windowID=SDL_GetWindowID(window_);
+        e.edit.text="huikuan";e.edit.start=7;SDL_PushEvent(&e);
+        injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this,enterText]{
+        accept(input_==Input::Find && editing_=="huikuan","输入法选词时回车不会打开搜索结果");
+        enterText("回款");injectKey(SDL_SCANCODE_DOWN);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(inputValue_=="回款" && resultIndex_==1 && editing_.empty(),"已上屏的中文可以筛选页面并用方向键选择");
+        screenshotStep("find-receivables");
+        injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this,finderKey]{
+        accept(input_==Input::None && !SDL_TextInputActive(window_) && game_->page==Page::Finance && financeTab_==1,
+               "搜索回款直接到往来账单并释放输入法");
+        finderKey();
+    });
+    acceptanceSteps_.push_back([this,enterText]{
+        enterText("xxxxx");injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(input_==Input::Find && game_->page==Page::Finance,"空结果按回车不会误跳转");
+        screenshotStep("find-empty");
+    });
+    acceptanceSteps_.push_back([click]{click("清空搜索");});
+    acceptanceSteps_.push_back([this,enterText]{
+        accept(inputValue_.empty(),"清空无结果的搜索");
+        enterText("订A单");
+    });
+    acceptanceSteps_.push_back([this,pointer]{
+        const float x=inputOrigin_+renderer_->measure("订A",18).width,y=inputBox_.y+24;
+        pointer(SDL_EVENT_MOUSE_BUTTON_DOWN,x,y);
+        pointer(SDL_EVENT_MOUSE_BUTTON_UP,x,y);
+        injectKey(SDL_SCANCODE_BACKSPACE);
+    });
+    acceptanceSteps_.push_back([this,pointer]{
+        accept(inputValue_=="订单" && cursor_==std::string("订").size(),
+            "点击中西文之间可以精确定位并删除单个字母");
+        const float x=inputBox_.x+20,y=inputBox_.y+25;
+        pointer(SDL_EVENT_MOUSE_BUTTON_DOWN,x,y,2);
+        pointer(SDL_EVENT_MOUSE_BUTTON_UP,x,y,2);
+    });
+    acceptanceSteps_.push_back([this,enterText]{
+        accept(selectAll_ && cursor_==inputValue_.size(),"双击输入框选中全文");
+        enterText("F2");injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->page==Page::Dashboard && game_->view==View::Terminal,"输入快捷键名称前往终端");
+        injectKey(SDL_SCANCODE_TAB);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(focus_>=0 && hotspots_[focus_].label=="公司更名","首个焦点为当前业务更名");
+        injectKey(SDL_SCANCODE_RIGHT);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(focus_>=0 && hotspots_[focus_].label=="现金与预算","方向键可在同排操作间移动焦点");
+        injectKey(SDL_SCANCODE_LEFT);injectKey(SDL_SCANCODE_RETURN);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(input_==Input::Alias,"键盘打开公司名称输入框");injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this] {
+        accept(input_==Input::None,"取消键盘输入");
+    });
+    acceptanceSteps_.push_back([this,click]{
+        accept(focus_>=0 && hotspots_[focus_].label=="公司更名","关闭输入框后焦点回到原控件");
+        game_->terms.price=116;game_->terms.units=2;
+        click("终端预览普通单");
+    });
+    acceptanceSteps_.push_back([this,finderKey]{
+        const auto plan=game_->pending();
+        accept(plan && plan->command().terms.price==100 && plan->effects().after==112400 &&
+               plan->effects().endOfWeek.report.close==125080,
+               "终端基准报价对应默认条款及真实周末余额");
+        finderKey();
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(game_->pending() && input_==Input::None,"搜索快捷键不会穿透签约预览");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(!game_->pending() && game_->terms.price==116 && game_->terms.units==2 &&
+               game_->state().revision==0,"取消基准报价保留谈判草稿和经营进度");
+        game_->terms={};
+        game_->setTextScale(200);renderer_->setTextScale(200);
+        resize(900,600);navigate(Page::Orders);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(track_.max>0 && maxScroll_>0,"大字号订单页提供可操作的滚动条");
+        screenshotStep("order-large-type");
+        injectKey(SDL_SCANCODE_END);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(scroll_==maxScroll_ && scroll_>0,"End 滚动到最后一行");
+        screenshotStep("order-large-end");
+        injectKey(SDL_SCANCODE_HOME);
+    });
+    acceptanceSteps_.push_back([this,pointer]{
+        accept(scroll_==0,"Home 返回页首");
+        const auto a=track_.hit;
+        const float x=a.x+a.w/2;
+        pointer(SDL_EVENT_MOUSE_BUTTON_DOWN,x,a.y+5);
+        pointer(SDL_EVENT_MOUSE_MOTION,x,a.y+a.h-2);
+        pointer(SDL_EVENT_MOUSE_BUTTON_UP,x,a.y+a.h-2);
+    });
+    acceptanceSteps_.push_back([this,finderKey]{
+        accept(!track_.dragging && scroll_==maxScroll_ && scroll_>0,"拖动滚动条到页底不会点中旁边的订单");
+        finderKey();
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("find-large-type");
+        type("总办"+std::string(344,'W')+"上海分公司");
+    });
+    acceptanceSteps_.push_back([this,pointer]{
+        accept(inputScroll_>0 && inputOrigin_<inputBox_.x,"200% 混排长文本显示末尾");
+        screenshotStep("long-field-end");
+        const float x=inputBox_.x+inputBox_.w*.5f,y=inputBox_.y+26;
+        pointer(SDL_EVENT_MOUSE_BUTTON_DOWN,x,y);
+        pointer(SDL_EVENT_MOUSE_BUTTON_UP,x,y);
+    });
+    // Coordinate checks use the layout produced by the frame after each event.
+    acceptanceSteps_.push_back([this]{screenshotStep("long-field-mid");});
+    acceptanceSteps_.push_back([this]{
+        const float x=inputOrigin_+renderer_->measure(inputValue_.substr(0,cursor_),18).width;
+        accept(inputScroll_>0 && std::abs(x-inputBox_.x-inputBox_.w*.5f)<24,
+            "在长文本中点选不会改变当前显示位置");
+        injectKey(SDL_SCANCODE_HOME);
+    });
+    acceptanceSteps_.push_back([this]{screenshotStep("long-field-start");});
+    acceptanceSteps_.push_back([this]{
+        accept(!inputScroll_ && !cursor_ && scroll_==maxScroll_,"输入框 Home 回到开头，不滚动下层页面");
+        injectKey(SDL_SCANCODE_ESCAPE);
+    });
+    acceptanceSteps_.push_back([this]{
+        accept(input_==Input::None && game_->page==Page::Orders && !game_->pending() &&
+               game_->state().week==1 && game_->state().revision==0 && game_->desk().cash==120000,
+               "搜索、输入和滚动均未修改首周余额或推进经营");
+        resize(1280,720);place(Place::Campus);
+    });
+    acceptanceSteps_.push_back([this]{
+        screenshotStep("journal-large-type");
+    });
+    acceptanceSteps_.push_back([this]{
+        game_->setTextScale(100);renderer_->setTextScale(100);
+        place(Place::Campus);
+    });
     // The book, the terminal and the rooms share a single live game session.
     // Exercise window coordinates instead of calling the button callbacks.
     acceptanceSteps_.push_back([this,click]{

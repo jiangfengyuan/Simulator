@@ -54,7 +54,7 @@ void App::journal(float left,bool popup) {
     const bool needs=map_.pendingManager;
     int due=0;Money bills=0;
     for(auto& b:state.payables) if(b.unit==c->id && b.due<=state.week) {++due;bills+=b.amount;}
-    const Color leather=rgb(77,51,34),edge=rgb(169,126,79);
+    const Color leather=rgb(62,48,36),edge=rgb(166,126,79);
     r.rectangle(left,y,full,h,leather);
     r.gradient(left,y,full,12,rgb(25,12,8,100),alpha(Navy,0));
     r.rectangle(left+6,y+6,full-12,h-12,alpha(edge,105));
@@ -70,9 +70,17 @@ void App::journal(float left,bool popup) {
     }
     auto Y=[&](float pos){return y+scale*pos;};
     auto rule=[&](float pos) {r.rectangle(x,Y(pos),w,1,Line);};
-    r.label("本周管理簿",x,Y(40),w*.64f,22,Pine,Align::Left,true);
-    const std::string stamp=state.ended?"已结业":risk?"有缺口":needs?"待审批":"第 "+to_string(state.week)+" 周";
-    badge(stamp,x+w-119,Y(40),76,risk?Warn:Teal,risk?Peach:Foam);
+    const auto sized=[&](int intended,float room) {
+        return std::min(intended,std::max(9,int(scale*room*100/game_->textScale)));
+    };
+    r.heading("本周管理簿",x,Y(40),w-119,sized(24,32),Pine);
+    const std::string stamp=state.ended?"已结束":risk?"有缺口":needs?"待审批":"第 "+to_string(state.week)+" 周";
+    const auto seal=risk || needs?Warn:Brass;
+    const float sy=Y(55)-Y(25);
+    r.round(x+w-119,Y(25),79,sy,3,alpha(seal,12));
+    r.round(x+w-119,Y(25),79,sy,3,alpha(seal,200),1.2f);
+    r.round(x+w-116,Y(25)+3,73,sy-6,2,alpha(seal,124),1.f);
+    r.label(stamp,x+w-113,Y(40),67,sized(13,19),seal,Align::Center,true);
     iconButton(Icon::Close,popup?"关闭管理簿":"收起管理簿",x+w-34,Y(40)-16,32,[this,popup]{
         if(popup) showDialog(Dialog::None);
         else {game_->graphics.panels=0;game_->storeDisplay();centerMap();}
@@ -83,8 +91,8 @@ void App::journal(float left,bool popup) {
         const bool over=hot(label,{x-4,mid-rh/2,w+8,rh},action);
         if(over) r.round(x-5,mid-rh/2+1,w+10,rh-2,3,Foam);
         r.icon(icon,x+11,mid,20,color);
-        r.label(label,x+31,mid,w*.46f-23,14,Ink,Align::Left,true);
-        r.label(hint,x+w*.48f,mid,w*.52f-21,13,color,Align::Right,true);
+        r.label(label,x+31,mid,w*.46f-23,sized(15,23),Ink,Align::Left,true);
+        r.label(hint,x+w*.48f,mid,w*.52f-21,sized(14,22),color,Align::Right,true);
         r.icon(Icon::Right,x+w-6,mid,14,Muted);
         rule(v+23);
     };
@@ -95,38 +103,49 @@ void App::journal(float left,bool popup) {
     entry(190,Icon::Bills,"到期账单",due?cash(bills):"本周无到期款",due?Warn:Muted,[this]{navigate(Page::Finance,1);});
     auto section=[&](float v,const std::string& name,const std::string& link,Action action){
         const bool hi=hot(name,{x,Y(v-20),w,Y(40)-y},action);
-        r.label(name,x,Y(v),w*.62f,16,Pine,Align::Left,true);
-        r.label(link,x+w*.63f,Y(v),w*.37f,13,hi?Teal:Brass,Align::Right,true);
+        if(hi) r.round(x-4,Y(v-18),w+8,scale*36,4,alpha(Teal,18));
+        r.heading(name,x,Y(v),w*.59f,sized(18,24),Pine);
+        r.label(link,x+w*.6f,Y(v),w*.4f-17,sized(13,20),hi?Teal:Brass,Align::Right,true);
+        r.icon(Icon::Right,x+w-6,Y(v),14,Brass);
     };
     section(241,"集团现金流","资金明细",[this]{navigate(Page::Finance);});
     auto value=[&](float v,const std::string& label,const std::string& amount,Color mark,bool strong=false){
-        r.label(label,x+4,Y(v),w*.41f,13,Muted);
-        r.label(amount,x+w*.42f,Y(v),w*.58f-5,strong?19:15,mark,Align::Right,strong);
+        r.label(label,x+6,Y(v),w*.41f,sized(strong?15:14,strong?21.f:19.f),strong?mark:Muted,Align::Left,strong);
+        r.label(amount,x+w*.42f,Y(v),w*.58f-7,sized(strong?21:16,strong?28.f:21.f),mark,Align::Right,strong);
     };
     const auto& report=desk_.thisWeek.report;
     const auto net=report.close-desk_.groupCash-report.receipts;
     value(278,"当前现金",cash(desk_.groupCash),Ink);
     value(310,"预计收款",desk_.thisWeek.available?change(report.receipts):"—",Teal);
-    value(342,"其余净变动",desk_.thisWeek.available?change(net):"—",net<0?Warn:Muted);
+    value(342,"其他净收支",desk_.thisWeek.available?change(net):"—",net<0?Warn:Muted);
     r.round(x-4,Y(363),w+8,Y(407)-Y(363),4,risk?Peach:Foam);
     value(385,"预计期末",desk_.thisWeek.available?cash(report.close):"—",risk?Warn:Pine,true);
     section(433,map_.signedOrder?"本周合同":"订单比较","进入销售部",[this]{locate(Facility::Trade,Room::Sales);});
     if(!map_.signedOrder && map_.owned && !state.ended && !risk) {
+        std::string detail="合同总额（元）   ·   选择订单预览";
+        Color detailColor=Muted;
         for(int i=0;i<2;++i) {
-            const auto q=i?desk_.rush:desk_.standard;
+            const auto& q=i?desk_.rush:desk_.standard;
             const float col=(w-10)/2,xx=x+i*(col+10),yy=Y(456);
             const float hh=Y(528)-yy;
             const std::string name=i?"加急单":"普通单";
-            const bool over=hot("比较"+name,{xx,yy,col,hh},[this,i]{
-                showDialog(Dialog::None);
-                game_->terms={};game_->resourceUnit=0;game_->previewOrder(i?"rush":"standard");
-            });
-            r.round(xx,yy,col,hh,4,over?Foam:White);
-            r.round(xx,yy,col,hh,4,over?Teal:Line,1);
-            r.label(name,xx+10,yy+hh*.28f,col-20,13,Muted);
-            r.label(cash(q.gross),xx+10,yy+hh*.69f,col-20,16,q.accepted?Ink:Warn,Align::Left,true);
+            const bool over=hot("比较"+name,{xx,yy,col,hh},[this,i]{previewOffer(i!=0);});
+            const Color accent=!q.accepted?Warn:i?Brass:Teal;
+            r.round(xx,yy,col,hh,5,over?(q.accepted?Foam:Peach):White);
+            r.round(xx,yy,col,hh,5,over?accent:Line,over?1.8f:1.f);
+            r.icon(i?Icon::Bolt:Icon::Folder,xx+18,yy+hh*.27f,16,accent);
+            r.label(name,xx+32,yy+hh*.27f,col-54,sized(13,18),accent,Align::Left,true);
+            r.icon(Icon::Right,xx+col-13,yy+hh*.27f,12,accent);
+            r.label(q.gross?cash(q.gross):"查看原因",xx+10,yy+hh*.68f,col-20,sized(18,24),
+                    q.accepted?Ink:Warn,Align::Left,true);
+            if(over) {
+                const auto& e=baseOffer(i!=0).effects();
+                detail=e.allowed?"签后 "+cash(e.after)+"   ·   "+week(q.due)+"收款":
+                       e.cashShortfall?"还差 "+cash(e.cashShortfall):e.reason;
+                detailColor=e.allowed?Pine:Warn;
+            }
         }
-        r.label("合同总额（元）   ·   点击预览",x,Y(544),w,12,Muted,Align::Center);
+        r.label(detail,x,Y(544),w,sized(13,18),detailColor,Align::Center,false,true);
     } else {
         std::string text=state.ended?"查看挑战结果":risk?"查看资金缺口  "+cash(risk_.shortfall):map_.owned?
             "查看履约中的合同":"查看投资权益";

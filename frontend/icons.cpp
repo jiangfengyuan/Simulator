@@ -24,6 +24,7 @@ void Renderer::icon(Icon id,float cx,float cy,float diameter,Color c) {
     };
     switch(id) {
     case Icon::None: break;
+    case Icon::Search: ring(10,10,6.8f);path({15,15,21.5f,21.5f});break;
     case Icon::Sail: {
         const auto shade=c.a>220?theme::Honey:c;
         path({3,18,3,6,12,16,21,6,21,18});

@@ -21,6 +21,12 @@
 
 在世界地图将鼠标移到城市上，或用 Tab 选中城市，查看所在区域和代表行业。选择城市可到货运港采购、到金融区查资金、到交易区谈合同、到市政厅查进度。科技园的「比较报价」进入集团扩张页。鹭湾市是总部所在城市。八座城市均为虚构地点，沿用同一套经营规则与市场条件，地图用于选择地点和行业。旅行不产生额外费用与收入。
 
+## 阅读账本
+
+管理簿的报价支持悬停和键盘焦点预览。经营终端同时展示普通单与加急单的现金影响，来源是同一个经营会话的试算结果。查看两种基础报价不会覆盖自己改过的谈判条款。
+
+页面标题用思源宋体和 Source Serif 4。正文及控件用思源黑体 Regular 和 Medium，西文与财务数字用 IBM Plex Sans Regular 和 SemiBold。金额右对齐，数字等宽。标题缺字时再尝试完整的简体中文思源黑体。所有字形都由 SDL_ttf 在本地排版。
+
 ## 键鼠操作
 
 | 按键 | 功能 |
@@ -40,13 +46,16 @@
 | F10、F11、F12 | 切换 100% 或 150% 文字、保存截图、查看经营指南 |
 | Alt+Enter | 切换全屏。显示设置还可停止环境动效 |
 | Tab、Shift+Tab、Enter | 前移或后移键盘焦点、激活选中项 |
-| PageUp、PageDown、滚轮 | 在表格和面板中滚动 |
+| Ctrl+K 或 ⌘K | 快速前往。搜索中文、快捷键或英文别名，用 ↑↓ 或 Tab 选择，Enter 打开，Esc 返回。输入法选词期间不会触发跳转 |
+| 方向键 | 非地图页面按控件位置移动焦点，优先本行或本列 |
+| PageUp、PageDown、滚轮 | 翻阅面板。可点按或拖动滚动条，用 Home、End 直达两端 |
+| 输入框 | 单击放置光标，双击全选。按钮按下后可移出再松开，取消操作 |
 
 视图、字号、地点名称与环境动效偏好保存在本地 `simulator_gui.cfg`。可用 `--preferences <路径.cfg>` 指定独立的偏好文件，文件上限为 128 KiB。`--text-scale 100` 和 `--text-scale 150` 可覆盖启动字号。镜头、环境动画、地点切换都不会改写经营状态。使用 F1 和 F2 切换视图时保留待确认的预览。
 
 ## 构建与启动
 
-从 GitHub 克隆后，先按[依赖说明](../docs/packaging.md#在另一台开发机补齐依赖)准备 SDL 和中文字体。
+从 GitHub 克隆后，先按[依赖说明](../docs/packaging.md#在另一台开发机补齐依赖)准备 SDL 和字体。在 Windows 或 Mac 上运行 `python scripts/prepare-macos.py --assets-only` 即可准备并核对全部字重。
 
 在仓库根目录使用 Visual Studio 2026 C++ 工具、Windows SDK 和 CMake 4.2+：
 
@@ -100,10 +109,10 @@ Mac 上可按 Command+逗号打开设置，按 Command+Shift+S 保存截图，�
 | --- | --- | --- | --- |
 | SDL3 VC 开发包 | 3.2.16 | `libsdl-org/SDL` `release-3.2.16` | `05c63e401c388cf3cc822d57d28753301428895677b495a43c2e9ac5f0fa84ff` |
 | SDL3_ttf VC 开发包 | 3.2.2 | `libsdl-org/SDL_ttf` `release-3.2.2` | `67805c5babfc49ca0c56882dc9b8cabbcdd1e6f9edde10ddac91ddb38f3afb8c` |
-| Noto Sans CJK SC Regular | 官方 OTF | `notofonts/noto-cjk` `Sans/OTF/SimplifiedChinese` | `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b` |
+| 四个字体家族 | 六份原版 OTF | Adobe、IBM | [逐文件版本和校验值](fonts.json) |
 | SQLite | 3.55.0 | 项目原有 `third_party/sqlite` | 见原项目 |
 
-SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随 `assets/` 分发。CMake 对 SDL 与 SDL_ttf 都使用精确版本检查。
+SDL 使用 zlib 许可。四个字体家族都采用 SIL Open Font License 1.1。许可随 `assets/` 分发。CMake 对 SDL 与 SDL_ttf 都使用精确版本检查。
 
 ## 真实验收
 
@@ -129,7 +138,8 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 - 零售从 120,000 元开局，签后 112,400 元，第一周末 125,080 元，第一周实际尾款 15,080 元。
 - 制造从 120,000 元开局，签后 105,000 元，第一周末 100,700 元。前两周无尾款，第三周实际尾款 25,608 元。
 - 办公室预览、终端确认、手动结算；跨视图取消、重复确认、资金不足、锁库保存失败、重开恢复。
-- 纯键盘合同流程、720×480、900×600、720×880、1440×540、150% 文字和长中文公司名。
+- 纯键盘合同流程、720×480、900×600、720×880、1440×540、150% 和 200% 文字、长中文公司名。
+- 搜索回款、中文输入法选词、混排光标定位、方向键与弹窗焦点恢复、鼠标移出取消、拖动滚动条和财务数字宽度。
 - 仅授权零售补货、经理审批和实际日志；自建公司、并入预览、同周分支对照。
 - Windows 11 的历史 x64、x86 窗口验收使用 Direct3D 12。当前跨平台 CI 单独检查编译、打包和会话测试。
 - 含 Python 的独立核心构建有 13 项 CTest。
@@ -141,7 +151,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 | --- | --- |
 | `frontend/CMakeLists.txt` | 构建原生 GUI、固定版本依赖和部署文件 |
 | `main.cpp`、`options.cpp`、`files.cpp` | 启动参数校验、用户目录及文件导入 |
-| `game.*`、`app.*`、`ui.cpp` | 共享经营会话、输入、窗口、分层控件和键盘焦点 |
+| `game.*`、`app.*`、`ui.cpp`、`finder.cpp` | 共享经营会话、输入、窗口、分层控件和键盘焦点 |
 | `places.*`、`locations.cpp` | 空间导航、相机、行业入口、物件和标牌的点击区域 |
 | `graphics/`、`geography.*` | 程序化建筑、办公室、交通、世界地图、材质与光影、Direct3D 12 和 Metal |
 | `journal.cpp`、`display.cpp`、`graphics_check.cpp` | 经营簿、显示设置、性能统计和图形验收 |
@@ -152,7 +162,7 @@ SDL 使用 zlib 许可；Noto 字体使用 SIL Open Font License 1.1。许可随
 | `orders.cpp`、`pages.cpp`、`records.cpp`、`dialogs.cpp` | 订单、资金、经理、集团、报表与确认 |
 | `acceptance.cpp` | 原生窗口、场景交互和真实经营验收 |
 
-画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。Windows 运行目录 `assets/` 使用 Noto 字体和三份许可。Mac 的 `Contents/Resources/assets` 另附框架内置组件的许可。旧版绘图脚本和原画可从 0.2.1 的源码归档或 Git 历史取回。
+画面由 C++ 实时构造顶点、线段和文字。所有图形均可直接从代码重建，无需图片生成工具、纹理图集或外部美术文件。Windows 运行目录 `assets/` 包含六份字体、四份字体许可和两份 SDL 许可。Mac 的 `Contents/Resources/assets` 另附框架内置组件的许可。旧版绘图脚本和原画可从 0.2.1 的源码归档或 Git 历史取回。
 
 ```powershell
 python frontend/tools/validate_assets.py

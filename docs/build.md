@@ -67,7 +67,7 @@ GUI 另用 `mac-arm64-gui` 预设。首次构建需要固定版本的 macOS 框�
 
 ## 图形前端
 
-默认构建完全独立于 SDL。使用 `-DSIMULATOR_BUILD_GUI=ON` 会由 `frontend/CMakeLists.txt` 一起构建 `simulator_gui`，链接真实 `group_session`。Windows 指定 Direct3D 12，Apple 芯片 Mac 指定 Metal。SDL3 固定为 3.2.16，SDL_ttf 固定为 3.2.2，中文字体与许可位于目标目录的 `assets/`。64 位原生设备层单独使用 C++20，Windows 还需要 Windows SDK 的 dxc.exe 编译 HLSL。Windows x86 默认使用轻量 SDL3 绘制路径。原生版可用 `--compat` 临时切回该路径。可选厂商组件与分段计时详见[沙盘渲染](rendering.md)。
+默认构建完全独立于 SDL。首次克隆后，图形构建需先运行 `python scripts/prepare-macos.py --assets-only` 准备字体。此命令也适用于 Windows。使用 `-DSIMULATOR_BUILD_GUI=ON` 会由 `frontend/CMakeLists.txt` 一起构建 `simulator_gui`，链接真实 `group_session`。Windows 指定 Direct3D 12，Apple 芯片 Mac 指定 Metal。SDL3 固定为 3.2.16，SDL_ttf 固定为 3.2.2，中西文字体与许可位于目标目录的 `assets/`。64 位原生设备层单独使用 C++20，Windows 还需要 Windows SDK 的 dxc.exe 编译 HLSL。Windows x86 默认使用轻量 SDL3 绘制路径。原生版可用 `--compat` 临时切回该路径。可选厂商组件与分段计时详见[沙盘渲染](rendering.md)。
 
 ```powershell
 cmake -S . -B build/gui-x64 -G "Visual Studio 18 2026" -A x64 -DSIMULATOR_BUILD_GUI=ON

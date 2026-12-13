@@ -157,6 +157,78 @@ void App::office() {
     pin(.82f,.757f,.22f,.22f,"财务账本",Icon::Book,[this]{navigate(Page::Finance,1);},due>0);
 }
 
+// Evaluate each default quote at most once per company and revision. A fresh
+// preview on activation preserves the player's separate negotiated draft.
+const play::Preview& App::baseOffer(bool rush) {
+    auto& entry=baseOffers_[rush?1:0];
+    if(!entry) {
+        group::Command order;
+        order.verb="order"; order.arg=rush?"rush":"standard";
+        order.company=game_->selectedCompany;
+        entry.reset(new play::Preview(game_->session().preview(order)));
+    }
+    return *entry;
+}
+
+void App::previewOffer(bool rush) {
+    showDialog(Dialog::None);
+    game_->preview(baseOffer(rush).command());
+}
+
+void App::offerSheet(float x,float y,float w) {
+    auto& r=*renderer_;
+    const float pad=21, a=x+pad, width=w-2*pad;
+    const float head=row(55),hh=row(33),rh=row(65),foot=row(42);
+    const float h=head+hh+2*rh+foot;
+    panel(x,y,w,h);
+    r.heading("本周报价",a,y+head/2,width*.25f,21,Pine);
+    r.label("按默认条款试算",a+width*.23f,y+head/2,width*.48f,14,Muted,Align::Right);
+    button("调整条款",x+w-164,y+(head-row(36))/2,144,row(36),[this]{navigate(Page::Orders);},
+           Style::Plain,Icon::Sliders,false,14);
+    r.rectangle(x+1,y+head,w-2,hh,Linen);
+    const char* names[]={"订单","合同总额","签约后现金","尾款到账","预计集团期末"};
+    const float pos[]={0,.16f,.33f,.52f,.66f,.865f};
+    for(int i=0;i<5;++i)
+        r.label(names[i],a+width*pos[i],y+head+hh/2,width*(pos[i+1]-pos[i])-10,13,Muted,
+                i==0?Align::Left:i==3?Align::Center:Align::Right);
+    for(int i=0;i<2;++i) {
+        const bool rush=i==1;
+        const auto& e=baseOffer(rush).effects();
+        const auto& q=e.orderQuote;
+        const float yy=y+head+hh+rh*i,mid=yy+rh/2;
+        const bool hovered=hot(rush?"终端预览加急单":"终端预览普通单",{x+3,yy,w-6,rh},
+                               [this,rush]{previewOffer(rush);});
+        if(hovered) r.round(x+3,yy+1,w-6,rh-2,4,Foam);
+        r.icon(rush?Icon::Bolt:Icon::Folder,a+12,mid,21,rush?Brass:Teal);
+        r.label(rush?"加急单":"普通单",a+36,mid,width*pos[1]-37,16,Ink,Align::Left,true);
+        auto col=[&](int idx,const std::string& value,int size,Color fg,bool bold) {
+            r.label(value,a+width*pos[idx],mid,width*(pos[idx+1]-pos[idx])-10,size,fg,
+                    idx==3?Align::Center:Align::Right,bold);
+        };
+        if(q.gross>0) col(1,cash(q.gross),17,Ink,true);
+        if(e.allowed) {
+            col(2,cash(e.after),17,Ink,false);
+            col(3,week(q.due),14,Muted,false);
+            const bool risk=e.endOfWeek.risk.company!=0;
+            col(4,e.endOfWeek.available?cash(e.endOfWeek.report.close):"—",19,risk?Warn:Pine,true);
+        } else {
+            const std::string message=e.cashShortfall>0?"资金还差 "+cash(e.cashShortfall):
+                q.needed>q.available?resourceName(q.resource)+"还差 "+to_string(q.needed-q.available)+" 单位":e.reason;
+            r.icon(Icon::Alert,a+width*.37f,mid,17,Warn);
+            r.label(message,a+width*.37f+17,mid,width*.48f-10,15,Warn,Align::Left,false,true);
+        }
+        const float buttonX=a+width*.895f,bw=width*.105f;
+        if(hovered) r.round(buttonX,mid-row(18),bw,row(36),5,Teal);
+        const Color fg=hovered?White:e.allowed?Teal:Warn;
+        r.label(e.allowed?"预览":"原因",buttonX+3,mid,bw-23,14,fg,Align::Center,true);
+        r.icon(Icon::Right,buttonX+bw-15,mid,15,fg);
+        r.rectangle(a,yy+rh-1,width,1,Line);
+    }
+    r.icon(Icon::Info,a+9,y+h-foot/2,16,Muted);
+    r.label("选择一行查看收付明细。预览不会签约，也不会改动已编辑的条款。",a+27,y+h-foot/2,width-27,13,Muted);
+    finish(y+h+12);
+}
+
 void App::terminalDashboard() {
     auto& r=*renderer_;
     const auto* c=game_->company(game_->selectedCompany);
@@ -166,7 +238,7 @@ void App::terminalDashboard() {
     button("公司更名",W()-x-306,by,138,bh,[this]{activateInput(Input::Alias,game_->company(game_->selectedCompany)->name);},
         Style::Plain,Icon::Pencil,desk_.ownership<=50||game_->state().ended);
     button("现金与预算",W()-x-156,by,156,bh,[this]{navigate(Page::Finance);},Style::Primary,Icon::Wallet);
-    const float h=row(122),cw=(w-gap*3)/4;
+    const float h=row(118),cw=(w-gap)/4;
     const std::string names[]={"业务账面余额","可安排资金","本周应收尾款","预计集团期末"};
     const std::string values[]={cash(desk_.cash),cash(desk_.spendable),cash(desk_.dueThisWeek),
         desk_.thisWeek.available?cash(desk_.thisWeek.report.close):"已结束"};
@@ -175,20 +247,37 @@ void App::terminalDashboard() {
         "未收合计 "+cash(desk_.receivable),desk_.thisWeek.available?
         "比期初 "+change(desk_.thisWeek.report.close-desk_.thisWeek.report.open)+" 元":"查看挑战结果"};
     const Icon glyphs[]={Icon::Wallet,Icon::Balance,Icon::In,Icon::Chart};
+    panel(x,y,3*cw,h);
     for(int i=0;i<4;++i) {
-        const float left=x+(cw+gap)*i;
-        bool active=hot(names[i],{left,y,cw,h},[this,i]{if(i==3)navigate(Page::Reports);else navigate(Page::Finance,i==2?1:0);});
-        bool dark=i==3;
-        panel(left,y,cw,h,dark?Deep:Paper);
-        if(active) r.round(left,y,cw,h,13,Teal,2);
-        r.icon(glyphs[i],left+29,y+row(26),20,dark?Honey:Teal);
-        r.label(names[i],left+49,y+row(26),cw-65,14,dark?White:Muted);
-        r.label(values[i],left+19,y+row(62),cw-38,26,dark?Mint:Ink,Align::Left,true);
-        r.label(notes[i],left+19,y+row(98),cw-38,13,dark?Dim:Muted);
+        const bool dark=i==3;
+        const float left=x+cw*i+(dark?gap:0);
+        const bool active=hot(names[i],{left,y,cw,h},[this,i]{
+            if(i==3) navigate(Page::Reports); else navigate(Page::Finance,i==2?1:0);
+        });
+        if(dark) {
+            panel(left,y,cw,h,Deep);
+            r.rectangle(left+20,y,46,3,Gold);
+        } else if(i) r.rectangle(left,y+19,1,h-38,Line);
+        if(active) r.round(left+2,y+2,cw-4,h-4,5,dark?Honey:Teal,2);
+        r.icon(glyphs[i],left+29,y+row(25),20,dark?Honey:Teal);
+        r.label(names[i],left+48,y+row(25),cw-81,14,dark?White:Muted);
+        r.icon(Icon::Right,left+cw-21,y+row(25),14,dark?Dim:Muted);
+        const bool risk=dark && desk_.thisWeek.risk.company;
+        r.label(values[i],left+19,y+row(60),cw-38,27,dark?(risk?Coral:Mint):Ink,Align::Left,true);
+        r.label(notes[i],left+19,y+row(94),cw-38,13,dark?Dim:Muted);
     }
-    const float ty=y+h+gap,th=row(166);
-    timeline(x,ty,w,th);
-    contractTable(x,ty+th+gap,w);
+    float ty=y+h+gap;
+    const auto& state=game_->state();
+    if(!c->ordered && !state.ended && desk_.ownership>50) {
+        offerSheet(x,ty,w);
+        ty+=row(260)+gap;
+    }
+    const bool scheduled=state.week>1 || !state.contracts.empty() || !state.payables.empty();
+    if(scheduled) {
+        timeline(x,ty,w,row(166));
+        ty+=row(166)+gap;
+    }
+    contractTable(x,ty,w);
 }
 
 void App::timeline(float x,float y,float w,float h) {
@@ -204,6 +293,10 @@ void App::timeline(float x,float y,float w,float h) {
         const int wk=first+i;
         const bool now=wk==state.week,past=wk<state.week;
         const float cx=left+(i+.5f)*cell,a=left+i*cell;
+        if(now) {
+            r.round(a+4,bar-row(38),cell-8,row(108),5,alpha(Teal,15));
+            r.rectangle(a+5,bar-1,cell-10,2,Teal);
+        }
         r.label(week(wk)+(now?"   本周":past?"   实际":""),a+3,bar-row(21),cell-6,13,now?Teal:Muted,Align::Center,true);
         if(now) r.dot(cx,bar,10,alpha(Teal,40));
         r.dot(cx,bar,now?6.f:4.f,now?Teal:past?Brass:rgb(156,181,173));
@@ -227,7 +320,17 @@ void App::contractTable(float x,float y,float w) {
     auto& r=*renderer_;
     const auto& contracts=game_->state().contracts;
     const float rh=row(47),head=row(58),hh=row(36);
-    const float h=head+hh+(contracts.empty()?row(94):rh*contracts.size()+12);
+    if(contracts.empty()) {
+        const float h=row(84);
+        panel(x,y,w,h);
+        r.icon(Icon::Folder,x+34,y+h/2,26,Teal);
+        r.label("暂无履约中的合同",x+64,y+row(28),w-270,16,Ink,Align::Left,true);
+        r.label("签约后可在这里追踪交付进度和回款时间。",x+64,y+row(56),w-270,14,Muted);
+        button("洽谈订单",x+w-165,y+(h-row(38))/2,145,row(38),[this]{navigate(Page::Orders);},
+               Style::Primary,Icon::Plus,game_->state().ended,14);
+        finish(y+h+8);return;
+    }
+    const float h=head+hh+rh*contracts.size()+12;
     panel(x,y,w,h);
     title("履约中的合同    "+to_string(contracts.size()),x+20,y+head/2,w-210,Icon::Folder);
     button("洽谈订单",x+w-165,y+(head-row(35))/2,145,row(35),[this]{navigate(Page::Orders);},Style::Primary,Icon::Plus,game_->state().ended,14);
@@ -294,10 +397,6 @@ void App::contractTable(float x,float y,float w) {
         }
         r.icon(Icon::Right,x+w-24,topY+rh/2,15,Muted);
         topY+=rh; r.rectangle(x+16,topY-1,w-32,1,Line);
-    }
-    if(contracts.empty()) {
-        r.icon(Icon::Folder,x+w/2-155,topY+row(44),28,Teal);
-        r.label("暂无待履约合同，签约后可在这里追踪",x+w/2-128,topY+row(44),344,14,Muted);
     }
     finish(y+h+22);
 }

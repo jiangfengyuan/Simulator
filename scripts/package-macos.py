@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-from project import ASSETS, FONT, FONT_SHA, ROOT, STEM, VERSION
+from project import ASSETS, FONT_DIGESTS, ROOT, STEM, VERSION
 
 FRAMEWORKS = {"SDL3": "3.2.16", "SDL3_ttf": "3.2.2"}
 RPATH = "@executable_path/../Frameworks"
@@ -166,9 +166,10 @@ def verify(app):
     resources = contents / "Resources"
     check((resources / "MimiEnterprise.icns").read_bytes()[:4] == b"icns", "Invalid icon")
     assets = resources / "assets"
-    required = {FONT, "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt", "NotoSansSC-OFL.txt"}
+    required = {*FONT_DIGESTS, "SDL3-LICENSE.txt", "SDL3_ttf-LICENSE.txt"}
     required.update("licenses/" + n + ".txt" for n in ("NOTICE", "freetype", "harfbuzz", "plutovg", "plutosvg"))
-    check(digest(assets / FONT) == FONT_SHA, "Missing or changed CJK font")
+    for name, pinned in FONT_DIGESTS.items():
+        check((assets / name).is_file() and digest(assets / name) == pinned, f"Missing or changed font resource: {name}")
     actual = {p.relative_to(assets).as_posix() for p in assets.rglob("*") if p.is_file()}
     check(actual == required, f"Unexpected asset set: {actual ^ required}")
     for name in sorted(required):

@@ -58,17 +58,18 @@ def main():
         plist.write_bytes(plistlib.dumps(document))
         verify("CFBundleIdentifier")
         plist.write_bytes(old)
-        license_file = contents / "Resources/assets/NotoSansSC-OFL.txt"
+        license_file = contents / "Resources/assets/SourceHanSerif-OFL.txt"
         old = license_file.read_bytes()
         license_file.write_bytes(b"changed")
-        verify("Asset mismatch")
+        verify("Missing or changed font resource: SourceHanSerif-OFL.txt")
         license_file.write_bytes(old)
-        font = contents / "Resources/assets/NotoSansCJKsc-Regular.otf"
-        original_font = root / font.name
-        font.rename(original_font)
-        font.write_bytes(b"truncated")
-        verify("Missing or changed CJK font")
-        original_font.replace(font)
+        for name in ("SourceHanSansSC-Medium.otf", "IBMPlexSans-Regular.otf", "SourceSerif4-Semibold.otf"):
+            font = contents / "Resources/assets" / name
+            original_font = root / name
+            font.rename(original_font)
+            font.write_bytes(b"truncated")
+            verify("Missing or changed font resource: " + name)
+            original_font.replace(font)
         verify()
 
         # A foreign absolute load path must fail the dependency audit itself,

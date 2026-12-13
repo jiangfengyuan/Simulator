@@ -45,7 +45,7 @@ private:
         float cap=0;
         bool overObject(Point p) const;
     };
-    enum class Input { None, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount,
+    enum class Input { None, Find, Units, Price, Advance, Delivery, Alias, Branch, Compare, Amount,
                        PolicyLimit, PolicyReserve, Capacity, Priority, Lots, NewSlot, Founder };
     enum class Dialog { None, Settle, Help, Settings, Companies, Sectors, Sources, Compare,
                         Contract, Slots, Pause, Result, Market, Journal, Exit };
@@ -65,9 +65,23 @@ private:
     void events(bool& quit);
     void key(const SDL_KeyboardEvent& event);
     void press(int index);
+    void focusControl(int index);
+    void stepFocus(int direction);
+    bool focusNeighbor(SDL_Scancode direction);
+    void trackScroll(float y);
+    void cancelPointer();
     void activateInput(Input input,const std::string& value);
     void positionIME(float x,float top,float bottom);
     void commitInput();
+    void openFinder();
+    void finderDialog();
+    void moveResult(int delta);
+    void visitResult(int index);
+    size_t textOffset(const std::string& line,float x) const;
+    void placeCaret(float x,bool all);
+    void textField(float x,float top,float width,const std::string& placeholder="");
+    int resultIndex_=0;
+    std::string previousQuery_;
     void cancelInput();
     void editKey(const SDL_KeyboardEvent& event);
     void type(const std::string& value);
@@ -174,6 +188,9 @@ private:
     void timeline(float x,float y,float w,float h);
     void contractTable(float x,float y,float w);
     void ordersPage();
+    const play::Preview& baseOffer(bool rush);
+    void previewOffer(bool rush);
+    void offerSheet(float x,float y,float w);
     void quoteCard(bool rush,float x,float y,float w,float h);
     void financePage();
     void managerPage();
@@ -185,7 +202,7 @@ private:
     void cashChart(float x,float y,float w,float h,const std::vector<group::Report>& data);
     void ledgerPage(float x,float y,float w);
     void showDialog(Dialog which);
-    Region modal(float width,float height,const std::string& name,Icon icon,bool close=true);
+    Region modal(float width,float height,const std::string& name,Icon icon,bool close=true,float anchorHeight=0);
     void dialog();
     void inputDialog();
     void pendingDialog();
@@ -203,6 +220,7 @@ private:
     SDL_Window* window_=nullptr;
     std::unique_ptr<gfx::Canvas> surface_;
     SDL_Cursor* pointer_=nullptr;
+    SDL_Cursor* beam_=nullptr;
 #ifdef __APPLE__
     Uint64 renderTimeNS_=0;
 #endif
@@ -212,6 +230,22 @@ private:
     std::string backend_,screenshotPath_;
     std::vector<Hotspot> hotspots_;
     int focus_=-1, hover_=-1;
+    // Only restore focus to the same control on the same screen.
+    struct ReturnFocus {
+        int index=-1;
+        std::string label;
+        Page page=Page::Industries;
+        View view=View::Office;
+        bool home=false;
+    } returnFocus_;
+    int pressedControl_=-1;
+    Rect pressedRect_{};
+    struct ScrollTrack {
+        Rect hit{};
+        float thumb=0,top=0,grab=0;
+        int max=0;
+        bool dragging=false;
+    } track_;
     float mouseX_=-1000,mouseY_=-1000;
     int width_=1280,height_=720;
     MapView map_;
@@ -243,7 +277,8 @@ private:
     bool selectAll_=false;
     Dialog dialog_=Dialog::None;
     Uint64 noticeTime_=0,noticeId_=0;
-    bool hand_=false;
+    Rect inputBox_{};
+    float inputOrigin_=0,inputScroll_=0;
     std::vector<Slot> slots_;
     std::shared_ptr<FileSelection> selection_;
     std::string newSlot_="main",founder_,slotError_;
@@ -259,6 +294,7 @@ private:
     int reportPage_=0,ledgerPage_=0;
     // Cache read-only projections until the current file, company or revision changes.
     play::Desk desk_;
+    std::unique_ptr<play::Preview> baseOffers_[2];
     play::CashRisk risk_;
     std::string deskFile_;
     play::Origin origin_;

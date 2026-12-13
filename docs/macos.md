@@ -29,7 +29,7 @@ python3 scripts/package-macos.py verify "$app"
 open "$app"
 ```
 
-初次准备下载 [SDL3](https://github.com/libsdl-org/SDL/releases/tag/release-3.2.16)、[SDL3_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-3.2.2) 官方 DMG 和缺失的 Noto Sans CJK SC 字体。`scripts/prepare-macos.py` 和 `scripts/project.py` 固定 SHA-256。字体应为 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`。脚本只读挂载 DMG，校验 macOS、版本与切片，将框架放到 `build/deps/macos`。项目不会全局安装依赖。场景由代码实时绘制，应用附带字体、OFL、SDL 许可及框架静态组件声明。
+初次准备下载 [SDL3](https://github.com/libsdl-org/SDL/releases/tag/release-3.2.16)、[SDL3_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-3.2.2) 官方 DMG 和缺失的中西文字体。框架版本和 SHA-256 固定在 `scripts/prepare-macos.py`，六份 OTF 和四份 OFL 的版本、来源与 SHA-256 见[字体清单](../frontend/fonts.json)。脚本只读挂载 DMG，校验 macOS、版本与切片，将框架放到 `build/deps/macos`。项目不会全局安装依赖。场景由代码实时绘制，应用附带字体、OFL、SDL 许可及框架静态组件声明。
 
 离线重建可把已验证的 `build/deps/downloads` 带到另一台 Mac，运行 `python3 scripts/prepare-macos.py --cache "$cache" --offline`。自备框架时在**新构建目录**配置 `-DSIMULATOR_FRAMEWORK_DIR="$frameworks"`，该目录须包含两份同版 `.framework`。不要在已有缓存里混用架构或平台。正常玩游戏只需完整的应用包。
 

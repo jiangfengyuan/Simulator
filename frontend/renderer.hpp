@@ -3,7 +3,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include <array>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,14 +19,16 @@ inline Color alpha(Color c,int a) { c.a=static_cast<Uint8>(a); return c; }
 struct Size { int width=0, height=0; };
 
 namespace theme {
-constexpr Color Navy=rgb(53,42,34), Night=rgb(42,33,28), Deep=rgb(73,55,45);
-constexpr Color Ink=rgb(41,44,41), Muted=rgb(101,94,81), Dim=rgb(206,193,167);
-constexpr Color Gold=rgb(237,190,114), Honey=rgb(253,219,159), Brass=rgb(139,84,23);
-constexpr Color Mint=rgb(147,218,186), Teal=rgb(37,91,72), Pine=rgb(23,63,50);
-constexpr Color White=rgb(255,254,247), Paper=rgb(253,247,233), Linen=rgb(244,235,221);
-constexpr Color Line=rgb(217,203,179), Foam=rgb(222,235,216), Cream=rgb(247,227,190);
-constexpr Color Warn=rgb(168,62,49), Peach=rgb(255,227,207), Coral=rgb(255,158,129);
-constexpr Color Blue=rgb(48,92,115), Mist=rgb(227,235,235);
+// Ink, book cloth, warm paper and brass. Use the same language for the HUD,
+// the desk and the terminal. The diorama itself retains its own art palette.
+constexpr Color Navy=rgb(21,49,48), Night=rgb(14,37,37), Deep=rgb(24,66,61);
+constexpr Color Ink=rgb(35,48,45), Muted=rgb(88,98,89), Dim=rgb(196,213,201);
+constexpr Color Gold=rgb(244,194,116), Honey=rgb(255,225,169), Brass=rgb(143,82,17);
+constexpr Color Mint=rgb(143,226,190), Teal=rgb(19,101,81), Pine=rgb(15,72,60);
+constexpr Color White=rgb(255,254,249), Paper=rgb(255,252,241), Linen=rgb(243,239,225);
+constexpr Color Line=rgb(212,207,187), Foam=rgb(219,239,227), Cream=rgb(251,230,191);
+constexpr Color Warn=rgb(168,57,40), Peach=rgb(255,231,214), Coral=rgb(255,165,139);
+constexpr Color Blue=rgb(42,89,116), Mist=rgb(225,236,239);
 }
 
 enum class Icon {
@@ -33,7 +37,7 @@ enum class Icon {
     Wallet, In, Out, Bills, Calendar, Clock, Box, Gear, Sliders, Mail, Pencil,
     Bolt, Link, Coin, Flag, Trophy, Info, Alert, Help, Lock, Save, Sun, Full,
     Refresh, Branch, Globe, Chart, List, Archive, Pin, Briefcase, Balance, Bank,
-    Person, Exit, Scale, Hand
+    Person, Exit, Scale, Hand, Search
 };
 enum class Align { Left, Center, Right };
 
@@ -69,6 +73,10 @@ public:
     // Single line. Shrink amounts to fit and ellipsize long labels only when requested.
     void label(const std::string& value,float x,float centerY,float w,int size,Color color,
                Align align=Align::Left,bool bold=false,bool shorten=false);
+    // Display faces are reserved for titles. Small controls and amounts stay sans.
+    void heading(const std::string& value,float x,float centerY,float w,int size,Color color,
+                 Align align=Align::Left);
+    Size measureHeading(const std::string& value,int size);
     void harbor(Rect area,float time,bool evening=false);
     void officeScene(Rect area,bool upgraded,float time,const std::vector<float>& balances);
     void landscape(Rect area,Rect viewport,const MapView& map,float time);
@@ -77,8 +85,17 @@ public:
     bool screenshot(const std::string& path,std::string& error);
 private:
     struct Glyphs { gfx::Image image; Uint64 seen; };
-    TTF_Font* font(int size,bool bold);
-    const gfx::Image* textTexture(const std::string& value,int size,int wrap,bool bold);
+    enum class Face { Body, Emphasis, Display };
+    struct CloseFont { void operator()(TTF_Font* f) const { TTF_CloseFont(f); } };
+    using Font = std::unique_ptr<TTF_Font,CloseFont>;
+    // Destroy the primary face before its CJK fallback. Both belong to the same size.
+    struct FontPair { Font extra, han, latin; Uint64 seen=0; };
+    int pixels(int size) const;
+    TTF_Font* font(int px,Face role);
+    Size extent(const std::string& value,int px,int wrap,Face role);
+    const gfx::Image* textTexture(const std::string& value,int px,int wrap,Face role);
+    void singleLine(const std::string& value,float x,float centerY,float w,int size,Color c,
+                    Align align,Face role,bool shorten);
     void mesh(const std::vector<Point>& points,const std::vector<Point>& normals,Color color,float stroke);
     gfx::Canvas* renderer_;
     GeometryBuffer sceneGeometry_,shapeGeometry_;
@@ -89,8 +106,8 @@ private:
     std::string error_;
     Uint64 frame_=0;
     SDL_Texture* sceneBuffer_=nullptr;
-    TTF_Font* base_=nullptr;
-    std::map<int,TTF_Font*> fonts_;
+    std::array<FontPair,3> base_;
+    std::map<std::pair<int,Face>,FontPair> fonts_;
     std::map<std::string,Glyphs> textTextures_;
 };
 } // namespace gui

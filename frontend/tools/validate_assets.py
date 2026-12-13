@@ -2,12 +2,12 @@
 """Validate the only runtime resources of the native procedural frontend."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 
-FONT = "NotoSansCJKsc-Regular.otf"
-DIGEST = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+MANIFEST = Path(__file__).resolve().parents[1] / "fonts.json"
+FONTS = json.loads(MANIFEST.read_text(encoding="utf-8"))
 LICENSES = {
-    "NotoSansSC-OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
     "SDL3-LICENSE.txt": "97f35b302b361680ec1e891e95d2d52097bb95abff361434916d99dc1305f127",
     "SDL3_ttf-LICENSE.txt": "7826eca0a0f7e591f38dd844e207a200aac81a59b20d8a30c3af8c6282af13e6",
     "licenses/freetype.txt": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
@@ -18,8 +18,13 @@ LICENSES = {
 
 
 def validate(path, strict, macos):
+    for name, record in FONTS.items():
+        if name.endswith(".otf"):
+            notice = record.get("license", "")
+            if not notice.endswith("-OFL.txt") or notice not in FONTS:
+                raise SystemExit(f"Missing license record for {name}")
     required = {name: digest for name, digest in LICENSES.items() if macos or "/" not in name}
-    required[FONT] = DIGEST
+    required.update({name: record["sha256"] for name, record in FONTS.items()})
     if macos:
         required["licenses/NOTICE.txt"] = None
     if strict:
@@ -33,7 +38,8 @@ def validate(path, strict, macos):
             raise SystemExit(f"Missing or invalid {file}")
         if digest and hashlib.sha256(file.read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Unexpected SHA-256 of {file}. See docs/packaging.md")
-    print(f"Validated font SHA-256 {DIGEST} and {len(required)-1} notices in {path}")
+    faces = sum(name.endswith(".otf") for name in FONTS)
+    print(f"Validated SHA-256 of {faces} fonts and {len(required)-faces} notices in {path}")
 
 
 if __name__ == "__main__":

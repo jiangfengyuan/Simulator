@@ -91,47 +91,48 @@ void App::sparkles(float x,float y,float w,float h) {
 void App::harbor() {
     auto& r=*renderer_;
     r.harbor({0,0,W(),H()},clock());
-    r.gradient(0,0,W()*.56f,H(),rgb(13,35,28,248),rgb(9,38,31,0),true);
-    r.gradient(0,H()*.74f,W(),H()*.26f,alpha(Night,0),alpha(Night,147));
+    r.gradient(0,0,W()*.62f,H(),rgb(6,31,30,248),rgb(9,38,31,0),true);
+    r.gradient(0,H()*.72f,W(),H()*.28f,alpha(Night,0),alpha(Night,179));
     sparkles(W()*.39f,H()*.56f,W()*.25f,H()*.1f);
-    const float w=std::min(W()*.341f,H()*.615f), x=W()*.074f,center=x+w/2;
-    const float th=w*.432f;
-    const float y=std::max(45.f,H()*.47f-(th+284)*.5f);
-    r.wordmark({x-8,y,w+16,(w+16)*.431f});
-    const float sub=y+th+36;
-    r.rectangle(x+18,sub,w*.19f,1,alpha(Honey,150));
-    r.rectangle(x+w-18-w*.19f,sub,w*.19f,1,alpha(Honey,150));
-    r.label("企 业 经 营 模 拟",x+w*.21f,sub,w*.58f,18,Honey,Align::Center,true);
-
     const bool loaded=game_->loaded();
-    const float buttonW=w*.793f,bx=center-buttonW/2;
-    float by=sub+44;
-    auto choice=[&](const std::string& name,Icon icon,bool on,Action fn) {
-        const bool over=hot(name,{bx,by,buttonW,55},std::move(fn));
-        const float left=bx+(over&&game_->motion?4.f:0.f);
-        r.shadow(left,by,buttonW,55,6,on?48:22);
-        r.round(left,by,buttonW,55,6,on?(over?Honey:Gold):(over?alpha(Pine,240):alpha(Navy,202)));
-        r.round(left,by,buttonW,55,6,on?Honey:alpha(White,100),1.2f);
-        r.icon(icon,left+32,by+27,23,on?Night:Honey);
-        r.label(name,left+64,by+27,buttonW-128,19,on?Night:White,Align::Center,true);
-        r.icon(Icon::Right,left+buttonW-28,by+27,18,on?Navy:Dim);
-        by+=68;
-    };
+    const float x=W()*.074f, w=std::min(W()*.39f,H()*.78f);
+    const float menu=std::min(w,414.f), bh=big()?62.f:55.f;
+    const float y=std::max(48.f,(H()-(178+(bh+10)*(loaded?3:2)+(loaded?34:0)))*.46f);
+    r.icon(Icon::Sail,x+19,y+19,42,Gold);
+    r.heading("企业经营模拟",x+57,y+19,menu-60,big()?16:21,Honey);
+    r.wordmark({x-3,y+44,w,87});
+    r.rectangle(x,y+151,menu,1,alpha(Honey,134));
+    r.rectangle(x,y+150,52,3,Gold);
+    float by=y+177;
     if(loaded) {
-        choice("继续经营",Icon::Play,true,[this]{
-            home_=false; navigate(Page::Dashboard);
-            if(game_->state().ended) showDialog(Dialog::Result);
-        });
-        r.label(game_->companyName(1)+"   ·   "+week(game_->state().week),bx,by+3,buttonW,13,White,Align::Center,false,true);
-        by+=29;
+        r.label(game_->companyName(1),x,by+5,menu-131,15,White,Align::Left,true,true);
+        r.label(week(game_->state().week),x+menu-128,by+5,128,14,Honey,Align::Right,true);
+        by+=34;
     }
+    auto choice=[&](const std::string& name,Icon icon,bool primary,Action fn) {
+        const bool over=hot(name,{x,by,menu,bh},std::move(fn));
+        const bool held=over && pressedControl_==int(hotspots_.size())-1;
+        const Color fg=primary?Night:White;
+        const float mid=by+bh/2+(held?1:0);
+        r.round(x,by,menu,bh,6,primary?(held?Gold:over?Honey:Gold):(over?Deep:alpha(Night,194)));
+        r.round(x,by,menu,bh,6,primary?Honey:over?Gold:alpha(White,90),1);
+        r.icon(icon,x+29,mid,22,primary?Pine:Honey);
+        r.label(name,x+56,mid,menu-111,big()?17:19,fg,Align::Left,true);
+        r.icon(Icon::Arrow,x+menu-(over&&game_->motion?24:30),mid,20,primary?Pine:Honey);
+        by+=bh+10;
+    };
+    if(loaded) choice("继续经营",Icon::Play,true,[this]{
+        home_=false; navigate(Page::Dashboard);
+        if(game_->state().ended) showDialog(Dialog::Result);
+    });
     choice("创办企业",Icon::Briefcase,!loaded,[this]{newGame();});
     choice("读取存档",Icon::Archive,false,[this]{showDialog(Dialog::Slots);});
-    if(!slotError_.empty()) r.label(slotError_,bx,by+12,buttonW,13,Coral,Align::Center,false,true);
+    if(!slotError_.empty()) r.label(slotError_,x,by+12,menu,13,Coral,Align::Left,false,true);
     iconButton(Icon::Help,"经营指南",W()-132,26,44,[this]{showDialog(Dialog::Help);},Style::Glass);
     iconButton(Icon::Gear,"游戏设置",W()-76,26,44,[this]{showDialog(Dialog::Settings);},Style::Glass);
-    iconButton(Icon::Exit,"退出游戏",26,H()-66,42,[this]{showDialog(Dialog::Exit);},Style::Quiet);
-    r.label("MimiEnterprise   /   "+std::string(SIMULATOR_VERSION),78,H()-44,220,12,alpha(White,204));
+    button("退出游戏",x-9,H()-70,128,44,[this]{showDialog(Dialog::Exit);},Style::Quiet,Icon::Exit,false,14);
+    r.rectangle(x+134,H()-57,1,18,alpha(White,75));
+    r.label("v"+std::string(SIMULATOR_VERSION),x+153,H()-48,108,13,Dim);
     r.icon(Icon::Pin,W()-141,H()-43,18,Honey);
     r.label("鹭湾市",W()-121,H()-43,85,14,White,Align::Center,true);
 }
@@ -234,7 +235,7 @@ void App::industryPage() {
     float bodyY=y+artH+5;
     const float actionY=y+h-17-row(47),fieldY=actionY-row(69);
     const float available=fieldY-bodyY;
-    r.label(p.name,hx,bodyY+available*.13f,hw-101,21,Ink,Align::Left,true);
+    r.heading(p.name,hx,bodyY+available*.13f,hw-101,22,Pine);
     badge(resourceName(resource)+"型",right+heroW-114,bodyY+available*.13f,94,Teal,Foam);
     r.label("首周普通单    /    "+p.contract,hx,bodyY+available*.275f,hw,14,Muted);
     valueLine("签约垫付",cash(q.outlay),hx,bodyY+available*.435f,hw);
@@ -263,7 +264,7 @@ void App::compareDialog() {
         const auto q=sim::firstWeekQuote(sector.id);
         const float x=a.x+26+i*cw,y=a.y+88,w=cw-16;
         r.sectorArt(sectorIndex(sector.id),{x,y,w,125},10);
-        r.label(sector.name,x,y+row(24)+125,w,18,Ink,Align::Left,true);
+        r.heading(sector.name,x,y+row(24)+125,w,20,Pine);
         const float fy=y+125+row(60);
         valueLine("签约垫付",cash(q.outlay),x,fy,w);
         valueLine("首周费用",cash(q.overhead),x,fy+row(31),w);
