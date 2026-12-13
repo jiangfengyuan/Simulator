@@ -291,25 +291,30 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     ComPtr<IDXGIFactory6> preferred;
     factory.As(&preferred);
     DXGI_ADAPTER_DESC1 gpuDesc{};
-    for(UINT i=0;;++i) {
+    // Only the explicit, isolated --smoke --warp check may request software.
+    // Do not silently substitute it for unavailable RT or a failed GPU.
+    const bool warp=SDL_GetHintBoolean("MIMI_TEST_WARP",false);
+    for(UINT i=0;!warp || i==0;++i) {
         ComPtr<IDXGIAdapter1> candidate;
-        HRESULT hr=preferred?preferred->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+        HRESULT hr=warp?factory->EnumWarpAdapter(IID_PPV_ARGS(&candidate)):
+                   preferred?preferred->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
                            IID_PPV_ARGS(&candidate)):factory->EnumAdapters1(i,&candidate);
         if(FAILED(hr)) break;
-        candidate->GetDesc1(&gpuDesc);
-        if(gpuDesc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE) continue;
+        if(FAILED(candidate->GetDesc1(&gpuDesc))) continue;
+        if(bool(gpuDesc.Flags&DXGI_ADAPTER_FLAG_SOFTWARE)!=warp) continue;
         if(FAILED(D3D12CreateDevice(candidate.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&gpu)))) continue;
         D3D12_FEATURE_DATA_SHADER_MODEL model{D3D_SHADER_MODEL_6_0};
         if(SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&model,sizeof(model))) &&
            model.HighestShaderModel>=D3D_SHADER_MODEL_6_0) {adapter=candidate;break;}
         gpu.Reset();
     }
-    if(!adapter) throw std::runtime_error("未找到支持 Shader Model 6.0 的显卡");
+    if(!adapter) throw std::runtime_error(warp?"无法创建支持 Shader Model 6.0 的 WARP 测试设备":
+                                             "未找到支持 Shader Model 6.0 的显卡");
     if(SDL_GetHintBoolean("MIMI_D3D_DEBUG",false)) {
         checked(gpu.As(&messages),"取得 D3D12 调试消息");
         std::fprintf(stderr,"MimiEnterprise / D3D12 debug layer enabled\n");
     }
-    caps.api="Direct3D 12";caps.gpu=narrow(gpuDesc.Description);caps.cpu=processorName();
+    caps.api=warp?"Direct3D 12 WARP":"Direct3D 12";caps.gpu=narrow(gpuDesc.Description);caps.cpu=processorName();
     caps.dedicatedMiB=caps.memoryMiB=float(gpuDesc.DedicatedVideoMemory)/1048576;
 #if defined(_M_ARM64) || defined(__aarch64__)
     caps.armNvidia=gpuDesc.VendorId==0x10de;
@@ -341,7 +346,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_5};
     // Testing can suppress optional features, never assert support for
     // something the selected device or operating system does not expose.
-    caps.ray=!SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) &&
+    caps.ray=!warp && !SDL_GetHintBoolean("MIMI_DISABLE_RAYS",false) &&
              SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5,&options,sizeof(options))) &&
              options.RaytracingTier>=D3D12_RAYTRACING_TIER_1_1 &&
              SUCCEEDED(gpu->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof(sm))) &&
@@ -350,7 +355,7 @@ void Direct::init(SDL_Window* window,Telemetry& telemetry) {
     BOOL support=false;
     if(SUCCEEDED(factory.As(&flags)) && SUCCEEDED(flags->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING,
           &support,sizeof(support)))) tearing=support!=0;
-    vendor.attach(gpu.Get(),gpuDesc,telemetry);
+    if(!warp) vendor.attach(gpu.Get(),gpuDesc,telemetry);
     presentFactory=factory;presentDevice=gpu;
     auto* dxgi=presentFactory.Detach();
     auto* d3d=presentDevice.Detach();

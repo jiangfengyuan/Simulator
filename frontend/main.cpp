@@ -20,8 +20,11 @@ static int runGame(int argc, char** argv) {
                      "              [--width 1280 --height 720] [--preferences path.cfg] [--output-dir dir] [--acceptance [--acceptance-limit n]]\n"
                      "              [--quit-after-frames n [--expect-week w] [--expect-cash amount]]\n"
                      "              [--import old.sav|old.sqlite3 --slot unused-name] [--compat]\n"
-                     "              [--graphics-check --output-dir dir [--calibrate | --quality-matrix |\n"
+                     "              [--graphics-check --output-dir dir [--smoke | --calibrate | --quality-matrix |\n"
                      "               --study-frames 600 [--study-runs 3] [--study-profile name]]]\n"
+#ifdef _WIN64
+                     "Windows software renderer check: --graphics-check --smoke --warp --output-dir dir\n"
+#endif
                      "Study profiles: standard, dlaa, extreme, dlss-quality, rr, quality-rr, fsr, xess, metalfx.\n"
 #ifdef __APPLE__
                      "              [--benchmark --output-dir dir [--sample-seconds 300]]\n"
@@ -33,6 +36,11 @@ static int runGame(int argc, char** argv) {
     struct Shutdown { ~Shutdown() { SDL_Quit(); } } shutdown;
     gui::App app;
     try {
+#ifdef _WIN64
+        // Never select the test adapter for normal play, even if the process
+        // inherited an environment variable from a CI shell.
+        SDL_SetHintWithPriority("MIMI_TEST_WARP", options.warp ? "1" : "0", SDL_HINT_OVERRIDE);
+#endif
         if (!app.initialize(options, error)) {
             std::cerr << error << "\n";
             if(!options.graphicsCheck && !options.acceptance && !options.benchmarkSeconds && !options.quitAfterFrames) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MimiEnterprise 初始化失败", error.c_str(), nullptr);

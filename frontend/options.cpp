@@ -34,6 +34,10 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
         }
 #endif
         if (arg == "--graphics-check") {options.graphicsCheck = true;continue;}
+        if (arg == "--smoke") {options.graphicsSmoke=true;continue;}
+#ifdef _WIN64
+        if (arg == "--warp") {options.warp=true;continue;}
+#endif
         if (arg == "--quality-matrix") {options.qualityMatrix=true;continue;}
         if (arg == "--calibrate") {options.calibrate=true;continue;}
         if (arg == "--compat") {options.compatibility = true;continue;}
@@ -95,6 +99,11 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
     if((options.studyFrames && (!options.graphicsCheck || options.compatibility)) ||
        ((options.studyRuns || !options.studyProfile.empty()) && !options.studyFrames))
         return fail("帧时间研究需要 --graphics-check --study-frames 60–3600，可选 --study-runs 1–5。");
+    if(options.warp && !options.graphicsSmoke)
+        return fail("--warp 仅用于 Windows 64 位 --graphics-check --smoke 图片验证。");
+    if(options.graphicsSmoke && (!options.graphicsCheck || options.qualityMatrix || options.studyFrames ||
+                                 options.calibrate || options.compatibility))
+        return fail("--smoke 需要独立的 --graphics-check，不与其他采样或兼容模式混用。");
     if(options.qualityMatrix && (!options.graphicsCheck || options.calibrate || options.studyFrames || options.compatibility))
         return fail("独立画质对照需要 --graphics-check --quality-matrix。");
     if(options.calibrate && (!options.graphicsCheck || options.studyFrames || options.compatibility))

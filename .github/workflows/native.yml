@@ -152,6 +152,18 @@ jobs:
           test "$(plutil -extract LSMinimumSystemVersion raw "$bundle/Info.plist")" = "27.0"
           test "$(lipo -archs "$bundle/MacOS/MimiEnterprise")" = arm64
           "$bundle/MacOS/MimiEnterprise" --help
+      - name: Check real Metal framebuffers when the host exposes a GPU
+        timeout-minutes: 5
+        run: |
+          device="$(xcrun swift -e 'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "none")')"
+          if [[ "$device" = none ]]; then
+            echo "::notice::No Metal device on this runner. GPU rendering remains unverified."
+            exit 0
+          fi
+          echo "Metal device $device"
+          exe=build/mac-arm64-release/frontend/MimiEnterprise.app/Contents/MacOS/MimiEnterprise
+          "$exe" --graphics-check --smoke --width 960 --height 600 --output-dir build/metal-smoke
+          python3 tests/verify_graphics.py build/metal-smoke --backend Metal --require smoke-campus smoke-office smoke-desk
 
   windows-gui:
     name: Windows GUI / ${{ matrix.label }}
@@ -206,3 +218,12 @@ jobs:
           "$dir/Release/simulator_group.exe" --build-info
           "$dir/frontend/Release/MimiEnterprise.exe" --help
           ctest --test-dir "$dir" -C Release --output-on-failure --no-tests=error
+      - name: Check Direct3D 12 framebuffers with Windows software rendering
+        if: matrix.arch == 'x64' || matrix.host == 'windows-11-vs2026-arm'
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          dir=build/gui-${{ matrix.arch }}
+          "$dir/Release/dx12_probe.exe" --warp
+          "$dir/frontend/Release/MimiEnterprise.exe" --graphics-check --smoke --warp --width 960 --height 600 --output-dir build/warp-smoke
+          python tests/verify_graphics.py build/warp-smoke --backend "Direct3D 12 WARP" --require smoke-campus smoke-office smoke-desk

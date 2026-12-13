@@ -81,7 +81,7 @@ int App::graphicsCheck() {
         gfx::Telemetry::PhaseTimes phases{};
         int samples=0,presented=0;
         auto generation=t.generation;
-        for(int n=0;n<20;++n) drawFrame();
+        for(int n=0;n<(options_.graphicsSmoke?4:20);++n) drawFrame();
         auto start=SDL_GetTicksNS(),before=start;
         for(int j=0;j<frames;++j) {
             SDL_PumpEvents();
@@ -126,7 +126,19 @@ int App::graphicsCheck() {
         capture(label);
         drawFrame();
     };
-    if(options_.qualityMatrix) {
+    if(options_.graphicsSmoke) {
+        // Real scenes and UI with a short path for machines without an
+        // accelerated display. This does not replace performance studies.
+        if(options_.warp && t.caps.api!="Direct3D 12 WARP")
+            throw std::runtime_error("WARP 图形检查未启动软件设备");
+        p.resetQuality(2);p.light=1;p.filter=1;p.inspection=true;
+        map_.room=Room::Director;map_.building=Facility::Headquarters;
+        sample("smoke-campus",Place::Campus,6);
+        p.clock=3;p.weather=5;
+        sample("smoke-office",Place::Department,6);
+        p.clock=4;p.weather=1;
+        sample("smoke-desk",Place::Desk,6);
+    } else if(options_.qualityMatrix) {
         // Every group uses identical geometry, clock, traffic and camera.
         // Disable the adaptive controller here so no measured sample changes tier.
         p.inspection=true;

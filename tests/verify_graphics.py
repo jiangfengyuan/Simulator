@@ -30,6 +30,10 @@ def validate(directory, required=(), backend=None):
         scenes = ["plaza", "avenue", "window", "lamp", "office-night"]
         expected = {f"{m}-{v}" for m in modes for v in scenes}
         expected.update(f"preset-{i}" for i in range(1, 6))
+    smoke = {"smoke-campus", "smoke-office", "smoke-desk"}
+    if all_names & smoke:
+        check(all_names == smoke, "smoke", "missing scenes or mixed with a benchmark")
+        expected = smoke
     if all_names == {"compat"}:
         expected = all_names
     missing = (expected | set(required)) - all_names
@@ -82,6 +86,9 @@ def validate(directory, required=(), backend=None):
                       "DLAA is not using native pixels")
                 widths = [int(r["internal_w"]) for r in rows if r["scenario"].startswith("dlss-")]
                 check(len(widths) == 5 and sorted(set(widths)) == widths, name, "incorrect DLSS resolutions")
+        if name in smoke:
+            check(row["lighting"] == "常规光照" and row["scaler"] == "时域抗锯齿" and frames == 6,
+                  name, "unexpected smoke settings")
         if name == "03-path":
             check(row["lighting"] == "路径追踪", name, "unexpected lighting fallback")
         stages = [row["gpu_" + key + "_ms"] for key in ("setup", "shadow", "shading", "resolve", "compose", "fg_input")]
@@ -89,6 +96,12 @@ def validate(directory, required=(), backend=None):
             costs = list(map(float, stages))
             check(all(math.isfinite(c) and c >= 0 for c in costs)
                   and abs(sum(costs) - float(row["gpu_mean_ms"])) < .02, name, "incorrect GPU timing breakdown")
+    if all_names == smoke:
+        images = [sample_rgb(directory / (name + ".bmp")) for name in sorted(smoke)]
+        for i, pic in enumerate(images):
+            for other in images[:i]:
+                changes = sum(max(abs(x-y) for x, y in zip(a, b)) > 10 for a, b in zip(pic, other))
+                check(changes > len(pic) // 8, "smoke", "scene or readback did not change")
     if matrix:
         compare_lighting(directory, rows, modes, scenes)
     print(f"{len(rows)} verified scenarios on {rows[0]['backend']}")

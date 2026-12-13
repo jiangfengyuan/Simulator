@@ -21,6 +21,18 @@ int main() {
     CHECK(!parse({"gui","--graphics-check","--output-dir","root","--slot","main"}));
     CHECK(!parse({"gui","--graphics-check","--acceptance","--output-dir","root"}));
     CHECK(!parse({"gui","--graphics-check"}));
+    CHECK(parse({"gui","--graphics-check","--smoke","--output-dir","test"}) && parsed.graphicsSmoke && !parsed.warp);
+    CHECK(!parse({"gui","--smoke","--output-dir","test"}));
+    CHECK(!parse({"gui","--graphics-check","--warp","--output-dir","test"}));
+    CHECK(!parse({"gui","--graphics-check","--smoke","--save","real.sqlite3","--output-dir","test"}));
+    for(const auto* other:{"--calibrate","--quality-matrix","--compat"})
+        CHECK(!parse({"gui","--graphics-check","--smoke",other,"--output-dir","test"}));
+    CHECK(!parse({"gui","--graphics-check","--smoke","--study-frames","60","--output-dir","test"}));
+#ifdef _WIN64
+    CHECK(parse({"gui","--graphics-check","--smoke","--warp","--output-dir","test"}) && parsed.warp);
+#else
+    CHECK(!parse({"gui","--graphics-check","--smoke","--warp","--output-dir","test"}));
+#endif
     CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--study-runs","3"})
           && parsed.studyFrames==600 && parsed.studyRuns==3);
     CHECK(!parse({"gui","--study-frames","600"}));
