@@ -4,7 +4,7 @@
 namespace gui { namespace gfx {
 
 struct RunSummary {
-    float fps=0,p95=0,ms=0,memory=0;
+    float fps=0,p95=0,low=0,ms=0,memory=0;
     int width=0,height=0;
     std::string lighting,scaler;
 };
@@ -22,7 +22,8 @@ struct DisplayEditor {
     // or to one automatic benchmark leg. No nested UI loop is needed.
     enum class Stage { Idle, Pair, Test, Inspect, Results };
     Stage stage=Stage::Idle;
-    int side=0,frame=0,recommend=0;
+    int side=0,frame=0,recommend=0,slowest=0,target=0,pairFrames=80;
+    bool pressure=false;
     Uint64 since=0,last=0;
     double gpu=0;
     float peak=-1,split=.5f,zoom=1,cx=.5f,cy=.5f;

@@ -200,6 +200,82 @@ int main() {
     assert(resolveGraphics(autoQuality,other,0).light==1);
     other.caps.gpu="RTX 3080";
     assert(!measuredGrade(autoQuality,other.caps));
+    // Capability fixtures exercise policy only. They are not GPU benchmarks.
+    struct Adapter {
+        const char* name;
+        int memory;
+        bool ray,fast,unified;
+        int scaler,grade,lighting;
+        bool rr;
+    };
+    const Adapter devices[]={
+        {"GeForce RTX 2060",5900,true,false,false,2,3,2,false},
+        {"GeForce RTX 3050 Laptop",3600,true,false,false,2,2,1,false},
+        {"GeForce RTX 3090",21000,true,true,false,2,3,2,false},
+        {"GeForce RTX 4060",7060,true,false,false,2,3,2,false},
+        {"GeForce RTX 4080",14200,true,true,false,2,4,3,true},
+        {"GeForce RTX 5070 Ti Laptop",11200,true,true,false,2,4,3,true},
+        {"Radeon RX 580",7100,false,false,false,3,3,1,false},
+        {"Radeon RX 6800 XT",13700,true,true,false,3,3,2,false},
+        {"Radeon RX 7700 XT",10100,true,true,false,3,3,2,false},
+        {"Radeon RX 7900 XTX",19000,true,true,false,3,4,3,false},
+        {"Radeon RX 9070 XT",14700,true,true,false,3,4,3,false},
+        {"Intel Arc B580",10300,true,true,false,4,3,2,false},
+        {"Intel UHD",1970,false,false,true,1,1,1,false},
+        {"Apple M1",5650,false,false,true,5,3,1,false},
+        {"Apple M2 Pro",14500,true,false,true,5,3,1,false},
+        {"Apple M3",9500,true,true,true,5,3,2,false},
+        {"Apple M4 Max",32700,true,true,true,5,4,3,false}
+    };
+    for(const auto& item:devices) {
+        Telemetry machine;
+        auto& c=machine.caps;
+        c.gpu=item.name;c.memoryMiB=float(item.memory);c.ray=item.ray;
+        c.fastRay=item.fast;c.uma=item.unified;c.reconstruction=item.scaler==2;
+        c.preferredFilter=item.scaler;c.filters[item.scaler]=true;
+        Preferences p;
+        p.priority=1;
+        const auto request=p.qualityKey();
+        auto recommended=resolveGraphics(p,machine,0);
+        assert(recommended.grade==item.grade && recommended.light==item.lighting);
+        assert(recommended.filter==item.scaler && recommended.guided==item.rr);
+        assert(!resolveGraphics(p,machine,1).guided && p.qualityKey()==request);
+        if(c.reconstruction) {
+            p.dlss=5;p.filter=2;p.light=3;p.pt=2;
+            assert(!resolveGraphics(p,machine,0).guided);
+            p.rr=2;
+            for(int step=0;step<=3;++step) {
+                const auto q=resolveGraphics(p,machine,step);
+                assert(q.light==3 && q.pt==2 && q.upscale==5 && q.guided);
+            }
+        }
+        p={};p.filter=2;p.dlss=1;p.priority=2;
+        if(!c.filters[2]) {
+            const auto unavailable=resolveGraphics(p,machine,3);
+            assert(unavailable.filter==1 && unavailable.upscale==5 && p.dlss==1 && p.filter==2);
+        }
+    }
+    {
+        Preferences p;Telemetry machine;QualityController ctl;
+        machine.lightingMode=3;
+        auto run=[&](float ms,int n) {
+            machine.gpuTime=ms;
+            for(int i=0;i<n;++i) ctl.update(p,machine,true);
+            return ctl.level;
+        };
+        assert(run(200,87)==1 && run(1,221)==0);
+        assert(run(65,86)==1 && run(1,221)==1 && run(1,221)==0);
+        machine.cpuTime=110;
+        assert(run(45,177)==0);
+        machine.caps.memoryMiB=4096;machine.caps.usedMiB=3900;
+        assert(run(5,1)==1);
+        p.cap=7;
+        assert(run(1,1)==0 && !ctl.backoff);
+        p.pt=0;p.fullPath=1;p.light=3;
+        machine.caps.ray=machine.caps.fullPath=true;
+        const auto experimental=resolveGraphics(p,machine,3);
+        assert(experimental.pt==2 && experimental.bounces>=4 && experimental.sampling==3);
+    }
     assert(storage::DisplayConfig::valid("device","999999999"));
     assert(!storage::DisplayConfig::valid("device","1000000000"));
     assert(!storage::DisplayConfig::valid("light","003"));

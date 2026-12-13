@@ -68,7 +68,10 @@ void App::settingsDialog() {
     }
     const bool changed=p.qualityKey()!=game_->graphics.qualityKey();
     const int calibration=gfx::measuredGrade(p,cap);
-    const int grade=p.preset?p.preset:calibration?calibration:gfx::recommendedGrade(cap);
+    auto previewStats=perf_;
+    previewStats.notes.clear();
+    const auto preview=gfx::resolveGraphics(p,previewStats,0);
+    const int grade=preview.grade;
     if(wide) {
         const float px=x+w+22,pw=right-22;
         r.round(px,start,pw,b-start-3,9,Navy);
@@ -80,13 +83,20 @@ void App::settingsDialog() {
             r.label(title,px+17,y,pw-34,13,Dim);
             r.label(value,px+17,y+24,pw-34,15,c,Align::Left,true,true);y+=62;
         };
-        line("实际照明",perf_.lighting,Mint);
+        std::string actual=perf_.lighting;
+        if(!game_->graphics.fullPath) {
+            if(perf_.lightingMode==2 && perf_.rtLevel)
+                actual+=std::string(" · ")+(perf_.rtLevel==3?"极致":perf_.rtLevel==2?"高":"标准");
+            if(perf_.lightingMode==3) actual+=perf_.ptLevel==2?" · Ultra":" · 标准";
+        }
+        line("实际照明",actual,Mint);
         line("重建器",perf_.scaler);
         line("真实帧率",one(perf_.renderFps)+" FPS");
         line("GPU 耗时",one(perf_.gpuTime)+" ms");
         line("内部像素",dimensions(perf_.internalW,perf_.internalH));
         line(cap.uma?"统一内存":"显存占用",one(cap.usedMiB)+" MiB");
         line("渲染器",cap.api);
+        if(perf_.autoStep) line("自动调节","负载调整 "+to_string(perf_.autoStep)+" / 3",Honey);
         if(y+22<b) r.label(changed?"更改尚未应用":"设置已同步",px+17,b-27,pw-34,14,changed?Honey:Mint);
     }
     r.label(e.message.empty()?(changed?"待应用":"已应用"):e.message,a.x+223,a.y+35,a.w-310,
@@ -176,6 +186,19 @@ void App::settingsDialog() {
             button("检测我的设备",x+(w+12)/2,y,(w-12)/2,43,[this]{startInspection(true);},Style::Dark,Icon::Chart);
             y+=57;
             tip("实测约一分钟，关闭插帧并分别采集 6 段场景。确认后更新自动项的推荐值。");
+            const char* lightName[]={"","常规光照","光线追踪","路径追踪"};
+            const char* filters[]={"","时域抗锯齿","DLSS","FSR","XeSS","MetalFX"};
+            std::string quality=preview.fullPath?"全路径追踪":lightName[preview.light];
+            if(preview.light==3) quality+=preview.pt==2?" Ultra":" 标准";
+            if(preview.light==2) quality+=preview.rt==3?" 极致":preview.rt==2?" 高":" 标准";
+            quality+="    /    ";quality+=filters[preview.filter];
+            quality+="  ";
+            quality+=preview.filter==2 && preview.upscale==5?"DLAA":gfx::upscaleName(preview.upscale);
+            if(preview.guided) quality+=" + RR";
+            entry("预计起始档位",quality);
+            entry("目标真实帧率",to_string(p.budget(preview.light))+" FPS   ·   "+
+                  one(1000.f/p.budget(preview.light))+" ms");
+            if(!previewStats.notes.empty()) tip(previewStats.notes,Brass);
             if(!perf_.notes.empty()) tip(perf_.notes,Brass);
         } else {
             section("二维兼容渲染");
@@ -238,7 +261,8 @@ void App::settingsDialog() {
                 if(editor_.draft.fullPath) editor_.draft.fullPath=0;
                 else editor_.warn=true;
             },Style::Danger,Icon::Alert,!cap.fullPath && !p.fullPath);y+=57;
-            tip("标准档兼顾移动稳定性。Ultra 追踪多次反弹，镜头静止后继续累积。全路径追踪需要额外显存与帧时间。");
+            tip("标准档兼顾移动稳定性。Ultra 默认 4 次漫反射。全路径追踪需要额外显存与帧时间。");
+            if(preview.filter>1) tip("启用厂商重建时，时域历史由重建器管理。切换到原生 TAA 可精确设置累积帧数。",Brass);
         } else tip("当前渲染器不支持路径追踪。",Brass);
     } else if(graphicTab_==9) {
         section("抗锯齿与超分辨率");
@@ -246,7 +270,8 @@ void App::settingsDialog() {
         if(cap.filters[2]) {
             choose("DLSS 模式",p.dlss,{"自动","超级性能","性能","平衡","质量","DLAA"});
             choose("DLSS 光线重建",p.rr,{"自动","关闭","开启"},[&](int i){return i!=2||cap.reconstruction;});
-            tip("DLAA 按沙盘原生像素抗锯齿。光线重建需要 DLSS 和光追照明。选择 DLSS 档位将启用 DLSS。");
+            tip("DLAA 使用沙盘原生像素。光线重建依赖 DLSS 和光追照明，在原生分辨率下开销较高。");
+            if(p.rr==2 && !preview.guided) tip("光线重建暂未生效，请在照明方式中选择光追或路径追踪。",Brass);
         }
         if(p.filter>=3 || (!p.filter && !cap.filters[2]))
             choose("超分辨率质量",p.scale,{"自动","性能","平衡","质量","原生"});

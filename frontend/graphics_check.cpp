@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "graphics/quality.hpp"
 #include "save.hpp"
 
 #include <algorithm>
@@ -20,9 +21,16 @@ int App::graphicsCheck() {
     p={};p.clock=2;p.weather=1;p.vsync=0;p.filter=1;p.frameGen=1;
     game_->view=View::Office;game_->page=Page::Dashboard;
     if(options_.studyFrames) return graphicsStudy();
+    auto activate=[&](const std::string& label) {
+        for(int i=0;i<int(hotspots_.size());++i) if(hotspots_[i].label==label && !hotspots_[i].disabled) {
+            press(i);return;
+        }
+        throw std::runtime_error("无法使用设置按钮 "+label);
+    };
     if(options_.calibrate) {
         const auto revision=game_->state().revision;
-        p.filter=1;p.light=perf_.caps.ray?3:1;p.pt=1;
+        p.filter=perf_.caps.filters[2]?2:1;p.light=perf_.caps.ray?3:1;p.pt=1;
+        if(p.filter==2) p.dlss=5;
         const auto initial=p.qualityKey();
         place(Place::Campus);drawFrame();showDialog(Dialog::Settings);
         startInspection(true);
@@ -33,12 +41,24 @@ int App::graphicsCheck() {
            editor_.recommend>4 || initial!=p.qualityKey() || game_->state().revision!=revision)
             throw std::runtime_error("设备检测未保持原始设置和游戏进度");
         for(const auto& leg:editor_.stats) {
-            if(leg.fps<=0 || leg.p95<=0 || leg.width<=0) throw std::runtime_error("检测帧不完整");
+            if(leg.fps<=0 || leg.low<=0 || leg.p95<=0 || leg.width<=0) throw std::runtime_error("检测帧不完整");
             std::cout<<"Calibration "<<leg.lighting<<" / "<<leg.scaler<<" "<<leg.fps
                      <<" fps, p95 "<<leg.p95<<" ms, GPU "<<leg.ms<<" ms"<<std::endl;
         }
         capture("device-analysis");drawFrame();
-        cancelEditorStep();showDialog(Dialog::None);
+        auto expected=p;
+        expected.measured=editor_.recommend;expected.device=gfx::deviceCode(perf_.caps);
+        activate("对比推荐");
+        while(editor_.running()) {SDL_PumpEvents();surface_->beforeInput();drawFrame();}
+        if(editor_.stage!=gfx::DisplayEditor::Stage::Inspect || p.qualityKey()!=initial ||
+           expected.qualityKey()!=editor_.draft.qualityKey())
+            throw std::runtime_error("对比推荐覆盖了手动项目或直接应用了设置");
+        capture("recommendation-pair");drawFrame();
+        activate("应用设置");
+        if(expected.qualityKey()!=p.qualityKey() || game_->state().revision!=revision)
+            throw std::runtime_error("检测确认改变了非自动项目");
+        std::cout<<"Calibration confirmed: grade="<<p.measured<<" only automatic settings"<<std::endl;
+        showDialog(Dialog::None);
         return 0;
     }
     std::ostringstream out;
@@ -209,19 +229,31 @@ int App::graphicsCheck() {
         graphicTab_=9;capture("upscale");drawFrame();
         graphicTab_=8;capture("paths");drawFrame();
         if(t.caps.ray) {
-            editor_.warn=true;capture("path-warning");drawFrame();
-            cancelEditorStep();
-            editor_.draft.light=3;editor_.draft.pt=1;
+            if(t.caps.fullPath) {
+                activate("实验性全路径追踪");
+                if(editor_.draft.fullPath || !editor_.warn) throw std::runtime_error("全路径追踪缺少警告");
+                capture("path-warning");drawFrame();
+                activate("保持当前设置");drawFrame();
+                if(editor_.draft.fullPath || p.fullPath) throw std::runtime_error("全路径追踪取消无效");
+                activate("实验性全路径追踪");drawFrame();activate("确认开启");drawFrame();
+                if(!editor_.draft.fullPath || editor_.draft.light!=3 || p.fullPath)
+                    throw std::runtime_error("全路径追踪需要显示为待应用");
+                activate("关闭全路径追踪");drawFrame();
+            }
+            activate("标准");drawFrame();
+            if(editor_.draft.light!=3 || editor_.draft.pt!=1 || editor_.draft.fullPath)
+                throw std::runtime_error("路径追踪标准档启用失败");
             const auto origin=p.qualityKey();
-            startInspection(false);
-            for(int n=0;n<180 && editor_.running();++n) {surface_->beforeInput();drawFrame();}
+            activate("画面对比");
+            for(int n=0;n<540 && editor_.running();++n) {surface_->beforeInput();drawFrame();}
             if(editor_.stage!=gfx::DisplayEditor::Stage::Inspect || !editor_.proof ||
                editor_.stats[0].lighting==editor_.stats[1].lighting ||
                editor_.stats[0].fps<=0 || editor_.stats[1].fps<=0 || p.qualityKey()!=origin)
                 throw std::runtime_error("冻结对比失败或更改了玩家设置");
             capture("quality-pair");drawFrame();
             editor_.split=.27f;editor_.zoom=2;capture("quality-zoom");drawFrame();
-            cancelEditorStep();
+            activate("还原");
+            if(editor_.draft.qualityKey()!=origin) throw std::runtime_error("还原未重置草稿");
             if(p.qualityKey()!=origin || game_->state().revision!=original)
                 throw std::runtime_error("取消对比意外修改当前配置或经营进度");
         }

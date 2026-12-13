@@ -33,7 +33,19 @@ void App::startInspection(bool detection) {
     }
     e.scene.map.highlight=-1;
     e.stage=detection?Stage::Test:Stage::Pair;
-    if(!detection) e.proof=std::make_shared<gfx::Comparison>();
+    if(!detection) {
+        e.proof=std::make_shared<gfx::Comparison>();
+        e.pairFrames=80;
+        // Capture both sides after the same number of samples. Allow local
+        // Ultra accumulation to converge before timing the final 48 frames.
+        for(const auto* request:{&game_->graphics,&e.draft}) {
+            auto telemetry=perf_;
+            const auto q=gfx::resolveGraphics(*request,telemetry,0);
+            if(q.light==3 && q.accumulation==4 && q.filter==1) e.pairFrames=256;
+        }
+    } else {
+        e.pressure=false;e.recommend=e.slowest=e.target=0;
+    }
     focus_=-1;hotspots_.clear();
 }
 
@@ -48,12 +60,13 @@ bool App::inspectionFrame() {
     auto view=e.scene;
     auto p=(!test && e.side==0)?game_->graphics:e.draft;
     p.vsync=0;p.frameGen=1;
-    // Use the same clock, weather, camera and exposure for the two samples.
-    p.clock=e.draft.clock;p.weather=e.draft.weather;p.exposure=e.draft.exposure;
+    // Freeze the simulation, weather and camera. Exposure, grading and
+    // post-processing are settings and should remain visible in A/B.
+    p.clock=e.draft.clock;p.weather=e.draft.weather;
     if(test) {
         const Place scenes[]={Place::Campus,Place::City,Place::City,Place::Campus,Place::Department,Place::Campus};
         const int hours[]={2,2,3,4,4,2};
-        p.clock=hours[e.side];p.weather=e.side==2?3:1;
+        p.clock=hours[e.side];p.weather=e.side==2?5:1;
         view.map.where=scenes[e.side];view.time=elapsed;
         view.map.building=Facility::Headquarters;view.map.room=Room::Director;
         if(e.side==1 || e.side==2) view.area.x+=view.area.w*.12f*std::sin(elapsed);
@@ -73,15 +86,15 @@ bool App::inspectionFrame() {
     auto& r=*renderer_;
     r.beginFrame();surface_->begin(p,view.week,Night);
     surface_->scene(view.area,view.clip,view.map,view.time);
-    const float progress=test?std::min(1.f,elapsed/10):std::min(1.f,e.frame/80.f);
+    const float progress=test?std::min(1.f,elapsed/10):std::min(1.f,float(e.frame)/e.pairFrames);
     const std::string header=test?"设备测试   "+std::to_string(e.side+1)+" / 6     "+legs[e.side]:
         std::string("画面对比    ")+(e.side?"B    待应用":"A    当前设置");
     r.label(header,24,top()/2,W()-234,18,Honey,Align::Left,true);
     r.label("Esc  取消",W()-194,top()/2,168,15,White,Align::Right);
     const int total=test?6:2;
     meter(22,H()-40,W()-44,(e.side+progress)/total,Gold,Deep,6);
-    const int warm=test?8:32;
-    const bool done=test?(elapsed>=10.f && e.frame>warm+1):e.frame>=80;
+    const int warm=test?8:e.pairFrames-48;
+    const bool done=test?(elapsed>=10.f && e.frame>warm+1):e.frame>=e.pairFrames;
     bool captured=true;
     if(done && !test) {
         auto* pic=surface_->read();
@@ -105,6 +118,10 @@ bool App::inspectionFrame() {
     std::sort(e.intervals.begin(),e.intervals.end());
     const auto count=e.intervals.size();
     if(!count || duration<=0) {e.end();e.message="有效帧不足，请重新测量。";return true;}
+    const auto tail=(count+99)/100;
+    double slow=0;
+    for(std::size_t i=count-tail;i<count;++i) slow+=e.intervals[i];
+    result.low=slow>0?float(tail*1000./slow):0;
     result.fps=float(count*1000./duration);result.ms=float(e.gpu/count);
     result.p95=float(e.intervals[std::size_t(std::ceil(count*.95))-1]);
     result.memory=e.peak;result.width=perf_.internalW;result.height=perf_.internalH;
@@ -113,10 +130,15 @@ bool App::inspectionFrame() {
     if(++e.side==total) {
         e.stage=test?Stage::Results:Stage::Inspect;
         if(test) {
-            float worst=0;
-            for(const auto& leg:e.stats) worst=std::max(worst,leg.p95);
-            const float budget=1000.f/p.budget(perf_.lightingMode);
-            const int change=worst>budget*1.65f?-2:worst>budget*1.08f?-1:worst<budget*.57f?1:0;
+            for(int i=0;i<total;++i) {
+                const auto& leg=e.stats[i];
+                if(leg.p95>e.stats[e.slowest].p95) e.slowest=i;
+                if(perf_.caps.memoryMiB>0 && leg.memory>perf_.caps.memoryMiB*.88f) e.pressure=true;
+            }
+            const float worst=e.stats[e.slowest].p95;
+            e.target=p.budget(perf_.lightingMode);
+            const float budget=1000.f/e.target;
+            const int change=worst>budget*1.65f?-2:(e.pressure || worst>budget*1.08f)?-1:worst<budget*.57f?1:0;
             // A benchmark never selects the extreme or experimental mode.
             e.recommend=std::max(1,std::min(4,p.preset+change));
         }
@@ -171,24 +193,41 @@ void App::comparisonDialog() {
 }
 void App::detectionDialog() {
     auto& e=editor_;auto& r=*renderer_;
-    auto a=modal(850,592,"设备实测   /   真实渲染帧",Icon::Chart,false);
-    const float x=a.x+24,w=a.w-48,y=a.y+87,line=(a.h-206)/7;
+    auto a=modal(934,662,"设备实测   /   真实渲染帧",Icon::Chart,false);
+    const float x=a.x+24,w=a.w-48,y=a.y+82,line=(a.h-273)/6;
+    const bool compact=w<700 || big();
+    auto cell=[&](const std::string& word,float cy,float from,float span,Color c,bool bold=false) {
+        r.label(word,x+from*w+7,cy,span*w-14,14,c,Align::Right,bold,true);
+    };
     for(int i=0;i<6;++i) {
         const auto& d=e.stats[i];
         const float cy=y+line*(i+.5f);
-        if(i%2==0) r.round(x,cy-line/2,w,line,6,Linen);
-        r.label(legs[i],x+12,cy,w*.23f,14,Ink,Align::Left,true);
-        r.label(number(d.fps)+" FPS",x+w*.26f,cy,w*.2f,15,Teal,Align::Right,true);
-        r.label("P95  "+number(d.p95)+" ms",x+w*.47f,cy,w*.24f,14,Muted,Align::Right);
-        r.label("GPU  "+number(d.ms)+" ms",x+w*.72f,cy,w*.26f,14,Ink,Align::Right);
+        if(i==e.slowest) r.round(x,cy-line/2,w,line,6,Honey);
+        else if(i%2==0) r.round(x,cy-line/2,w,line,6,Linen);
+        r.label(legs[i],x+12,cy,w*.21f,14,Ink,Align::Left,true,true);
+        cell(number(d.fps)+" FPS",cy,.22f,.19f,Teal,true);
+        if(!compact) cell("1% 低帧  "+number(d.low),cy,.41f,.19f,Muted);
+        cell("P95  "+number(d.p95)+" ms",cy,compact?.41f:.60f,compact?.29f:.20f,Ink);
+        cell("GPU  "+number(d.ms)+" ms",cy,compact?.70f:.80f,compact?.30f:.20f,Muted);
     }
     const bool manual=e.draft.preset!=0;
+    const float bottom=a.y+a.h;
     r.label(std::string("推荐   ")+gfx::gradeName(e.recommend)+"   ·   "+e.stats[0].lighting+" / "+e.stats[0].scaler,
-            x+8,y+line*6.65f,w-16,16,Teal,Align::Left,true);
-    r.label(manual?"已指定画质模板。推荐记录仅在切回「设备推荐」后生效。":"仅更新自动项的建议值。已手动锁定的选项保持不变。",
-            x+8,a.y+a.h-98,w-16,14,Muted);
-    button("保留当前",x,a.y+a.h-66,168,44,[this]{cancelEditorStep();},Style::Plain);
-    button("记录推荐",x+w-190,a.y+a.h-66,190,44,[this]{
+            x+8,bottom-166,w-16,16,Teal,Align::Left,true,true);
+    std::string reason=std::string(legs[e.slowest])+"耗时最长   P95 "+number(e.stats[e.slowest].p95)+
+        " ms    目标 "+std::to_string(e.target)+" FPS  /  "+number(1000.f/e.target)+" ms";
+    if(e.pressure) reason+="    显存接近上限";
+    r.label(reason,x+8,bottom-131,w-16,14,Ink,Align::Left,false,true);
+    r.label(manual?"已指定模板。记录后切回「设备推荐」才会生效。":"仅更新自动项。已锁定的照明、重建或采样档位保持不变。",
+            x+8,bottom-98,w-16,14,Muted,Align::Left,false,true);
+    const float width=std::min(205.f,(w-22)/3);
+    button("保留当前",x,bottom-66,width,44,[this]{cancelEditorStep();},Style::Plain);
+    if(!manual) button("对比推荐",x+w-2*width-10,bottom-66,width,44,[this]{
+        editor_.draft.measured=editor_.recommend;
+        editor_.draft.device=gfx::deviceCode(perf_.caps);
+        startInspection(false);
+    },Style::Dark,Icon::Scale);
+    button("记录推荐",x+w-width,bottom-66,width,44,[this]{
         game_->graphics.measured=editor_.draft.measured=editor_.recommend;
         game_->graphics.device=editor_.draft.device=gfx::deviceCode(perf_.caps);
         game_->storeDisplay();cancelEditorStep();editor_.message="已在本机记录检测结果。";

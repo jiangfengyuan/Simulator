@@ -18,13 +18,28 @@ inline int measuredGrade(const Preferences& p,const GraphicsCapabilities& c) {
 }
 inline int recommendedGrade(const GraphicsCapabilities& c) {
     const auto has=[&](const char* fragment){return c.gpu.find(fragment)!=std::string::npos;};
+    // The current DXGI budget or the recommended working set on Metal is
+    // a stronger limit than the VRAM printed on the box. Driver support
+    // always wins over the product family name.
     const float mb=c.memoryMiB;
     if(mb>0 && mb<2800) return 1;
-    if(c.uma && !c.fastRay) return mb>=5500?3:2;
-    if(!c.ray) return mb>=5000?3:2;
-    if(has("RTX 20") || has("RX 6") || (has("RX 7") && mb<7500)) return mb>=5300?3:2;
-    if(has("RTX 30") || has("Arc") || (mb>0 && mb<7500)) return 3;
+    if(mb>0 && mb<5000) return 2;
+    if(!c.ray || (c.uma && !c.fastRay)) return mb>=5500?3:2;
+    if(has("RTX 20") || has("RTX 30") || has("RX 6") || has("Arc") ||
+       (has("RX 7") && mb<13500) || mb<7500) return 3;
+    if(c.uma && has("Apple") && !has("Pro") && !has("Max") && !has("Ultra") && mb<13000) return 3;
     return (c.fastRay || has("RTX 40") || has("RTX 50") || has("RX 9") || mb>=9000)?4:3;
+}
+inline bool automaticReconstruction(const Preferences& p,const GraphicsCapabilities& c,
+                                    int grade,int upscale,int step) {
+    // Extra albedo, normal and distance buffers plus inference at native
+    // resolution are expensive. Drop only automatic RR under load. Manual
+    // DLAA and manual RR remain independent, even on an older RTX adapter.
+    if(!p.neural || p.priority!=int(Priority::Lighting) || step || grade<4) return false;
+    if(c.memoryMiB>0 && c.memoryMiB<8100) return false;
+    if(c.gpu.find("RTX 20")!=std::string::npos || c.gpu.find("RTX 30")!=std::string::npos)
+        return false;
+    return upscale!=5 || (grade==5 && c.memoryMiB>=14000);
 }
 
 inline const char* gradeName(int index) {
@@ -42,21 +57,32 @@ struct ResolvedGraphicsSettings : Preferences {
 };
 struct QualityController {
     unsigned key=0;
-    int samples=0,level=0;
+    int samples=0,level=0,backoff=0;
+    int recovered=0;
     float gpuMean=0;
     int update(const Preferences& p,const Telemetry& t,bool valid) {
         const auto config=p.qualityKey();
-        if(key!=config) {key=config;samples=level=0;gpuMean=0;}
-        else if(valid && t.gpuTime>.05f && t.gpuTime<150) {
-            gpuMean=gpuMean==0?t.gpuTime:gpuMean*.94f+t.gpuTime*.06f;
+        if(key!=config) {key=config;samples=level=backoff=recovered=0;gpuMean=0;}
+        else if(valid && t.gpuTime>.05f && std::isfinite(t.gpuTime)) {
+            // Bound a single unusually long upload, but respond to sustained
+            // sub-7 FPS loads on machines without fast ray hardware.
+            const float ms=std::min(160.f,t.gpuTime);
+            gpuMean=gpuMean==0?ms:gpuMean*.94f+ms*.06f;
+            if(recovered) --recovered;
             ++samples;
             const bool pressure=t.caps.memoryMiB>0 && t.caps.usedMiB>t.caps.memoryMiB*.88f;
             const float target=1000.f/p.budget(t.lightingMode);
             // Do not sacrifice GPU quality because the CPU is busy or the app is capped.
             if(samples>=86 && (pressure || (gpuMean>target*1.10f && t.cpuTime<gpuMean)) && level<3)
-                {++level;samples=0;}
-            if(samples>=221 && gpuMean<target*.64f && !pressure && level>0)
-                {--level;samples=0;}
+            {
+                // If restoring the previous tier immediately overloaded the GPU
+                // (e.g. DLAA + RR), avoid repeatedly rebuilding vendor contexts.
+                if(recovered) backoff=std::min(5,backoff+1);
+                ++level;samples=0;recovered=0;
+            }
+            if(samples>=(221<<backoff) && gpuMean<target*.64f && !pressure && level>0) {
+                --level;samples=0;recovered=172;
+            }
         }
         return level;
     }
@@ -83,7 +109,7 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
     if(r.light!=3 || !c.fullPath) r.fullPath=0;
     if(p.fullPath && !r.fullPath) t.notes+="当前系统不支持全路径追踪。";
     if(!r.rt) r.rt=std::max(1,grade-2-(step>=1 && !protect?1:0));
-    if(!r.pt) r.pt=protect?2:1;
+    if(!r.pt) r.pt=protect || r.fullPath?2:1;
     if(r.detail==5) r.detail=grade-1;
     if(r.activity==3) r.activity=std::min(2,grade-1);
     if(r.shadow==5) r.shadow=std::max(0,grade-1-(fast?1:0)-(step>=2 && !protect?1:0));
@@ -96,7 +122,7 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
     if(!r.ao) r.ao=grade<=1?1:r.rt>=2?3:2;
     if(!r.soft) r.soft=grade<=1?1:r.rt>=2?3:2;
     if(!r.contact) r.contact=grade<=1?1:grade>=4?3:2;
-    if(!r.local) r.local=grade<=1?1:grade>=4?3:2;
+    if(!r.local) r.local=grade<=1?1:(r.light==2?r.rt>=2:grade>=4)?3:2;
     if(!r.rayRange) r.rayRange=r.rt;
     if(!r.bounces) r.bounces=(r.pt==2 || r.fullPath)?4:2;
     if(!r.accumulation) r.accumulation=(r.pt==2 || r.fullPath)?4:2;
@@ -111,13 +137,14 @@ inline ResolvedGraphicsSettings resolveGraphics(const Preferences& p,Telemetry& 
             else for(int i:{2,5,3,4}) if(c.filters[i]) {r.filter=i;break;}
         }
     }
-    if(!c.filters[r.filter]) {r.filter=1;t.notes+="所选重建器不可用，本次采用本地时域抗锯齿。";}
+    const bool unavailable=!c.filters[r.filter];
+    if(unavailable) {r.filter=1;t.notes+="所选重建器不可用，本次采用本地时域抗锯齿。";}
     r.upscale=r.filter==2?p.dlss:r.filter>2 && p.scale?p.scale+1:0;
     if(!r.upscale) {
-        r.upscale=(p.filter==1 || (!fast && !lit))?5:std::max(2,(fast?3:4)-step);
+        r.upscale=(unavailable || p.filter==1 || (!fast && !lit))?5:std::max(2,(fast?3:4)-step);
     }
     r.guided=c.reconstruction && r.light>1 && r.filter==2 &&
-        (r.rr==2 || (!r.rr && p.neural && lit));
+        (r.rr==2 || (!r.rr && automaticReconstruction(p,c,grade,r.upscale,step)));
     if(p.rr==2 && !r.guided) t.notes+="光线重建需要可用的 DLSS 和光追照明。";
     t.quality=grade;t.rtLevel=r.rt;t.ptLevel=r.pt;t.upscale=r.upscale;t.autoStep=step;t.lightingMode=r.light;
     return r;
