@@ -48,6 +48,8 @@ Windows 将 `MimiEnterprise-0.4.0-gui-windows-*.zip` 完整解压到可写目录
 
 ## 原生图形版
 
+64 位图形版面向 Windows x64、Windows ARM64 和 Apple 芯片 Mac。先查[最低与推荐配置](docs/system-requirements.md)，再从「显示与性能」选择画质、检测本机或拖动分割线对比画面。可参考 [4K 真实帧复测](docs/graphics-results.md)了解光追、路径追踪、DLAA 和光线重建的开销。
+
 使用 `-DSIMULATOR_BUILD_GUI=ON` 可构建 SDL3 客户端 `simulator_gui`。园区、办公室和经营终端共享真实会话，支持 22 行业开局、合同条款、经理、集团、周报和沙盒。
 
 从 GitHub 克隆后，先按[开发机准备步骤](docs/packaging.md#在另一台开发机补齐依赖)准备 SDL 和中文字体。本地源码 ZIP 已包含字体。场景、行业插画与图标由 C++ 实时绘制，不加载图片素材。
