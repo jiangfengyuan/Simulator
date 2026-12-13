@@ -39,14 +39,14 @@
 | 项目 | 最低配置 | 推荐配置 | 极致配置 | 超级配置 |
 | --- | --- | --- | --- | --- |
 | 操作系统 | macOS 27 | macOS 27 | macOS 27 | macOS 27 |
-| 处理器 | Apple M1 | Apple M2 Pro | Apple M4 Max | Apple M5 Ultra |
-| 图形设备 | 片上 GPU | 片上 GPU | 片上 GPU | 片上 GPU |
-| 统一内存 | 16 GB | 16 GB | 36 GB | 128 GB（测试目标） |
+| 处理器 | Apple M1 | Apple M2 Pro | Apple M4 Max | Mac Studio · Apple M5 Max（18 核 CPU） |
+| 图形设备 | 片上 GPU | 片上 GPU | 片上 GPU | 40 核 GPU |
+| 统一内存 | 16 GB | 16 GB | 36 GB | 128 GB |
 | 画面目标 | 1080p · 中画质 · 常规光照 · 30 FPS | 1440p · 高画质 · 常规光照 · 60 FPS | 4K · 极致画质 · 高档光追 | 4K · 极致画质 · Ultra 混合路径追踪 |
 
 仅支持 [macOS 27 兼容的 Apple 芯片 Mac](https://support.apple.com/en-us/127255)。M1 和 M2 Pro 从常规光照开始。MetalFX、光线查询和硬件加速能力分别检测，图形预算取自 Metal 建议工作集。
 
-**M5 Ultra 的 128 GB 指游戏测试目标。** [Apple 的 Mac Studio 规格](https://www.apple.com/mac-studio/specs/)列出 M5 Ultra 的 96、256 和 512 GB 选项。若按这一目标选择 M5 Ultra 实机，需用 256 GB 或 512 GB 款。搭载 128 GB 统一内存的 M5 Max 属于另一款芯片。
+超级配置采用 [Apple 香港官网列出的 Mac Studio（M5 Max）最高可选配置](https://www.apple.com/hk/mac-studio/specs/)，配备 18 核 CPU、40 核 GPU、128 GB 统一内存和 8 TB SSD。SSD 容量描述的是参考机规格，游戏安装空间另计。
 
 ## 画质与本机测试
 
@@ -63,7 +63,7 @@
 | --- | --- | --- |
 | Windows 11 x64 本机 | RTX 5070 Ti Laptop，Direct3D 12，含原生、DLAA、混合与全路径追踪的 [4K 实测](graphics-results.md) | Windows 10 22H2 和四档桌面硬件的帧率 |
 | Windows 11 ARM64 原生运行器 | 15 项测试通过。Direct3D 12 WARP 软件渲染回读园区、总经理室和办公桌画面 | Snapdragon X Plus 与 RTX Spark 的实际帧率、驱动与内存压力，RTX Spark 的 DLSS |
-| macOS 27.0.1 arm64 运行器 | 19 项测试通过。Apple 虚拟 GPU 上通过 3 个 Metal 场景、10 组画质检查和 15 组离线应用图形检查。复验了读档、分支、应用替换和签名 | M1 和 M2 Pro 的常规光照，M4 Max 和 M5 Ultra 的硬件光追、路径追踪与 MetalFX |
+| macOS 27.0.1 arm64 运行器 | 19 项测试通过。Apple 虚拟 GPU 上通过 3 个 Metal 场景、10 组画质检查和 15 组离线应用图形检查。复验了读档、分支、应用替换和签名 | M1 和 M2 Pro 的常规光照，M4 Max 和 M5 Max 的硬件光追、路径追踪与 MetalFX |
 
 Mac 与 Windows x64 双向交换存档、Mac 转 Windows ARM64 共三条路线均完成 26 周挑战，逐表核对的 12 张经营数据表一致。虚拟 GPU 和 WARP 的结果仅用于功能验证。
 

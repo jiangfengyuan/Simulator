@@ -43,9 +43,9 @@ constexpr HardwareTarget macTargets[]={
      "片上 GPU","16 GB","1440p · 高画质 · 常规光照 · 60 FPS"},
     {"极致配置","macOS 27","Apple M4 Max",
      "片上 GPU","36 GB","4K · 极致画质 · 高档光追"},
-    {"超级配置","macOS 27","Apple M5 Ultra",
-     "片上 GPU","128 GB（测试目标）","4K · 极致画质 · Ultra 混合路径追踪",
-     "M5 Ultra 的 Mac Studio 可选 96、256 或 512 GB 统一内存。"}
+    {"超级配置","macOS 27","Mac Studio · Apple M5 Max（18 核 CPU）",
+     "40 核 GPU","128 GB","4K · 极致画质 · Ultra 混合路径追踪",
+     "参考机配备 8 TB SSD。此容量仅说明整机规格。"}
 };
 
 template<std::size_t N>

@@ -289,7 +289,7 @@ int main() {
         {"Apple M2 Pro",14500,true,false,true,5,3,1,false},
         {"Apple M3",9500,true,true,true,5,3,2,false},
         {"Apple M4 Max",32700,true,true,true,5,4,3,false},
-        {"Apple M5 Ultra",98000,true,true,true,5,4,3,false}
+        {"Apple M5 Max",98000,true,true,true,5,4,3,false}
     };
     for(const auto& item:devices) {
         Telemetry machine;
