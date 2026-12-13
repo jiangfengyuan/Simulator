@@ -28,7 +28,7 @@ void cashFromBuyer(World& w,Job& j,Amount amount,int account,const std::string& 
     pay(w,j.site,j.id,Cash,account,amount,reason);
 }
 void beginWork(World& w,Unit& u,Job& j) {
-    require(staffing(w,u.id)<capacity(u),"工位已满，请等待在制业务、招聘或扩容");
+    require(staffing(w,u.id)<capacity(u),"工位已满，请先完成手头的业务");
     require(w.now>=u.stopUntil,"网点仍在筹备中");
     if(!j.starter && j.kind==Mine) require(u.resource>=j.units,"储量不足，请先勘探");
     if(!j.starter && stockBased(j.kind)) {
@@ -182,7 +182,9 @@ void complete(World& w,Unit& u,Job& j) {
         if(j.kind==Research) ++p.influence;
     }
     note(w, std::string(j.starter?route(j.kind).starter:route(j.kind).product)+" 已交付"+ref(j));
-    if(u.delivered==1) note(w,"首笔业务已完成。招聘同事后可分岗位授权，也可继续亲自操作。");
+    if(u.delivered==1) note(w,operatingLimits(w,u).ownerOnly()?
+        "首笔业务已完成。执照限业主亲营，请核对库存与回款，按客流安排下一批进货。":
+        "首笔业务已完成。招聘同事后可分岗位授权，也可继续亲自操作。");
 }
 void invoice(World& w,Unit& u,Job& j) {
     if(j.output!=j.units) {

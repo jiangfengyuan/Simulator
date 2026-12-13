@@ -27,7 +27,7 @@ void purchase(World& w,Unit& u,const Command& c,bool manager) {
     if(importing) require(w.jobs.size()<MaxOpenJobs && w.nextJob<1000000000,"在途业务达到上限");
     if(vendor) supply(actor(w,vendor),amount,cost,credit);
     if(credit) w.bills.push_back({u.id,vendor,w.now+14*Day,cost});
-    pay(w,u.id,0,importing?Work:Inventory,credit?Payables:Cash,cost,importing?"跨境采购，含运费及关税":credit?"赊购入库":"采购入库");
+    pay(w,u.id,0,importing?Work:Inventory,credit?Payables:Cash,cost,importing?"跨境采购，含运费与适用税费、代理费":credit?"赊购入库":"采购入库");
     if(importing) {
         Job inbound;
         inbound.site=u.id; inbound.id=w.nextJob++; inbound.stage=Stage::Inbound;
@@ -62,7 +62,7 @@ void transfer(World& w,Unit& u,const Command& c) {
     }
     require(!remaining && w.jobs.size()+records<=MaxOpenJobs && w.nextJob<=1000000000-records,
             "调拨批次或在途业务超限");
-    pay(w,u.id,0,Operations,Cash,ratio(cost,b.duty+b.fee+std::min(2500,2*b.transitHours),10000),"调拨运费和关税");
+    pay(w,u.id,0,Operations,Cash,ratio(cost,b.charges()+std::min(2500,2*b.transitHours),10000),"调拨运费、代理与税费");
     for(int g=0;g<3;++g) if(lots[g]) {
         Job j;
         j.id=w.nextJob++;j.site=u.id;j.kind=u.kind;j.signedAt=w.now;
@@ -155,7 +155,6 @@ std::string perform(World& w,const Command& c,bool manager) {
             addCampaign(u,w.now+7*Day,u.segment,c.value);
             effect="本次推广面向当前客群，七天内逐日衰减，到期 "+stamp(w.now+7*Day);break;
         case Op::Hire:
-            require(u.staff<40,"单个网点已达到 40 人");
             pay(w,u.id,0,Operations,Cash,ratio(m.wage,180-m.talent,100),"招聘及到岗成本");
             ++u.staff;++localPath(w,u.city).jobs;effect="新增员工 1 人，每日基本工资 "+cash(w,m.wage);break;
         case Op::Release:

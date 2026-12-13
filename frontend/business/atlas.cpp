@@ -111,7 +111,8 @@ void WorldDesk::cities() {
     label(to_string(world::distanceKm(u().city,c.id))+" 公里  ·  "+(international?"跨关税市场":"同一市场")+
         "  ·  参考到货 "+to_string(transport.transitHours)+" 小时",L,top+97,B,14,Muted);
     label("关税 "+world::pct(transport.duty)+"    换汇费 "+world::pct(transport.fee)+
-         "    折算率 "+world::number(transport.rate,6),L,top+126,B,14,Muted);
+         (transport.agency?"    代理费 "+world::pct(transport.agency):"    折算率 "+world::number(transport.rate,6)),
+         L,top+126,B,14,Muted);
     label(issue.empty()?(u().kind==world::Retail?"从该市场采购，货物在途时无法出售":"新业务将面向该市场，原有合同维持原条件"):issue,
           L,top+157,B,14,issue.empty()?Teal:Brass);
     if(!moving) {

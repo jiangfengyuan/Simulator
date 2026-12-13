@@ -263,6 +263,8 @@ std::vector<Priority> priorities(const World& w,int selected) {
         else if(!issue.empty()) add(selected,0,"授权未覆盖新业务",issue,Priority::Team);
         else if(q.reason.empty() && q.contribution<=0)
             add(selected,0,"当前报价无法覆盖成本",tradingAdvice(w,selected,q),Priority::Pricing);
+        else if(u->delivered && !u->authorized && operatingLimits(w,*u).ownerOnly())
+            add(selected,0,"业主亲自经营","执照限本人摆摊。比较不同客群的售价、进货成本与预计销量",Priority::Pricing);
         else if(u->delivered && !u->authorized && (starting(*u) || !highBarrier(u->kind) || u->specialistDone))
             add(selected,0,"把日常业务交给团队",u->staff<2?"招聘一名同事后可分配岗位":
                 "设置采购、签约、交付和催收权限",Priority::Team);
@@ -447,7 +449,7 @@ void checkSolvency(World& w) {
         notice(w,"逾期 14 天仍未解决，企业已清算。查看清算记录后可再创业。");
     } else if(w.now==end-14*Day || w.now==end-Day) {
         notice(w,"拟真模式 · 逾期 "+cash(w,overdueBalance(w))+"。请在 "+stamp(end)+
-               " 前催收、转让投资、引资、还款或重组，否则将清算。");
+               " 前催收、还款或联系债权人重组，否则将清算。");
     }
 }
 } // namespace engine

@@ -235,11 +235,13 @@ void WorldDesk::finance() {
     button("申请借款",p,row+139,c*.5f-4,46,[this]{amount("经营借款",Op::Loan,world::dailyCost(w())*5);},Style::Selected,Icon::In);
     button("偿还债务",p+c*.5f+4,row+139,c*.5f-4,46,[this,outstanding]{
         amount("先清应付账款，再偿还借款",Op::Repay,std::min(outstanding,w().book.cash()));},Style::Plain,Icon::Out,!outstanding);
+    const bool shares=world::canIssueShares(data,u());
     button("引入股东",p,row+201,c,45,[this]{
         integer("增资扩股","单次出让 5% 至 49%，创办人需保留 51%。确认前会显示可筹金额。",10,5,49,
             [this](int n){propose(Op::Investor,n,0,0,"引入股东  ·  新增股份占 "+to_string(n)+"%");});
-    },Style::Plain,Icon::People);
-    label("信用 "+to_string(data.credit)+"    /    "+(u().tradingDays<5?"本店已有 "+to_string(u().tradingDays)+" / 5 个回款日":
+    },Style::Plain,Icon::People,!shares);
+    label(!shares?"当前经营形式不支持出让股权。可查看经营借款。":
+        "信用 "+to_string(data.credit)+"    /    "+(u().tradingDays<5?"本店已有 "+to_string(u().tradingDays)+" / 5 个回款日":
         "出让 10% 预计可筹 "+money(world::investmentQuote(data,selected,10))),p,row+282,c,14,Muted);
     float bottom=row+337;
     if(world::financial(u().kind) && (u().licensed || u().mandated)) {

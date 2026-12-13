@@ -101,6 +101,16 @@ std::vector<std::string> rights(int origin,int target,Tick t,int kind) {
         result.push_back("反向货物　"+codeOf(evaluate(target,origin,t,kind,Action::Goods),dayKey(t)));
         result.push_back(std::string("实际伙伴线路　")+(kind==Retail?"进口采购　":"对外销售　")+
                          trade(origin,target,t,kind).reason());
+        if(trade(origin,target,t,kind).allowed()) {
+            const auto terms=border(origin,target,t,kind);
+            result.push_back("模拟交付　"+std::to_string(terms.transitHours)+" 小时，关税 "+pct(terms.duty)+
+                             "，换汇费 "+pct(terms.fee)+"，代理费 "+pct(terms.agency));
+            if(terms.agency) result.push_back("外贸代理　按小商号委托经营模拟。已另计一天代办时间，费率和时长为游戏设定。[CNAG]");
+            const int receiver=kind==Retail?origin:target;
+            if(shipment(kind) && (receiver==28 || receiver==29))
+                result.push_back(receiver==28?"香港普通货品按自由港处理，特定应课税品除外。[HKPORT,HKFREE]":
+                                            "澳门普通货品按自由港处理，单项税费另核。[MOPORT,MOLAW]");
+        }
     }
     return result;
 }

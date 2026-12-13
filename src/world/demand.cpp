@@ -70,7 +70,7 @@ Amount supplierPrice(const World& w,const Unit* u,bool alternate=false) {
         const auto b=border(u->city,u->partner,w.now,u->kind,pathAt(w,u->city));
         const auto local=market(u->partner,w.now,u->kind,pathAt(w,u->partner));
         cost=baseAmount(w,u->partner,local.input);
-        cost=ratio(cost,10000+b.fee+b.duty+std::min(4000,b.transitHours*3),10000);
+        cost=ratio(cost,10000+b.charges()+std::min(4000,b.transitHours*3),10000);
     }
     const auto* vendor=firm(w,firmId(import?u->partner:u->city,0));
     const int quoteIndex=alternate ? 123:vendor && vendor->contracts ? vendor->price:100;
@@ -518,7 +518,7 @@ Quote engine::offerFor(const World& w,const Unit& u,int count) {
     if(u.channel) q.fee+=ratio(q.mandated?q.service:q.total,5,100);
     if(buyerCity!=u.city) {
         auto b=border(u.city,buyerCity,w.now,u.kind,pathAt(w,u.city));
-        q.fee+=ratio(q.total,b.fee+b.duty+std::min(3000,b.transitHours*2),10000);
+        q.fee+=ratio(q.total,b.charges()+std::min(3000,b.transitHours*2),10000);
     }
     q.contribution=(u.mandated?q.service:q.total-q.funding)-q.cost-q.fee-
         (u.mandated && u.kind==Bank?0:q.riskLoss);

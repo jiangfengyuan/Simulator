@@ -257,6 +257,43 @@ void localEvidence() {
            processingDays(68,at(2010),Retail,false)==58 && !processingDays(67,at(2010),Retail,false) &&
            !processingDays(66,at(2010,9,1),Factory,false) &&
            contains(dossier(65,at(2010),Retail),"IDDB"),"dated municipal business studies");
+    expect(eligibility(50,at(1920),Retail).empty() &&
+           evaluate(50,50,at(2010),Retail,Action::Local).status==Status::Restricted,"Pyongyang market history");
+    expect(!eligibility(316,at(2010),Food).empty() && !eligibility(316,at(2010,10,25)-1,Food).empty() &&
+           eligibility(316,at(2010,10,25),Food).empty(),"Havana household licences");
+    expect(processingDays(91,at(2010),Retail,false)==16 && processingDays(90,at(2010),Retail,false)==21 &&
+           !processingDays(91,at(2010)-1,Retail,false),"Pakistan December sample");
+    auto stall=start(377,2010);grant(stall);
+    forbidden(stall,command(Op::Hire));forbidden(stall,command(Op::Equipment));
+    forbidden(stall,command(Op::Delegate,0,0,ManageAll));
+    forbidden(stall,command(Op::Investor,0,0,10));
+    expect(operatingLimits(stall,mainSite(stall)).ownerOnly() && !investmentQuote(stall,1,10),
+           "personal licence cannot raise equity");
+    auto branch=mainSite(stall);
+    branch.entry=Establishment::Branch;branch.id=2;
+    expect(!canIssueShares(stall,branch),"choosing a branch cannot bypass the owner's licence");
+    for(int i=0;i<120 && !stall.completed;++i) {
+        auto c=recommended(stall,1);
+        if(c.op==Op::Acknowledge) advance(stall,nextDecision(stall,1));
+        else act(stall,c);
+    }
+    expect(stall.completed && milestone(stall).find("亲自经营")!=std::string::npos,
+           "owner-run outlet should complete a sale without recruiting");
+    for(const auto& e:stall.events)
+        expect(e.note.find("招聘")==std::string::npos && e.note.find("授权员工")==std::string::npos,
+               "owner-run outlet cannot follow recruiting advice");
+    auto todo=priorities(stall,1);
+    expect(!todo.empty() && std::none_of(todo.begin(),todo.end(),[](const Priority& p) {
+        return p.destination==Priority::Team;
+    }),"owner-only priorities");
+    auto family=start(3,1990);
+    expect(operatingLimits(family,mainSite(family)).maxStaff==3 && !investmentQuote(family,1,10),
+           "family shop hiring and funding limits");
+    act(family,command(Op::Hire));act(family,command(Op::Hire));
+    forbidden(family,command(Op::Hire));
+    auto normal=start(3,2010);
+    expect(operatingLimits(normal,mainSite(normal)).maxStaff==40 && investmentQuote(normal,1,10)>0,
+           "ordinary company keeps access to hiring and investment");
     expect(eligibility(72,at(1964,3,19)-1,Retail).empty() && !eligibility(72,at(1964,3,19),Retail).empty() &&
            eligibility(73,at(1964,3,19),Retail).empty() && !eligibility(73,at(1964,4,11),Retail).empty() &&
            !eligibility(74,at(2006,5,4)-1,Retail).empty() && eligibility(74,at(2006,5,4),Retail).empty(),
@@ -303,6 +340,31 @@ void corridors() {
     forbidden(h,command(Op::Invest,firmId(4,1)));
     forbidden(h,command(Op::Branch,3,Retail,0,2));
     forbidden(h,command(Op::Partner,4));
+    const auto via=at(1990),direct=at(2004,7,1),permit=at(1994,7,1);
+    expect(trade(28,4,via,Retail).allowed() && trade(4,28,via,Factory).allowed() &&
+           !trade(4,28,via,Retail).allowed() && border(28,4,via,Retail).duty==0 &&
+           !trade(3,28,permit-1,Retail).allowed() && trade(3,28,permit,Retail).allowed(),
+           "controlled export without reciprocal import");
+    auto hk=start(28,1990,Retail,4);
+    const auto landed=stockPrice(hk,1),cashBefore=hk.book.cash();
+    const auto terms=border(28,4,hk.now,Retail,pathAt(hk,28));
+    expect(terms.agency==200 && terms.transitHours>=24 && !terms.duty,"agent route at free port");
+    act(hk,command(Op::Buy,0,0,1));
+    expect(landed>0 && hk.jobs.size()==1 && hk.jobs.front().stage==Stage::Inbound &&
+           hk.jobs.front().cost==landed && hk.book.cash()==cashBefore-landed &&
+           hk.book.get(Work)==landed && !hk.book.get(Inventory) &&
+           hk.jobs.front().due-hk.now==4*terms.transitHours,"agent purchase");
+    const auto arrival=hk.jobs.front().due;
+    advance(hk,arrival-1);
+    expect(!mainSite(hk).stock && hk.book.get(Work)==landed,"shipment sold before arrival");
+    advance(hk,arrival);
+    expect(mainSite(hk).stock==1 && hk.book.get(Inventory)==landed && !hk.book.get(Work),
+           "agent costs should enter inventory exactly once");
+    verify(hk);
+    const auto old=border(3,28,direct-1,Retail),updated=border(3,28,direct,Retail);
+    expect(old.agency==200 && !updated.agency && old.transitHours==updated.transitHours+24 &&
+           old.duty==updated.duty && old.charges()==updated.charges()+200 &&
+           contains(rights(3,28,at(2001),Retail),"代办时间"),"agency ends before retail establishment");
     auto retail=start(28,2001);grant(retail);
     retail.now=at(2004,1,1);
     forbidden(retail,command(Op::Branch,4,Retail));

@@ -41,8 +41,8 @@ void WorldDesk::switchLocal(int id) {
 }
 void WorldDesk::crossExample() {
     // A concrete direction for each period. Only used on explicit request.
-    const int supplier=spec.year==1920?36:spec.year>=2010?28:257;
-    const int store=spec.year==1920?257:spec.year>=2010?3:298;
+    const int supplier=spec.year==1920?36:spec.year==1990?4:spec.year>=2001?28:257;
+    const int store=spec.year==1920?257:spec.year==1990?28:spec.year>=2001?3:298;
     spec.city=store;spec.partner=supplier;spec.kind=world::Retail;
     spec.mode=world::Mode::CrossBorder;
     choosePartner=false;listPage=0;continent=-1;filter.clear();region.clear();unlockedOnly=archiveOnly=false;
@@ -75,7 +75,8 @@ void WorldDesk::blocks(float x,float top,float width,float height) {
                  x,bottom-128,width,14,Muted);
     if(cross) {
         const auto prompt=spec.year==1920?"范例  ·  纽约购入横滨生丝":
-                          spec.year>=2010?"范例  ·  广州从香港进货":"范例  ·  多伦多从纽约进货";
+                          spec.year==1990?"范例  ·  香港经代理从深圳进货":
+                          spec.year>=2001?"范例  ·  广州从香港进货":"范例  ·  多伦多从纽约进货";
         button(prompt,x,bottom-96,width,42,[this]{crossExample();},Style::Primary,Icon::Link);
     } else {
         const char* options[]={"中国香港","中国澳门","中国台北"};

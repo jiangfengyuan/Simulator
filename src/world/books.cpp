@@ -213,7 +213,9 @@ World create(const ScenarioSpec& spec) {
     w.financeFlow=0;
     seedFirms(w);
     syncCity(w,w.sites.front());
-    note(w,"顾客与企业已经就位。先定价、备料并亲自完成业务，之后可以授权员工。");
+    note(w,operatingLimits(w,u).ownerOnly()?
+        "执照限业主本人摆摊。请亲自进货、营业和收银，留足下一次进货的现金。":
+        "顾客与企业已经就位。先定价、备料并亲自完成业务，之后可以授权员工。");
     if(spec.partner) note(w,"已联系 "+std::string(cityName(spec.partner,w.now))+" 的跨境伙伴，检查运输和汇兑成本。");
     return w;
 }

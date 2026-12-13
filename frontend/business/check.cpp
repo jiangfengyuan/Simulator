@@ -279,7 +279,20 @@ int WorldDesk::check() {
     press("选择经营路线重新创业");draw();press("社区商店");draw();press("确认执行");draw("31-restart");
     require(!w().bankrupt && w().failures==1 && u().kind==world::Retail && w().restrictedUntil>w().now,
             "再创业未保留历史");
-    std::cout<<"World GUI passed: 426-city catalogue, era, 24 routes, purchase, delivery, accounts, "
+    press("主菜单");draw();press("自选开局");draw();
+    press("搜索城市、国家或编号");text("卢本巴希");draw();
+    require(spec.city==377 && spec.kind==world::Retail,"未能选择业主亲营的市集");
+    press("开业  ·  卢本巴希");draw();press("员工授权");draw("32-owner");
+    const auto disabled=[&](const Text& label) {
+        return std::any_of(a.hotspots_.begin(),a.hotspots_.end(),[&](const auto& hot) {
+            return hot.label==label && hot.disabled;
+        });
+    };
+    require(disabled("招聘") && disabled("全程委托") && disabled(world::route(u().kind).lever),
+            "本人摆摊仍可招聘、授权或扩建");
+    press("财务报表");draw("33-owner-finance");
+    require(disabled("引入股东"),"本人摆摊仍可出让股权");
+    std::cout<<"World GUI passed: 426-city catalogue, era, 24 routes, owner-only limits, purchase, delivery, accounts, "
                "pricing, promotion, delegation, diorama, copy, resume, branch, bank partnership, delay, collection and restart.\n";
     return 0;
 }

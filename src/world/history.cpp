@@ -273,9 +273,16 @@ Border border(int home,int target,Tick now,int k,const Path& path) {
             // Ordinary, non-excisable cargo. No origin certificate, no
             // preferential rate. Accession to the WTO is not a tariff cut.
             const int importer=k==Retail?home:target;
-            const bool freePort=(importer==28 && now>=at(1997,7,1)) ||
-                                (importer==29 && now>=at(1999,12,20));
+            // The free-port regimes predate the transfers of administration.
+            const bool freePort=importer==28 || importer==29;
             result.duty=freePort?0:(d.year<1980?1500:700);
+            // A licensed operator can be mandatory despite free-port status.
+            // The 2% service cost and 24 hours are game parameters.
+            const auto gate=chronicle::historicalTrade(home,target,now,k);
+            if(gate.allowed() && std::strncmp(gate.id,"agent-",6)==0) {
+                result.agency=200;
+                result.transitHours+=24;
+            }
         }
     } else result.transitHours=international ? (d.year<1990?48:8):1;
     result.transitHours=std::max(1,result.transitHours+h.historicalDelay+f.historicalDelay);

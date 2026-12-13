@@ -359,9 +359,21 @@ kr-market	1948-08-15	1963-01-01	*	44-47,49	retail	local	C	本地商号	在旧商
 kp-social	1958-08		*	50	*	local,branch,joint,stake,acquire,licence,mandate	X	独立私营设立受限	私营工商业合作化后，正式生产资料制度不支持游戏中的独立私营公司。家庭交易和非正式集市不构成此类资格，特殊对外项目另查。	KP58,KPIN,KP20
 tz-trader	1930-02-21		*	372,373	retail,wholesale	local	C	以商号营业的本地商人	以本人姓名以外的商号经营须登记。只取本地有资格的经营者，受限时期只经营获准的非专卖品，另核地方许可证。	TZ30
 tz-private	2006-03-01		*	372,373	factory	local	C	本地私人公司	由至少两名本地发起人认购、提交设立文件并登记，限获准的普通制造。	TZCO
-cd-patente	1979-11-02	2012-09-12	*	376,377	retail	local	C	市集小商贩	由符合当地国籍和经营条件的自然人申请本人名下的小商贩执照。限许可范围内的日用品摊售，牌照不得转让、出借或带到其他地区。	CD79,OHCD
+cd-patente	1979-11-02	2012-09-12	*	376,377	retail	local	C	市集小商贩	由符合当地国籍和经营条件的自然人申请本人名下的小商贩执照。限许可范围内的日用品摊售，牌照不得转让、出借或带到其他地区。游戏按业主亲自摆摊处理，不增雇、扩建或引资。	CD79,OHCD
 ly-restrict	1978	1988	*	359	retail,wholesale	local,branch,joint,stake,acquire	X	大部分私营贸易中止	普通零售与批发难以按独立企业模式经营。部分个人服务仍存在，不能由此确认本剧本可申请的企业形式。	LYEC
 ly-shop	1988		*	359	retail	local	C	本地小零售商	自由化初期逐步允许小规模零售。限当地有许可的个人或家庭经营者，须核对当期登记、供货和许可。不得由此推定批发或外资准入。	LYEC,LY92
 cu-food-hold	2004-10-01	2010-10-25	*	316	food	local	U	家庭餐馆暂停新批	一般家庭餐馆暂停新发许可。已有许可与重新申请须分开，其他自雇形式也需逐项核对，不能据此发给新企业。	CU04,CU05
 cu-family	2010-10-25	2021-09-20	*	316	food,repair	local	C	经批准的家庭经营	按公布清单申请家庭餐馆或普通生活用品修理，受许可场所、用工与规模限制，不按公司分支经营。	CU10,CU10D
 cu-private	2021-09-20		*	316	food,repair	local	C	本地小微企业	依当期清单设立获准的餐饮或日用维修企业。申请登记并另办必要许可，不延伸至清单所禁行业和一般进出口。	CU21,CU21D,CU24
+agent-prd	1989	1994-07-01	3,4,5,14	28	goods	goods	C	经外贸公司对港供货	限经审核的普通日用品。内地生产商交具备相应资格的外贸企业收购或代理，香港买方接货。游戏用当地出口和口岸资料构造可行线路，未把每笔交易当成历史实单。	CN88X,CNAG,CNZJ88,GZX89,SZX89,HKX89,HKPORT
+agent-clearing	1989	1994-01-01	3,4,5,14	28	goods	fx	C	外贸企业收汇	对港出口由外贸企业办理收汇、交售和留成，向生产商结付本币。生产商不直接留用外币投资。	CN88X,FX94,HKFX
+agent-mainland	1994-07-01	2004-07-01	CN	HK	goods	goods	C	持证外贸代理出口	普通商品由获许可的外贸企业在核定范围内代理出口，签订委托合同。小商号不自动取得自营权。对港进货方须履行申报。	CN94L,CNAG,CN99X,HKX00,HKPORT
+agent-hk	1994-07-01	2004-07-01	HK	CN	goods	goods	C	持证外贸代理进口	限普通非配额商品，内地进口方委托获许可企业报关，核对进口合同及代理协议，不适用后来的原产地优惠。	CN94L,CNAG,HKX00,HKPORT
+agent-macao	1999-12-20	2004-07-01	MO	CN	goods	goods	C	经澳门供货的委托进口	核准的内地代理人查验合同和货物，澳门出口方申报。转口和本地产品分开，不预支优惠。	CN94L,MOX00,MOLAW
+agent-to-macao	1999-12-20	2004-07-01	CN	MO	goods	goods	C	对澳委托出口	经有权经营的外贸代理人办理普通货物出口，澳门进口方按当地规则申报。	CN94L,MOX00,MOLAW
+agent-bank	1994-01-01	1996-07-01	CN	HK	goods	fx	C	银行办理出口结汇	内地外贸企业按当期规定调回收入并向指定银行办理结汇。按本币向国内委托方结算。	FX94,FX94D,HKFX
+agent-payment	1994-07-01	1996-07-01	HK	CN	goods	fx	C	凭证办理进口用汇	限具备报关和交易材料的普通商品进口，外贸经营者通过指定银行按当期要求购付汇。	CN94L,FX94,HKFX
+agent-document	1996-07-01	1996-12-01	CN,HK	CN,HK	goods	fx	C	进出口凭证审核	银行验看有效单据、合同及相应代理协议后办理结售汇或付汇。	CNFX,FX96D,HKFX
+agent-convert	1996-12-01	2004-07-01	CN,HK	CN,HK	goods	fx	C	真实货款结算	有合法合同、代理和运输凭证的经常项目货款经银行结算。不能凭此转出投资款或利润。	CNFX,FX96A,HKFX
+agent-mo-bank	1999-12-20	2004-07-01	MO	CN	goods	fx	C	对澳付汇凭证	进口代理人据实提供合同与单证，准予支付澳门供应商货款。	CNFX,FX96A,MOFX,MOLAW
+agent-mo-settle	1999-12-20	2004-07-01	CN	MO	goods	fx	C	对澳收汇凭证	提供报关和委托资料，银行审核真实出口收入。	CNFX,FX96A,MOFX,MOLAW

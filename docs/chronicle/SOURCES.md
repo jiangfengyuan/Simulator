@@ -136,8 +136,12 @@
 | [CN86](https://xzfg.moj.gov.cn/law/download?LawID=107&t=1776355485688&type=pdf#page=1) | 国务院关于鼓励外商投资的规定 | 1986年10月11日，出口企业与先进技术企业 |
 | [CN87](https://www.beijing.gov.cn/zhengce/zfwj/zfwj/szfwj/201905/t20190523_71282.html) | 城乡个体工商户管理暂行条例及实施细则 | 国发〔1987〕71号，第2至4、7、28条，1987年9月1日施行 |
 | [CN88](https://policy.mofcom.gov.cn/claw/clawContent.shtml?id=9318) | 中华人民共和国私营企业暂行条例 | 第2、12、19、48条，1988年7月1日施行 |
+| [CN88X](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663220.shtml) | 商务部资料·对外贸易体制改革 | 1988年承包经营、外汇留成、代理和1991年调整 |
 | [CN94](https://zjdy.zjdafw.gov.cn/zjzb/ZJZB-1994-04-04.pdf#page=1) | 1993年公司法 | 1993年12月29日公布，1994年7月1日施行 |
+| [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) | 浙江政报1994年第11期·对外贸易法 | 第八至十三条，对外贸易经营者、许可和境内委托。1994年7月1日施行 |
+| [CN99X](https://www.stats.gov.cn/zt_18555/ztfx/xzg50nxlfxbg/202303/t20230301_1920451.html) | 国家统计局·对外贸易多元扩大 | 1999年1月1日对符合条件的私营生产企业和科研院所开放进出口经营权 |
 | [CNACCT](https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzbmgz/200504/t20050412_143913.html) | 代理记账管理办法 | 财政部令第27号，代理记账和整理凭证必须区分 |
+| [CNAG](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663420.shtml) | 原外经贸部副部长刘向东·积极推行外贸进出口代理制 | 改革背景、以收购制为主及1991年暂行规定。地区和企业并非同时具备自营资格 |
 | [CNBANK](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_35aff5bda2374572b8eb87cafcd1541a.html) | 商业银行法 | 第11至13条，城市商业银行资本和监管审批，所引版本含后续修订 |
 | [CNBJ](https://www.hebzx.gov.cn/system/2024/07/24/030299012.shtml) | 河北政协《文史精华》北平印钞与接管 | 1949年2月2日北平市军管会命令，普通与优待比价 |
 | [CNBROK](https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzbmgz/201004/t20100428_144793.html) | 保险经纪机构监管规定 | 保监会令2009年第6号，第8条，2009年10月1日起实缴下限 |
@@ -165,6 +169,7 @@
 | [CNTRADE](https://www.mofcom.gov.cn/zcfb/blgg/art/2013/art_2b3d6fa1de384ae6b265770c602eec8f.html) | 商务部令2004年第14号·对外贸易经营者备案登记办法 | 2004年7月1日施行，货物或技术进出口的备案及法定例外 |
 | [CNTW](https://xzfg.moj.gov.cn/front/law/detail?LawID=223&Query=%E6%98%AF%E9%BC%93%E5%8A%B1%E3%80%82) | 国务院关于鼓励台湾同胞投资的规定 | 1988年7月3日，投资形式、项目审批与权益处置 |
 | [CNWTO](https://www.wto.org/english/thewto_e/countries_e/china_e.htm) | 世界贸易组织·中国成员资料 | 2001年12月11日加入，具体承诺按部门及过渡期区分 |
+| [CNZJ88](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/198809.pdf#page=26) | 浙江政报1988年第9期 | PDF第26页，承包单位可自营、代理或联营出口，收汇留成分列 |
 | [CO71](https://www1.funcionpublica.gov.co/eva/gestornormativo/norma.php?1382=&i=41102) | 哥伦比亚第410号商法法令 | 第10、19、20条，商人及登记，1972年1月1日生效 |
 | [CQ1914](https://ws.cq.gov.cn/ztlm_165/skyd/202407/t20240722_13389786.html) | 重庆市万盛经开区，渝商刘子如研究 | 1899年返回重庆承办缝纫机业务，1914年合伙经营川江航运 |
 | [CQ49](https://jda.cq.gov.cn/web/article/1496091346632929280/web/content_1496091346632929280.html) | 重庆市档案馆，重庆市军管会档案 | 1949年11月30日与12月3日军管会成立 |
@@ -247,6 +252,10 @@
 | [FR19](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000687376/) | 法国1919年3月18日商事登记法 | 商事登记制度起源，后续领土调整与专营另核 |
 | [FRL](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000005634379/LEGISCTA000006113738/2026-06-29/) | 法国商法典第一卷 | 买入转售、商人身份及商业公司登记 |
 | [FRWA](https://www.bceao.int/sites/default/files/inline-files/Tome-I_Histoire_de_l-UMOA.pdf#page=380) | 西非国家中央银行，发行特权沿革 | 专栏2.34，1901年西非银行发行权与续期 |
+| [FX94](https://www.safe.gov.cn/safe/file/file/20190829/3fee0b44b6ee4c5fb874a2eed0337523.pdf#page=3) | 国家外汇管理局·中国经常项目管理沿革 | 1978至1994年留成和调剂，1994年起银行结售汇和真实性审核 |
+| [FX94D](https://www.safe.gov.cn/heilongjiang/file/file/20190426/2755d0513d4e4501a957cc89b55dae32.pdf#page=1) | 国家外汇管理局·境内计价与支付 | 引述外汇体制改革公告从1994年1月1日起调整境内计价和结算 |
+| [FX96A](https://www.safe.gov.cn/internet_app/search?COLLCC=510946194&order=releasetime&p=8911) | 国家外汇管理局·人民币经常项目可兑换 | 1996年12月1日接受基金组织协定第八条款，仍须审核真实性，资本项目另计 |
+| [FX96D](https://policy.mofcom.gov.cn/claw/clawContent.shtml?id=97779) | 商务部法规库·1996年结汇、售汇及付汇管理规定 | 1996年7月1日施行，凭证、进口代理协议和代收付 |
 | [FZ1865](https://swt.fj.gov.cn/xxgk/jgzn/jgcs/ltyfzc/lzh/202309/t20230928_6267147.htm) | 福建省商务厅，聚春园 | 1865年开业与东街口的闽菜餐饮 |
 | [FZ56](https://data.fjdsfzw.org.cn/upload/Annals/2011/%E5%85%B1%E4%BA%A7%E5%85%9A%E5%BF%97/epub/ops/251.htm) | 福建省志，统战工作 | 1956年1月福州厦门按行业合营 |
 | [GAB](https://kutlwano.gov.bw/mobile/kut-article-teaser-detail.php?aid=71&cid=25&mid=81) | 博茨瓦纳政府·哈博罗内村 | 村落与新首都建设区分 |
@@ -298,6 +307,7 @@
 | [HKMONEY](https://www.hkma.gov.hk/eng/key-functions/money/hong-kong-currency/money-past-and-present/history-and-evolution-of-notes-in-hong-kong) | 香港金融管理局，香港钞票的历史和演变 | 日占时期香港纸币与军票 |
 | [HKNOTE](https://www.edb.gov.hk/attachment/sc/curriculum-development/kla/pshe/references-and-resources/chinese-history/ancient_artifacts/Chapter22_sc.pdf#page=4) | 香港教育局，军票引申了什么问题 | 1943年6月军票成为唯一合法交易媒介及1945年恢复港币 |
 | [HKOU50](https://www.ycqfw.gov.cn/html/2020/tt_0423/12705.html) | 海口市纪委监委，海口解放 | 1950年4月23日进城与接管 |
+| [HKPORT](https://www.customs.gov.hk/hcms/filemanager/en/content_274/Customs_PDF_01_Introduction.pdf#page=11) | 香港海关·香港自由港史 | 开埠后自由港沿革，一般商品不征关税，另有应课税品 |
 | [HKREG](https://www.legco.gov.hk/1959/h590204.pdf#page=5) | 香港立法局会议记录 | 1959年2月4日，商业登记条例草案、业务范围与例外 |
 | [HKSHOP](https://www.geopark.gov.hk/tc/discover/attractions/explore/kat-o-main-street) | 香港地质公园·吉澳大街 | 1972年街市杂货铺的经营实例 |
 | [HKSTRIKE](https://www.forestry.gov.cn/c/www/dszl/506947.jhtml) | 国家林业和草原局，党史上的今天，省港大罢工 | 1925年6月19日工会起罢及次年10月结束、解除封锁 |
@@ -445,6 +455,7 @@
 | [MOHOT](https://www.culturalheritage.mo/detail/99917?AspxAutoDetectCookieSupport=1) | 澳门文化局，原峯景酒店旧址 AM020 | 1890年购入改为好景酒店，1936年改名 |
 | [MOIND](https://yearbook.gcs.gov.mo/uploads/yearbook_pdf/2002/myb2002c.pdf#page=176) | 澳门政府新闻局·2002澳门年鉴 | 制造业演变，港商设厂及纺织制衣业 |
 | [MOLAW](https://www.al.gov.mo/zh-hans/basic-law.html) | 澳门特别行政区基本法 | 第109至112条，资金流动、自由港与单独关税地区 |
+| [MOPORT](https://www.macaumuseum.gov.mo/w3MMsource/MACAOMARITIMEROUTES.pdf?AspxAutoDetectCookieSupport=1#page=21) | 澳门博物馆·海上商路史 | 1849年3月自由港沿革，与后来的贸易登记和专项税费分别核对 |
 | [MOPRINT](https://www.gcs.gov.mo/news/detail/zh-hant/M20JbdnR1U) | 澳门政府新闻局·印刷业商会 | 1960年代印刷厂及1970年2月20日首届理事会 |
 | [MOREG](https://bo.dsaj.gov.mo/bo/i/99/41/codregcomcn/codregcom001.asp?printer=1) | 澳门政府公报，商业登记法典 | 自然人商业企业主和其他主体登记事项分列 |
 | [MOROAD](https://www.macaumemory.mo/entries_2d22f376f4be44019518e8131db1acb5) | 澳门记忆，新马路的开通 | 1918年修路、街区连接和商业地段演变 |
@@ -609,6 +620,7 @@
 | [SZSEZ](https://www.szdag.gov.cn/dawh/tqssn/content/post_98517.html) | 深圳市档案馆·特区大事记 | 1980年8月26日经济特区条例 |
 | [SZSTREET](https://www.szdesigncenter.com/en/6ifo1JEjVj0oC04tyh?cama_set_language=en&locale=en) | 深圳市规划国土发展研究中心·罗湖旧城 | 广九铁路通车后的谷行街、维新路农产、小吃及杂货交易 |
 | [SZTW](https://www.szdag.gov.cn/dawh/tqssn/content/post_930723.html) | 深圳市档案馆·内地首家台资企业 | 1983年深圳华侨家私个案，不能推导台资普遍直投 |
+| [SZX89](https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html) | 深圳市政府工作报告·1990年公报第8期 | 回顾1989年自产产品占出口总值比例，不代表对港份额 |
 | [TCMKT](https://www.economic.taichung.gov.tw/16103/16153/16313/16343/47934/post) | 台中市政府经济发展局，第二公有零售市场 | 新富町1917年创设、设施和商户沿革 |
 | [TH56](https://webportal.bangkok.go.th/public/user_files_editor/75/basic_info/Laws/01_Pokkrong/Act_CommerRegistration_2499.pdf#page=1) | 泰国政府公报·商业登记法佛历2499年 | 第73卷13期，1956年2月7日刊登，第2、6、8条，次日生效，指定业态和地区依公告 |
 | [THDBD](https://dbdregcom.dbd.go.th/mainsite/fileadmin/user_upload/pdf/20250808_prd_regcom_info.pdf#page=1) | 泰国商业发展厅·商业登记 | 列明适用经营、登记期限和地方经办，现行指南只作后期核对 |
@@ -737,7 +749,10 @@
 | [F12](https://population.un.org/wup/assets/Download/Archive/WUP2018-Excel-files.zip) | 联合国经社部人口司·世界城市化展望2018 | F12工作簿，城市集聚区，1950年起每五年一次 |
 | [F21](https://population.un.org/wup/assets/Download/Cities/WUP2025-F21-DEGURBA-Cities_Pop.xlsx) | 联合国经社部人口司·世界城市化展望2025 | F21城市化程度法网格城市，1975至2024年估计 |
 | [FRDIST](https://www.insee.fr/fr/statistiques/fichier/1371834/comfra06.pdf#page=7) | 法国统计与经济研究所·法国商业 | 批零销售和企业行业分布 |
+| [GZX89](https://tjj.gz.gov.cn/datav/admin/home/www_nj/2024/directory/15/html/15-01-0.htm) | 广州市统计局·主要年份商品进出口总值 | 表15-1，1989年商品进出口及分项，单位亿美元 |
 | [HKMFG](https://www.censtatd.gov.hk/en/data/stat_report/product/B1010003/att/B10100031967AN67E0100.pdf#page=95) | 香港统计1947至1967 | 表5.15 工商部门注册纺织厂及设备 |
+| [HKX00](https://www.censtatd.gov.hk/en/data/stat_report/product/B1010002/att/B10100022003MM11B0300.pdf#page=75) | 香港政府统计处·统计月刊2003年11月 | 第59页，外发加工与内地贸易，勿把转口和本地制造相加 |
+| [HKX89](https://www.censtatd.gov.hk/en/data/stat_report/product/FA100048/att/B79109FB1991XXXXE0100.pdf#page=4) | 香港政府统计处·加工贸易分析 | 1991年专题，第4页，1989年和1990年内地占香港进口的份额，未扣外发加工 |
 | [HYDE](https://ourworldindata.org/grapher/long-term-urban-population-region) | 荷兰环境评估署·全球环境历史数据库3.5 | Our World in Data整理的城市人口比例回溯估计 |
 | [IAB10](https://documents1.worldbank.org/curated/en/826251468341077303/pdf/643710WP0Inves00Box0361535B0PUBLIC0.pdf) | 世界银行·Investing Across Borders 2010 | 方法及假设PDF第81页，各地样例第89至175页。外商子公司、部分许可另计 |
 | [IDDB](https://documents1.worldbank.org/curated/en/626001468039059432/pdf/650070WP0Box360b0Indonesia00PUBLIC0.pdf#page=38) | 世界银行·印度尼西亚营商环境2010 | PDF第40页，2009年8月本地有限责任公司设立案例，不含棉兰。雅加达与全球报告重复，保留全球版 |
@@ -748,6 +763,7 @@
 | [LYEC](https://documents1.worldbank.org/curated/en/918691468053103808/pdf/30295.pdf#page=27) | 世界银行·利比亚经济报告 | PDF第27页，第7至9段，1978年私人贸易收缩和1988年后小规模零售逐步恢复 |
 | [MMEC](https://documents1.worldbank.org/curated/en/405921532667062948/pdf/19628-WP-P068000-PUBLIC-ACS.pdf#page=77) | 世界银行·缅甸私营部门发展史 | 第4.3段，1962至1988年国有化、内贸逐步放开及1990年代的管制 |
 | [MMIND](https://documents1.worldbank.org/curated/en/798681468760219450/pdf/multi0page.pdf#page=24) | 世界银行·缅甸工业政策 | 第1.6段及工厂登记脚注，登记时实际厂房条件 |
+| [MOX00](https://cdn.amcm.gov.mo/uploads/files/research_and_stats/research_and_publication/quarterly_report/issue_no_06/external_trade_cn.pdf#page=5) | 澳门金融管理局·澳门对外贸易与贸易弹性 | 1991至2006年的进口来源与出口市场 |
 | [MPD](https://www.rug.nl/ggdc/historicaldevelopment/maddison/releases/maddison-project-database-2023?lang=en) | Bolt、van Zanden·Maddison Project Database 2023 | 市场可比人均产出与人口，2011年国际元及千人，历史疆界依原表 |
 | [MTUC](https://doi.org/10.2905/1ea967e5-bedc-4cf3-a0b0-3851742ee7e2) | 欧盟联合研究中心·GHS-WUP-MTUC R2025A 1.1版 | UC_STATS表。1950至1970五年期回推人口，1975年起有网格边界与建筑覆盖面积，按ID_UC_G0关联 |
 | [PHDB](https://documents1.worldbank.org/curated/en/840141468294661651/pdf/440500WP0BOX321Philippines01PUBLIC1.pdf#page=29) | 世界银行·菲律宾营商环境2008 | PDF第29页，2007年12月开办企业程序、天数、费用占比。马尼拉市和奎松市分列 |

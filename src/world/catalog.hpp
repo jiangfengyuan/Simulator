@@ -115,7 +115,8 @@ std::string sourceName(const Economy& e,int flag);
 std::string provenance(const Economy& e);
 std::string currencyName(int id,Tick now);
 struct Border {
-    int transitHours=0, duty=0, fee=0;
+    int transitHours=0, duty=0, fee=0, agency=0;
+    int charges() const {return duty+fee+agency;}
     Amount rate=1000000; // foreign amount * rate / 1e6 = home amount
 };
 Border border(int home,int target,Tick now,int kind,const Path& path={});

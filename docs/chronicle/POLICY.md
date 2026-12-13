@@ -3612,7 +3612,7 @@
 
 本地开业　社区商店
 
-由符合当地国籍和经营条件的自然人申请本人名下的小商贩执照。限许可范围内的日用品摊售，牌照不得转让、出借或带到其他地区。 [CD79](https://www.droit-afrique.com/upload/doc/rdc/RDC-Ordonnance-loi-1979-21-Reglementation-du-petit-commerce.pdf#page=1) [OHCD](https://www.ohada.org/en/democratic-republic-of-congo/)
+由符合当地国籍和经营条件的自然人申请本人名下的小商贩执照。限许可范围内的日用品摊售，牌照不得转让、出借或带到其他地区。游戏按业主亲自摆摊处理，不增雇、扩建或引资。 [CD79](https://www.droit-afrique.com/upload/doc/rdc/RDC-Ordonnance-loi-1979-21-Reglementation-du-petit-commerce.pdf#page=1) [OHCD](https://www.ohada.org/en/democratic-republic-of-congo/)
 
 <a id="ly-restrict"></a>
 
@@ -3663,6 +3663,126 @@
 本地开业　街区餐馆、上门维修
 
 依当期清单设立获准的餐饮或日用维修企业。申请登记并另办必要许可，不延伸至清单所禁行业和一般进出口。 [CU21](https://www.directoriocubano.com/servicios/gaceta-oficial/2021/ordinaria/94/) [CU21D](https://www.granma.cu/cuba/2021-09-21/con-pleno-apoyo-del-gobierno-arranco-bien-el-proceso-de-ampliacion-de-actores-economicos-21-09-2021-23-09-20) [CU24](https://faolex.fao.org/docs/pdf/cub232604.pdf#page=2)
+
+<a id="agent-prd"></a>
+
+### 经外贸公司对港供货 · agent-prd
+
+1990-01-01 至 1994-07-01 前　3,4,5,14 → 28　有条件
+
+货物出口　零部件加工、批量分销、社区商店
+
+限经审核的普通日用品。内地生产商交具备相应资格的外贸企业收购或代理，香港买方接货。游戏用当地出口和口岸资料构造可行线路，未把每笔交易当成历史实单。 [CN88X](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663220.shtml) [CNAG](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663420.shtml) [CNZJ88](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/198809.pdf#page=26) [GZX89](https://tjj.gz.gov.cn/datav/admin/home/www_nj/2024/directory/15/html/15-01-0.htm) [SZX89](https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html) [HKX89](https://www.censtatd.gov.hk/en/data/stat_report/product/FA100048/att/B79109FB1991XXXXE0100.pdf#page=4) [HKPORT](https://www.customs.gov.hk/hcms/filemanager/en/content_274/Customs_PDF_01_Introduction.pdf#page=11)
+
+<a id="agent-clearing"></a>
+
+### 外贸企业收汇 · agent-clearing
+
+1990-01-01 至 1994-01-01 前　3,4,5,14 → 28　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+对港出口由外贸企业办理收汇、交售和留成，向生产商结付本币。生产商不直接留用外币投资。 [CN88X](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663220.shtml) [FX94](https://www.safe.gov.cn/safe/file/file/20190829/3fee0b44b6ee4c5fb874a2eed0337523.pdf#page=3) [HKFX](https://soas-repository.worktribe.com/OutputFile/415919#page=196)
+
+<a id="agent-mainland"></a>
+
+### 持证外贸代理出口 · agent-mainland
+
+1994-07-01 至 2004-07-01 前　CN → HK　有条件
+
+货物出口　零部件加工、批量分销、社区商店
+
+普通商品由获许可的外贸企业在核定范围内代理出口，签订委托合同。小商号不自动取得自营权。对港进货方须履行申报。 [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) [CNAG](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663420.shtml) [CN99X](https://www.stats.gov.cn/zt_18555/ztfx/xzg50nxlfxbg/202303/t20230301_1920451.html) [HKX00](https://www.censtatd.gov.hk/en/data/stat_report/product/B1010002/att/B10100022003MM11B0300.pdf#page=75) [HKPORT](https://www.customs.gov.hk/hcms/filemanager/en/content_274/Customs_PDF_01_Introduction.pdf#page=11)
+
+<a id="agent-hk"></a>
+
+### 持证外贸代理进口 · agent-hk
+
+1994-07-01 至 2004-07-01 前　HK → CN　有条件
+
+货物出口　零部件加工、批量分销、社区商店
+
+限普通非配额商品，内地进口方委托获许可企业报关，核对进口合同及代理协议，不适用后来的原产地优惠。 [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) [CNAG](https://liuxiangdong.mofcom.gov.cn/article/Nocategory/200912/20091206663420.shtml) [HKX00](https://www.censtatd.gov.hk/en/data/stat_report/product/B1010002/att/B10100022003MM11B0300.pdf#page=75) [HKPORT](https://www.customs.gov.hk/hcms/filemanager/en/content_274/Customs_PDF_01_Introduction.pdf#page=11)
+
+<a id="agent-macao"></a>
+
+### 经澳门供货的委托进口 · agent-macao
+
+1999-12-20 至 2004-07-01 前　MO → CN　有条件
+
+货物出口　零部件加工、批量分销、社区商店
+
+核准的内地代理人查验合同和货物，澳门出口方申报。转口和本地产品分开，不预支优惠。 [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) [MOX00](https://cdn.amcm.gov.mo/uploads/files/research_and_stats/research_and_publication/quarterly_report/issue_no_06/external_trade_cn.pdf#page=5) [MOLAW](https://www.al.gov.mo/zh-hans/basic-law.html)
+
+<a id="agent-to-macao"></a>
+
+### 对澳委托出口 · agent-to-macao
+
+1999-12-20 至 2004-07-01 前　CN → MO　有条件
+
+货物出口　零部件加工、批量分销、社区商店
+
+经有权经营的外贸代理人办理普通货物出口，澳门进口方按当地规则申报。 [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) [MOX00](https://cdn.amcm.gov.mo/uploads/files/research_and_stats/research_and_publication/quarterly_report/issue_no_06/external_trade_cn.pdf#page=5) [MOLAW](https://www.al.gov.mo/zh-hans/basic-law.html)
+
+<a id="agent-bank"></a>
+
+### 银行办理出口结汇 · agent-bank
+
+1994-01-01 至 1996-07-01 前　CN → HK　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+内地外贸企业按当期规定调回收入并向指定银行办理结汇。按本币向国内委托方结算。 [FX94](https://www.safe.gov.cn/safe/file/file/20190829/3fee0b44b6ee4c5fb874a2eed0337523.pdf#page=3) [FX94D](https://www.safe.gov.cn/heilongjiang/file/file/20190426/2755d0513d4e4501a957cc89b55dae32.pdf#page=1) [HKFX](https://soas-repository.worktribe.com/OutputFile/415919#page=196)
+
+<a id="agent-payment"></a>
+
+### 凭证办理进口用汇 · agent-payment
+
+1994-07-01 至 1996-07-01 前　HK → CN　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+限具备报关和交易材料的普通商品进口，外贸经营者通过指定银行按当期要求购付汇。 [CN94L](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/zfgb/199411.pdf#page=1) [FX94](https://www.safe.gov.cn/safe/file/file/20190829/3fee0b44b6ee4c5fb874a2eed0337523.pdf#page=3) [HKFX](https://soas-repository.worktribe.com/OutputFile/415919#page=196)
+
+<a id="agent-document"></a>
+
+### 进出口凭证审核 · agent-document
+
+1996-07-01 至 1996-12-01 前　CN,HK → CN,HK　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+银行验看有效单据、合同及相应代理协议后办理结售汇或付汇。 [CNFX](https://www.safe.gov.cn/safe/1996/0620/5311.html) [FX96D](https://policy.mofcom.gov.cn/claw/clawContent.shtml?id=97779) [HKFX](https://soas-repository.worktribe.com/OutputFile/415919#page=196)
+
+<a id="agent-convert"></a>
+
+### 真实货款结算 · agent-convert
+
+1996-12-01 至 2004-07-01 前　CN,HK → CN,HK　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+有合法合同、代理和运输凭证的经常项目货款经银行结算。不能凭此转出投资款或利润。 [CNFX](https://www.safe.gov.cn/safe/1996/0620/5311.html) [FX96A](https://www.safe.gov.cn/internet_app/search?COLLCC=510946194&order=releasetime&p=8911) [HKFX](https://soas-repository.worktribe.com/OutputFile/415919#page=196)
+
+<a id="agent-mo-bank"></a>
+
+### 对澳付汇凭证 · agent-mo-bank
+
+1999-12-20 至 2004-07-01 前　MO → CN　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+进口代理人据实提供合同与单证，准予支付澳门供应商货款。 [CNFX](https://www.safe.gov.cn/safe/1996/0620/5311.html) [FX96A](https://www.safe.gov.cn/internet_app/search?COLLCC=510946194&order=releasetime&p=8911) [MOFX](https://bo.dsaj.gov.mo/bo/i/89/47/declei80_cn.asp?printer=1) [MOLAW](https://www.al.gov.mo/zh-hans/basic-law.html)
+
+<a id="agent-mo-settle"></a>
+
+### 对澳收汇凭证 · agent-mo-settle
+
+1999-12-20 至 2004-07-01 前　CN → MO　有条件
+
+贸易结算　零部件加工、批量分销、社区商店
+
+提供报关和委托资料，银行审核真实出口收入。 [CNFX](https://www.safe.gov.cn/safe/1996/0620/5311.html) [FX96A](https://www.safe.gov.cn/internet_app/search?COLLCC=510946194&order=releasetime&p=8911) [MOFX](https://bo.dsaj.gov.mo/bo/i/89/47/declei80_cn.asp?printer=1) [MOLAW](https://www.al.gov.mo/zh-hans/basic-law.html)
 
 <a id="dealers-us-265"></a>
 

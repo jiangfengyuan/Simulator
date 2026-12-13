@@ -153,6 +153,21 @@ std::string decisionMessage(const World& w) {
     if(closingOnly(w)) return "已停止独立经营。仅能清理原有合同和债权债务、查看账册或另选开局。";
     return {};
 }
+OperatingLimits operatingLimits(const World& w,const Unit& u) {
+    OperatingLimits limits;
+    if(u.entry!=Establishment::Local) return limits;
+    const std::string rule=evaluate(u.city,u.city,w.now,u.kind,Action::Local).id;
+    const bool individual=rule=="cn-individual" || rule=="cn-gz-resume";
+    if(rule=="cd-patente") limits.maxStaff=1;
+    else if(individual || (rule=="cn-1987" && w.now<at(2000))) limits.maxStaff=3;
+    if(limits.ownerOnly() || individual || rule=="cu-family" ||
+       (rule=="cn-1987" && w.now<at(1994,7,1))) limits.shares=false;
+    return limits;
+}
+bool canIssueShares(const World& w,const Unit& u) {
+    // A sale dilutes the entire business, even when requested through a branch.
+    return operatingLimits(w,u).shares && (u.id==w.primary || operatingLimits(w,mainSite(w)).shares);
+}
 std::string operationBlock(const World& w,const Unit& u) {
     if(!trading(u)) return std::string(standingName(u.standing))+" · "+u.ruling;
     if(u.tradeReview) return u.ruling;
@@ -293,11 +308,14 @@ void checkAction(const World& w,const Command& c,const Unit& u) {
         return;
     }
     if(!settlement(c.op) && c.op!=Op::Partner) need(operationBlock(w,u));
-    if(c.op==Op::Hire && u.entry==Establishment::Local) {
-        const std::string rule=evaluate(u.city,u.city,w.now,u.kind,Action::Local).id;
-        if(rule=="cn-individual" || rule=="cn-gz-resume" ||
-           (rule=="cn-1987" && w.now<at(2000)))
-            require(u.staff<3,"此处按业主和至多两名帮手模拟，不将学徒视作正式雇员。[CN81,CN87]");
+    if(c.op==Op::Investor)
+        require(canIssueShares(w,u),"当前经营形式不支持出让股权。可先回款或查看经营借款。");
+    if(c.op==Op::Hire || c.op==Op::Equipment || (c.op==Op::Delegate && c.value)) {
+        const auto limits=operatingLimits(w,u);
+        require(!limits.ownerOnly(),"小商贩执照属于本人，业主须亲自摆摊，不可招聘、授权或扩建。[CD79]");
+        if(c.op==Op::Hire)
+            require(u.staff<limits.maxStaff,limits.maxStaff==3?
+                    "此处按业主和至多两名帮手模拟，不将学徒视作正式雇员。[CN81,CN87]":"单个网点已达到 40 人");
     }
 }
 std::string respond(World& w,const Command& c) {

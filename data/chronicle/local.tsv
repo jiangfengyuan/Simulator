@@ -2479,3 +2479,7 @@ city	date	type	fact	routes	sources
 316	2004-10-01	p	家庭餐馆等部分自雇行业暂停发放新许可		CU04
 316	2010-10-25	e	新一轮自雇规定公开，家庭餐馆和日用维修列入申请范围	food,repair	CU10,CU10D
 316	2021-09-20	p	中小微企业新规开始适用，首日已有申请		CU21,CU21D
+3	1989	e	商品进出口35.32亿美元，其中进口17.62亿、出口17.70亿	wholesale,freight	GZX89
+4	1989	i	自行生产的产品占全市出口总值63.1%，不能把转口规模全部算成本地生产	factory,freight	SZX89
+28	1989	e	未扣外发加工时，来自内地的进口占本港商品进口约35%	wholesale,freight	HKX89
+28	1990	e	同一统计口径下内地占本港商品进口约37%	wholesale,freight	HKX89

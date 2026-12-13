@@ -209,6 +209,7 @@ std::string milestone(const World& w) {
     }
     if(highBarrier(mainSite(w).kind) && !mainSite(w).specialistDone)
         return "先亲自办一笔专营业务，再交给团队";
+    if(operatingLimits(w,mainSite(w)).ownerOnly()) return "业主亲自经营，按客流调整进货量与售价";
     if(mainSite(w).staff<2) return "招聘同事，分配一线工作";
     if(w.book.equity()<2*w.initial) return "积累净资产，向初始资本的两倍前进";
     return "在目标城市设立第二个网点";

@@ -620,6 +620,7 @@ void WorldDesk::jobs() {
 void WorldDesk::people() {
     const auto& data=w();
     const auto& unit=u();
+    const auto limits=world::operatingLimits(data,unit);
     const auto& route=world::route(unit.kind);
     const auto m=world::localMarket(data,unit);
     const auto q=world::quote(data,selected);
@@ -633,21 +634,22 @@ void WorldDesk::people() {
     metric("工位占用",to_string(q.used)+" / "+to_string(q.capacity),L+2*cell,y+58,cell-10);
     a.valueLine("每人每日工资",money(m.wage),L,y+142,B);
     a.valueLine("今日应付工资（含已排加班）",money(world::payroll(data,unit)),L,y+176,B,Teal,true);
-    act("招聘",L,y+205,cell-6,42,Op::Hire,0,0,0,Style::Primary);
+    act(limits.maxStaff==3 && unit.staff>=3?"人数已满":"招聘",L,y+205,cell-6,42,Op::Hire,0,0,0,Style::Primary,unit.staff>=limits.maxStaff);
     act("培训",L+cell,y+205,cell-6,42,Op::Train);
     act("裁减岗位",L+cell*2,y+205,cell-6,42,Op::Release,0,0,0,Style::Danger,unit.staff==1);
     act(unit.shift?"恢复正常工时":"加班  +25% 日薪",L,y+263,B*.46f-4,41,Op::Shift,1-unit.shift);
     if(unit.kind==world::Mine) {
         act("勘探 120 吨",L+B*.46f+4,y+263,B*.27f-6,41,Op::Equipment,0,0,0,Style::Plain,!unit.licensed);
         act("增加采掘线",L+B*.73f+4,y+263,B*.27f-4,41,Op::MineLine,0,0,0,Style::Plain,!unit.licensed);
-    } else act(route.lever,L+B*.46f+4,y+263,B*.54f-4,41,Op::Equipment);
+    } else act(route.lever,L+B*.46f+4,y+263,B*.54f-4,41,Op::Equipment,0,0,0,Style::Plain,limits.ownerOnly());
     label("设备等级 "+to_string(unit.equipment)+(unit.kind==world::Mine?"   /   剩余矿藏 "+to_string(unit.resource):"   /   "+string(route.risk)),
           L,y+339,B,14,Muted);
     label("日常设备与场地开支 "+money(m.rent+world::siteOverhead(data,unit))+"，设备另计折旧。",L,y+370,B,14,Muted);
     a.panel(right,y,left,399);
     a.title("本店授权",R,y+29,B,Icon::Hand);
-    const bool valid=unit.staff>=2 && unit.delivered>0 && (!world::highBarrier(unit.kind) || q.starter || unit.specialistDone);
-    label(!unit.delivered?"先亲自完成一笔业务。":unit.staff<2?"再招聘一名员工即可授权。":
+    const bool valid=!limits.ownerOnly() && unit.staff>=2 && unit.delivered>0 && (!world::highBarrier(unit.kind) || q.starter || unit.specialistDone);
+    label(limits.ownerOnly()?"执照限本人摆摊，不可招聘、授权或扩建。":
+          !unit.delivered?"先亲自完成一笔业务。":unit.staff<2?"再招聘一名员工即可授权。":
           !valid?"取得资格后，请先亲自完成一笔专营业务。":"授权后按营业时间处理正贡献业务，超出预算会暂停。",R,y+70,B,14,valid?Teal:Brass);
     const char* duties[]={"采购","接洽客户","开工交付","逾期催收"};
     for(int i=0;i<4;++i) {

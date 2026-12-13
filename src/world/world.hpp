@@ -204,6 +204,11 @@ struct Quote {
     Amount commitment=0;
     std::string feedback;
 };
+struct OperatingLimits {
+    int maxStaff=40;
+    bool shares=true;
+    bool ownerOnly() const {return maxStaff==1;}
+};
 struct Permit {
     Amount capital=0, cost=0;
     int staff=0, skill=0, credit=0, completed=0;
@@ -257,6 +262,8 @@ bool closingOnly(const World& w);
 bool canArrange(const World& w,const Unit& u);
 std::vector<std::string> arrangementStatement(const World& w,const Unit& u);
 std::string decisionMessage(const World& w);
+OperatingLimits operatingLimits(const World& w,const Unit& u);
+bool canIssueShares(const World& w,const Unit& u);
 std::string operationBlock(const World& w,const Unit& u);
 // Evaluate the original counterparty, not the unit's next trading partner.
 std::string contractBlock(const World& w,const Job& j);

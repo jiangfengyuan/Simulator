@@ -95,7 +95,7 @@ Amount entryQuote(const World& w,int target,int kind) {
 }
 Amount investmentQuote(const World& w,int siteId,int share) {
     auto* u=site(w,siteId);
-    if(!u || share<=0 || share>49) return 0;
+    if(!u || share<=0 || share>49 || !canIssueShares(w,*u)) return 0;
     const Amount days=std::max<Amount>(30,(w.now-w.foundedAt)/Day+1);
     const Amount profit=std::max<Amount>(0,operatingProfit(w)-w.book.get(Receivables));
     const Amount forward=ratio(profit,120,days);

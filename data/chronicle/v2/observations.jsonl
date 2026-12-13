@@ -48,6 +48,7 @@
 {"when":19541001,"date":"1954-10-01","axis":"econ","description":"南方大厦重建后开业","type":"e","city":3,"refs":["GZ18"],"routes":[],"scope":"city"}
 {"when":19580101,"date":"1957","axis":"econ","description":"首届中国出口商品交易会举行","type":"e","city":3,"refs":["P3"],"routes":["wholesale"],"scope":"city"}
 {"when":19800101,"date":"1979","axis":"econ","description":"广州恢复个体工商户登记实践","type":"e","city":3,"refs":["GZOWN"],"routes":[],"scope":"city"}
+{"when":19900101,"date":"1989","axis":"econ","description":"商品进出口35.32亿美元，其中进口17.62亿、出口17.70亿","type":"e","city":3,"refs":["GZX89"],"routes":["wholesale","freight"],"scope":"city"}
 {"when":19940101,"date":"1993","axis":"politics","description":"市级政策确认个体私营经济地位","type":"p","city":3,"refs":["GZOWN"],"routes":[],"scope":"city"}
 {"when":19980101,"date":"1997","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":3,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":20090101,"date":"2008","axis":"econ","description":"第二次经济普查登记私营企业102470家","type":"e","city":3,"refs":["GZ08"],"routes":[],"scope":"city"}
@@ -59,6 +60,7 @@
 {"when":19510501,"date":"1951-04","axis":"econ","description":"镇工商联筹组，涉及商户八百余间、从业人员四千余人，含百货与饮食","type":"e","city":4,"refs":["SZ51"],"routes":["retail","food"],"scope":"city"}
 {"when":19790101,"date":"1978-12","axis":"econ","description":"宝安上屋怡高电业厂开展来料加工","type":"i","city":4,"refs":["SZFACT"],"routes":["factory"],"scope":"city"}
 {"when":19820101,"date":"1981","axis":"econ","description":"正大康地落地深圳","type":"i","city":4,"refs":["SZFACT"],"routes":["factory"],"scope":"city"}
+{"when":19900101,"date":"1989","axis":"econ","description":"自行生产的产品占全市出口总值63.1%，不能把转口规模全部算成本地生产","type":"i","city":4,"refs":["SZX89"],"routes":["factory","freight"],"scope":"city"}
 {"when":19910101,"date":"1990-12","axis":"econ","description":"深圳证券交易所开始试营业","type":"f","city":4,"refs":["P4"],"routes":["bank","broker","fund"],"scope":"city"}
 {"when":20050101,"date":"2004","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":4,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":20150501,"date":"2015-04","axis":"econ","description":"前海蛇口片区纳入广东自贸试验区","type":"e","city":4,"refs":["P4"],"routes":[],"scope":"city"}
@@ -291,6 +293,8 @@
 {"when":19680101,"date":"1967","axis":"econ","description":"统计部门单列注册纺织工厂和生产设备","type":"i","city":28,"refs":["HKMFG"],"routes":[],"scope":"city"}
 {"when":19800101,"date":"1979","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":28,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":19800101,"date":"1979","axis":"tech","description":"跨境直通列车服务恢复","type":"t","city":28,"refs":["P28"],"routes":[],"scope":"city"}
+{"when":19900101,"date":"1989","axis":"econ","description":"未扣外发加工时，来自内地的进口占本港商品进口约35%","type":"e","city":28,"refs":["HKX89"],"routes":["wholesale","freight"],"scope":"city"}
+{"when":19910101,"date":"1990","axis":"econ","description":"同一统计口径下内地占本港商品进口约37%","type":"e","city":28,"refs":["HKX89"],"routes":["wholesale","freight"],"scope":"city"}
 {"when":19970701,"date":"1997-07-01","axis":"politics","description":"香港特别行政区成立，保留单独关税区","type":"p","city":28,"refs":["HK97","HKLAW"],"routes":[],"scope":"city"}
 {"when":18470305,"date":"1847-03-05","axis":"culture","description":"市政厅决定设立公共学校","type":"u","city":29,"refs":["MOED"],"routes":[],"scope":"city"}
 {"when":18650101,"date":"1864","axis":"politics","description":"葡方进一步占据路环","type":"p","city":29,"refs":["P29"],"routes":[],"scope":"city"}
