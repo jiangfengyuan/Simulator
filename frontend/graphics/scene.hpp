@@ -17,7 +17,29 @@ struct Technique {
     int upscale=0;
     bool guided=false;
     bool operator!=(const Technique& b) const;
+    bool sameSize(const Technique& b) const {
+        return width==b.width && height==b.height && outW==b.outW && outH==b.outH;
+    }
+    bool sameMetalTargets(const Technique& b) const {
+        return sameSize(b) && filter==b.filter && (light>1)==(b.light>1);
+    }
+    // Raw colour, depth, motion, visibility, both output histories and,
+    // when enabled, three RGBA16F and one R16F guides for ray reconstruction.
+    std::uint64_t targetBytes() const {
+        return std::uint64_t(outW)*outH*16+std::uint64_t(width)*height*(guided?50:24);
+    }
 };
+inline std::uint64_t geometryAllowance(const GraphicsCapabilities& caps) {
+    if(caps.memoryMiB>0 && caps.usedMiB>.78f*caps.memoryMiB) return 0;
+    return caps.memoryMiB>=7500?192ull<<20:64ull<<20;
+}
+inline bool canKeepSurfaces(const GraphicsCapabilities& caps,const Technique& active,const Technique& requested) {
+    // Never retain an oversized previous viewport when the player downsizes.
+    // Leave room for the swapchain, vendor contexts and in-flight uploads.
+    const auto largest=std::max(active.targetBytes(),requested.targetBytes());
+    return caps.memoryMiB>=4800 && caps.usedMiB>=0 && caps.usedMiB<caps.memoryMiB*.72f &&
+           largest<(448ull<<20) && caps.usedMiB+float(requested.targetBytes())/1048576.f<caps.memoryMiB*.8f;
+}
 class Scene {
 public:
     Uniforms u{};

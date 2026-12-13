@@ -197,9 +197,14 @@ struct Direct final : Device {
     struct Surfaces {
         Resource depth,raw,motion,visibility,history[2],guides[4];
         Technique shape;
+        void retire(Flight& slot) {
+            auto keep=[&](Resource& r){if(r) slot.retained.push_back(std::move(r));};
+            keep(depth);keep(raw);keep(motion);keep(visibility);
+            for(auto& r:history) keep(r);
+            for(auto& r:guides) keep(r);
+        }
         bool matches(const Technique& m) const {
-            return depth && m.width==shape.width && m.height==shape.height &&
-                m.outW==shape.outW && m.outH==shape.outH && m.guided==shape.guided;
+            return depth && m.sameSize(shape) && m.guided==shape.guided;
         }
     } spare;
     Technique allocated;
@@ -517,13 +522,10 @@ void Direct::resize(int w,int h) {
 bool Direct::sceneTargets() {
     const auto& m=scene.mode;
     auto& slot=flight[current];
-    const bool reshape=!depth || allocated.width!=m.width || allocated.height!=m.height ||
-        allocated.outW!=m.outW || allocated.outH!=m.outH || allocated.guided!=m.guided;
+    const bool reshape=!depth || !allocated.sameSize(m) || allocated.guided!=m.guided;
     const bool configure=reshape || allocated.filter!=m.filter || allocated.upscale!=m.upscale;
     const auto& caps=meter->caps;
-    const bool cache=caps.memoryMiB>=4800 && caps.usedMiB<caps.memoryMiB*.72f &&
-        // Include both RGBA16 histories, motion, visibility, depth, raw and RR guides.
-        (UINT64(m.outW)*m.outH*16+UINT64(m.width)*m.height*(m.guided?50:24))<(448ull<<20);
+    const bool cache=canKeepSurfaces(caps,allocated,m);
     if(configure && (m.filter!=1 || allocated.filter!=1 || clean)) {
         // Third-party contexts may retain views outside our command queue.
         drain();vendor.release(false);
@@ -537,11 +539,7 @@ bool Direct::sceneTargets() {
         // both without reusing their temporal histories after a camera cut.
         Surfaces next;
         if(cache && spare.matches(m)) next=std::move(spare);
-        else {
-            keep(spare.depth);keep(spare.raw);keep(spare.motion);keep(spare.visibility);
-            for(auto& r:spare.history) keep(r);
-            for(auto& r:spare.guides) keep(r);
-        }
+        else spare.retire(slot);
         if(cache) {
             spare.shape=allocated;spare.depth=std::move(depth);spare.raw=std::move(raw);
             spare.motion=std::move(motion);spare.visibility=std::move(visibility);
@@ -612,6 +610,13 @@ void Direct::begin(Frame& f,Telemetry& t) {
             t.caps.usedMiB=mem.CurrentUsage/1048576.f;t.caps.memoryMiB=mem.Budget/1048576.f;
         }
     }
+    if(!geometryAllowance(t.caps)) {
+        // Everything in these caches was queued before this slot. Keep the
+        // resources alive through its fence, even without a scene change.
+        for(auto& g:recent) g.retire(slot);
+        recent.clear();
+        spare.retire(slot);
+    }
     beforeInput(); // Offscreen captures and validation have no event loop.
     begun=false;
     scene.plan(f,t);
@@ -651,8 +656,7 @@ void Direct::uploadMesh(Flight& slot) {
     if(geometry.key) recent.push_front(std::move(geometry));
     geometry=std::move(next);
     const auto& caps=meter->caps;
-    const auto budget=(caps.memoryMiB>0 && caps.usedMiB>.78f*caps.memoryMiB)?0ull:
-        caps.memoryMiB>=7500?192ull<<20:64ull<<20;
+    const auto budget=geometryAllowance(caps);
     UINT64 total=0;
     for(const auto& entry:recent) total+=entry.bytes();
     while(total>budget || recent.size()>7) {

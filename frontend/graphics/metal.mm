@@ -42,25 +42,42 @@ struct AppleView {
     SDL_MetalView view=nullptr;
     ~AppleView() { if(view) SDL_Metal_DestroyView(view); }
 };
+// Strong references are released on eviction. Normal command buffers retain
+// the resources they reference until the last use on this serial queue.
+struct MetalGeometry {
+    std::uint64_t key=0;
+    Buf world=nil,ids=nil,starts=nil,topScratch=nil;
+    id<MTLAccelerationStructure> acceleration=nil;
+    NSMutableArray<id<MTLAccelerationStructure>>* parts=nil;
+    float actorTime=-1;
+    std::uint64_t bytes() const {
+        std::uint64_t total=world.allocatedSize+ids.allocatedSize+starts.allocatedSize+
+                            topScratch.allocatedSize+acceleration.allocatedSize;
+        for(id<MTLAccelerationStructure> part in parts) total+=part.allocatedSize;
+        return total;
+    }
+};
+struct MetalSurfaces {
+    Technique shape;
+    // Keep the macOS 13 protocol inside availability guards.
+    id temporal=nil;
+    Tex raw=nil,motion=nil,depth=nil,visibility=nil,history[2]={nil,nil};
+    bool matches(const Technique& m) const {return depth && shape.sameMetalTargets(m);}
+};
 struct Metal final : Device {
     AppleView host;
     CAMetalLayer* layer=nil;
     id<MTLDevice> gpu=nil;
     id<MTLCommandQueue> queue=nil;
     id<MTLDepthStencilState> depthTest=nil;
-    id<MTLAccelerationStructure> acceleration=nil;
-    NSMutableArray<id<MTLAccelerationStructure>>* parts=nil;
-    Buf starts=nil,topScratch=nil;
-    float actorTime=-1;
+    MetalGeometry model;
+    std::deque<MetalGeometry> recent;
+    MetalSurfaces active,spare;
+    Technique failedScale;
     void bindRays(Pass);
-    // Store as a strong object on macOS 11/12. Only use the MetalFX protocol
-    // inside the macOS 13 availability checks.
-    id temporal=nil;
     Pipe hud=nil,shadow=nil,buildings=nil,trace=nil,visible=nil,primary=nil,resolve=nil,finalPass=nil;
-    Buf world=nil,ids=nil;
     std::weak_ptr<Comparison> lastProof;
-    Tex proof=nil,visibility=nil;
-    Tex glyph=nil,shadows=nil,raw=nil,motion=nil,depth=nil,history[2]={nil,nil};
+    Tex proof=nil,glyph=nil,shadows=nil;
     Slot frames[3];
     unsigned next=0;
     Scene scene;
@@ -183,9 +200,27 @@ Metal::Metal(SDL_Window* window,Telemetry& meter) {
 
 void Metal::targets(Telemetry& t) {
     auto& m=scene.mode;
+    if(!geometryAllowance(t.caps)) {recent.clear();spare={};}
+    if(!shadows || int(shadows.width)!=m.shadow)
+        shadows=texture(zformat,m.shadow,m.shadow);
+    // A scaler can reject an individual size. Keep other sizes and the
+    // player's requested filter intact and retry after a resolution change.
+    auto fallback=[&] {
+        scene.resolved.filter=m.filter=1;
+        scene.resolved.upscale=m.upscale=5;
+        m.width=m.outW;m.height=m.outH;
+        t.notes+="MetalFX 无法建立本次输出尺寸，已回退到原生时域抗锯齿。";
+    };
+    if(m.filter==5 && m.sameSize(failedScale)) fallback();
+    else failedScale={};
+    if(active.matches(m)) return;
+    const bool retain=canKeepSurfaces(t.caps,active.shape,m);
+    if(retain && spare.matches(m)) {std::swap(active,spare);return;}
+    if(retain) spare=std::move(active);
+    else spare={};
+    active={};
     MTLTextureUsage in=MTLTextureUsageUnknown,z=in,mv=in,out=in;
     if(@available(macOS 13.0,*)) {
-        temporal=nil;
         if(m.filter==5) {
             auto d=[MTLFXTemporalScalerDescriptor new];
             d.inputWidth=m.width;d.inputHeight=m.height;
@@ -194,36 +229,51 @@ void Metal::targets(Telemetry& t) {
             d.motionTextureFormat=velocity;d.outputTextureFormat=hdrColour;
             d.autoExposureEnabled=YES;
             id<MTLFXTemporalScaler> scaler=[d newTemporalScalerWithDevice:gpu];
-            temporal=scaler;
+            active.temporal=scaler;
             if(scaler) {
                 in=scaler.colorTextureUsage;z=scaler.depthTextureUsage;
                 mv=scaler.motionTextureUsage;out=scaler.outputTextureUsage;
             } else {
-                // Do not continue showing a MetalFX label on the local TAA path.
-                t.caps.filters[5]=false;m.filter=1;
-                t.notes="MetalFX 无法建立本次输出尺寸，已回退到本地时域重建。";
+                failedScale=m;
+                fallback();
+                if(spare.matches(m)) {std::swap(active,spare);return;}
             }
         }
     }
-    if(!shadows || int(shadows.width)!=m.shadow)
-        shadows=texture(zformat,m.shadow,m.shadow);
-    raw=texture(hdrColour,m.width,m.height,in);
-    motion=texture(velocity,m.width,m.height,mv);
-    depth=texture(zformat,m.width,m.height,z);
+    active.shape=m;
+    active.raw=texture(hdrColour,m.width,m.height,in);
+    active.motion=texture(velocity,m.width,m.height,mv);
+    active.depth=texture(zformat,m.width,m.height,z);
     // resolvePS reads triangle identifiers only in full-path mode. Supply
     // a valid one-texel binding for the raster-only Metal library as well.
-    visibility=texture(MTLPixelFormatRG32Uint,m.light>1?m.width:1,m.light>1?m.height:1);
-    history[0]=texture(hdrColour,m.outW,m.outH,out);
-    history[1]=texture(hdrColour,m.outW,m.outH,out);
+    active.visibility=texture(MTLPixelFormatRG32Uint,m.light>1?m.width:1,m.light>1?m.height:1);
+    active.history[0]=texture(hdrColour,m.outW,m.outH,out);
+    // The MetalFX context owns its temporal data. A single output suffices
+    // because composition and the next resolve execute on the same queue.
+    active.history[1]=active.temporal?active.history[0]:texture(hdrColour,m.outW,m.outH,out);
 }
 void Metal::geometry(Cmd cmd,Telemetry& t) {
     const auto& mesh=scene.mesh;
-    if(scene.changed) {
-        // Queued commands retain old model buffers and their acceleration structures.
-        world=nil;ids=nil;acceleration=nil;parts=nil;starts=nil;topScratch=nil;
-        uploadBytes(world,mesh.vertices.data(),mesh.vertices.size()*sizeof(Vertex));
-        uploadBytes(ids,mesh.indices.data(),mesh.indices.size()*sizeof(uint));
+    if(model.key!=mesh.key) {
+        const auto hit=std::find_if(recent.begin(),recent.end(),[&](const MetalGeometry& g){return g.key==mesh.key;});
+        MetalGeometry nextModel;
+        if(hit!=recent.end()) {nextModel=std::move(*hit);recent.erase(hit);}
+        if(model.key) recent.push_front(std::move(model));
+        model=std::move(nextModel);
+        const auto budget=geometryAllowance(t.caps);
+        std::uint64_t total=0;
+        for(const auto& entry:recent) total+=entry.bytes();
+        while(total>budget || recent.size()>7) {total-=recent.back().bytes();recent.pop_back();}
     }
+    if(!model.world) {
+        model.key=mesh.key;
+        uploadBytes(model.world,mesh.vertices.data(),mesh.vertices.size()*sizeof(Vertex));
+        uploadBytes(model.ids,mesh.indices.data(),mesh.indices.size()*sizeof(uint));
+    }
+    auto& acceleration=model.acceleration;
+    auto& actorTime=model.actorTime;
+    auto& parts=model.parts;
+    auto& topScratch=model.topScratch;
     if(scene.mode.light<=1 || (acceleration && (mesh.moving.empty() || actorTime==scene.u.world.x))) return;
     if(@available(macOS 12.0,*)) {
         const NSUInteger count=1+mesh.moving.size();
@@ -236,8 +286,8 @@ void Metal::geometry(Cmd cmd,Telemetry& t) {
                 const auto first=i?mesh.moving[i-1].first:0;
                 offsets[i]=first/3;
                 auto triangle=[MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
-                triangle.vertexBuffer=world;triangle.vertexStride=sizeof(Vertex);
-                triangle.indexBuffer=ids;triangle.indexType=MTLIndexTypeUInt32;
+                triangle.vertexBuffer=model.world;triangle.vertexStride=sizeof(Vertex);
+                triangle.indexBuffer=model.ids;triangle.indexType=MTLIndexTypeUInt32;
                 triangle.indexBufferOffset=first*sizeof(uint);
                 triangle.triangleCount=(i?mesh.moving[i-1].count:mesh.staticIndices)/3;
                 triangle.opaque=YES;
@@ -252,7 +302,7 @@ void Metal::geometry(Cmd cmd,Telemetry& t) {
                 [parts addObject:part];
             }
             [encoder endEncoding];
-            uploadBytes(starts,offsets.data(),offsets.size()*sizeof(uint));
+            uploadBytes(model.starts,offsets.data(),offsets.size()*sizeof(uint));
         }
         if(parts.count==count) {
             std::vector<MTLAccelerationStructureInstanceDescriptor> transforms(count);
@@ -289,7 +339,9 @@ void Metal::geometry(Cmd cmd,Telemetry& t) {
             }
         }
     }
-    acceleration=nil;parts=nil;t.caps.ray=t.caps.fullPath=false;
+    acceleration=nil;parts=nil;topScratch=nil;model.starts=nil;
+    recent.clear();spare={};
+    t.caps.ray=t.caps.fullPath=false;
     scene.mode.light=t.lightingMode=1;scene.u.quality.z=1;
     scene.resolved.fullPath=0;scene.u.samples.w=0;
     t.notes="无法分配光线追踪结构，本次运行使用常规光照。";
@@ -297,21 +349,21 @@ void Metal::geometry(Cmd cmd,Telemetry& t) {
 void Metal::bindRays(Pass e) {
     if(@available(macOS 12.0,*)) {
         // Indirectly referenced geometry must be kept resident for tracing.
-        for(id<MTLAccelerationStructure> part in parts)
+        for(id<MTLAccelerationStructure> part in model.parts)
             [e useResource:part usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
-        [e setFragmentAccelerationStructure:acceleration atBufferIndex:2];
-        [e setFragmentBuffer:world offset:0 atIndex:3];
-        [e setFragmentBuffer:ids offset:0 atIndex:4];
-        [e setFragmentBuffer:starts offset:0 atIndex:5];
+        [e setFragmentAccelerationStructure:model.acceleration atBufferIndex:2];
+        [e setFragmentBuffer:model.world offset:0 atIndex:3];
+        [e setFragmentBuffer:model.ids offset:0 atIndex:4];
+        [e setFragmentBuffer:model.starts offset:0 atIndex:5];
     }
 }
 void Metal::triangles(Pass e,Pipe pipe,Telemetry& t) {
     [e setRenderPipelineState:pipe];
     [e setDepthStencilState:depthTest];
-    [e setVertexBuffer:world offset:0 atIndex:0];
+    [e setVertexBuffer:model.world offset:0 atIndex:0];
     [e setVertexBytes:&scene.u length:sizeof(Uniforms) atIndex:1];
     [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:scene.mesh.indices.size()
-                   indexType:MTLIndexTypeUInt32 indexBuffer:ids indexBufferOffset:0];
+                   indexType:MTLIndexTypeUInt32 indexBuffer:model.ids indexBufferOffset:0];
     [e endEncoding];++t.draws;
 }
 void setDepth(MTLRenderPassDescriptor* pass,Tex d) {
@@ -324,7 +376,11 @@ void setTarget(MTLRenderPassDescriptor* pass,int index,Tex target,MTLClearColor 
     a.texture=target;a.loadAction=MTLLoadActionClear;a.clearColor=clear;a.storeAction=MTLStoreActionStore;
 }
 void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
-    if(scene.reallocate) targets(t);
+    const auto& depth=active.depth;
+    const auto& visibility=active.visibility;
+    const auto& motion=active.motion;
+    const auto& raw=active.raw;
+    const auto& history=active.history;
     geometry(cmd,t);
     scene.report(f,t);
     const auto& u=scene.u;
@@ -365,7 +421,7 @@ void Metal::drawModel(Cmd cmd,const Frame& f,Telemetry& t) {
     } else triangles(e,buildings,t);
     Tex current=history[scene.counter&1];
     if(@available(macOS 13.0,*)) {
-        id<MTLFXTemporalScaler> scaler=temporal;
+        id<MTLFXTemporalScaler> scaler=active.temporal;
         if(scaler) {
             scaler.colorTexture=raw;scaler.motionTexture=motion;scaler.depthTexture=depth;
             scaler.outputTexture=current;
@@ -437,8 +493,8 @@ void Metal::compose(Slot& slot,Cmd cmd,Tex dst,const Frame& f,Telemetry& t) {
             const MTLViewport vp={double(r.x),double(r.y),double(r.w),double(r.h),0,1};
             [e setViewport:vp];
             [e setRenderPipelineState:finalPass];
-            [e setFragmentTexture:history[scene.counter&1] atIndex:6];
-            [e setFragmentTexture:motion atIndex:4];
+            [e setFragmentTexture:active.history[scene.counter&1] atIndex:6];
+            [e setFragmentTexture:active.motion atIndex:4];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e setViewport:full];
         } else {
@@ -463,6 +519,9 @@ SDL_Surface* Metal::render(Frame& f,Telemetry& t,bool capture) {
             layer.drawableSize=CGSizeMake(f.outW,f.outH);
         if(layer.displaySyncEnabled!=BOOL(f.options.vsync)) layer.displaySyncEnabled=f.options.vsync;
         scene.plan(f,t);
+        // Finalize input dimensions before computing jitter or deciding
+        // whether a viewport change invalidates the previous history.
+        if(scene.active) targets(t);
         scene.prepare(f,t);
         id<CAMetalDrawable> drawable=[layer nextDrawable];
         if(!drawable || int(drawable.texture.width)!=f.outW || int(drawable.texture.height)!=f.outH) {

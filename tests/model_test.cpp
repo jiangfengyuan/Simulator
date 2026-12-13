@@ -22,6 +22,32 @@ int main() {
     f.view.area={0,75,895,520};f.view.clip=f.view.area;f.view.week=1;
     Telemetry t;
     Scene s;
+    {
+        Technique a;
+        a.outW=a.width=2690;a.outH=a.height=1821;
+        a.light=2;a.filter=5;
+        auto b=a;
+        b.light=3;b.shadow=4096;
+        assert(a!=b && a.sameMetalTargets(b));
+        b.light=1;
+        assert(!a.sameMetalTargets(b));
+        b.light=2;b.filter=1;
+        assert(!a.sameMetalTargets(b));
+        b=a;b.width=b.outW=3840;
+        assert(!a.sameSize(b) && !a.sameMetalTargets(b));
+        assert(b.targetBytes()==3840ull*1821*40);
+        GraphicsCapabilities mac;
+        mac.memoryMiB=5200;mac.usedMiB=805;
+        assert(canKeepSurfaces(mac,a,b) && geometryAllowance(mac)==(64ull<<20));
+        mac.memoryMiB=14000;
+        assert(geometryAllowance(mac)==(192ull<<20));
+        b.guided=true;b.outH=b.height=2160;
+        assert(!canKeepSurfaces(mac,a,b) && !canKeepSurfaces(mac,b,a));
+        mac.usedMiB=11500;
+        assert(!canKeepSurfaces(mac,a,a) && !geometryAllowance(mac));
+        mac.usedMiB=-1;
+        assert(!canKeepSurfaces(mac,a,a));
+    }
     auto check=[&](int count) {
         s.plan(f,t);s.prepare(f,t);
         assert(s.active && s.mesh.objects>10 && s.mesh.indices.size()%3==0);

@@ -80,6 +80,9 @@ fragment Pixel tracePS(Corner f [[stage_in]],depth2d<float> shadows [[texture(1)
         depth2d<float> depth [[texture(3)]]) {
     uint2 sampleID=faces.read(uint2(f.p.xy)).xy;
     uint key=sampleID.x;
+    // Skip the entire quad, never just one of the lanes needed for sharing.
+    if((quad_shuffle(key,ushort(0))|quad_shuffle(key,ushort(1))|
+        quad_shuffle(key,ushort(2))|quad_shuffle(key,ushort(3)))==0u) return {float4(0),float2(0)};
     bool active=key!=0u;
     auto a=vertices[indices[(max(1u,key)-1u)*3]];
     float z=depth.sample(nearestTap,f.uv);
@@ -116,14 +119,14 @@ fragment float4 resolvePS(Corner f [[stage_in]],constant Uniforms& d [[buffer(1)
     float3 c=image.sample(bilinear,at).rgb;
     if(d.samples.w>.5) c=pathFilter(at,c,d,image,faces);
     float sum=0;
-    for(int i=0;i<8;++i) {
+    if(d.samples.w<.5 && d.lighting.z>1.5) for(int i=0;i<8;++i) {
         float a=i*2.39996;
         float2 offset=float2(cos(a),sin(a))*(2.0f+i*1.31f)*max(.4f,d.size.x*d.camera.z);
         float other=depth.sample(nearestTap,at+offset/d.size.xy);
         float delta=(z-other)*7200.0;
         sum+=smoothstep(.4f,5.0f,delta)*(1.0-smoothstep(12.0f,41.0f,delta));
     }
-    float ao=d.samples.w>.5 || d.lighting.z<1.5?1.0:1-sum*(d.lighting.z>2.5?.054:.032);
+    float ao=1-sum*(d.lighting.z>2.5?.054:.032);
     float2 mv=velocity.sample(nearestTap,at).xy;
     float2 last=f.uv+mv/d.size.xy;
     if(d.passInfo.x>.5 || any(last<=0.0f) || any(last>=1.0f)) return float4(c*ao,z);
