@@ -54,9 +54,9 @@
     "profiles": 2556,
     "axes": 15336,
     "scopeCounts": {
-      "local": 9110,
-      "context": 3622,
-      "wider": 2604
+      "local": 9119,
+      "context": 3615,
+      "wider": 2602
     },
     "emptyAxes": 0,
     "routes": 24,
@@ -77,10 +77,10 @@
       "2001": 3606,
       "2010": 5658
     },
-    "datedRules": 599,
+    "datedRules": 610,
     "events": 183,
-    "sources": 1415,
-    "manualNotes": 2470,
+    "sources": 1440,
+    "manualNotes": 2480,
     "regionalNotes": 97
   },
   "normalizedInputHashes": {
@@ -94,14 +94,14 @@
     "data/chronicle/dealers-us.tsv": "ce0838a511a18fe064b1b32359aad57f99d5e7e7d7969764eede7d9fd6a6c956",
     "data/chronicle/edition.tsv": "95597a0b5eefdceba52cb382c7ca28ddfaba2f9841c3bc07e047be505f93d86b",
     "data/chronicle/events.tsv": "4e6d4aea385ccff737e87399cefe4dd4967622165c24f29e1c66ac33f552eebd",
-    "data/chronicle/evidence.tsv": "51395ef95eabd9261516e56c788590a6f35cb189855471c956106d864a1dd7f1",
+    "data/chronicle/evidence.tsv": "515fcadc832c0d98f83de519f7da7e1e6b43adfa272b995d412c9c96779412f0",
     "data/chronicle/footprint.jsonl": "35e7ba76b278e66405b85bc5f866a368cf723398fc37c6610405573e5e5b4a53",
     "data/chronicle/heritage.jsonl": "d80a2bd1ac777a11b9fa82d8c2e2f368a729f5522f9933728aa1d673fc98f01a",
     "data/chronicle/identities.tsv": "59434216bd1b93f2a618155cce3e6a390a061812f4416579e403b1fcbb23a70c",
     "data/chronicle/indicators.jsonl": "bd7ded892250659c4adc6bce937d67417f994cfe8575d5a218fb33089ff24d3a",
     "data/chronicle/industry-us.tsv": "696c97ff4e5bb5d6082367079c55b693ead8087d8a261b7faf70f47c42e01244",
     "data/chronicle/inputs.jsonl": "8480be6a7dbc2ed44584dc54593936d1c89616d3b6bc1176bedbd9946e1f239c",
-    "data/chronicle/local.tsv": "fd9fd783f18b565725e3c2c2534d9e7615ccae7e0ba6dda465bbbfb76b7625b6",
+    "data/chronicle/local.tsv": "7e9681475242aaee1bc7038fb9c4f02aec9dd562fc1e984cd9097c03ceaa39a8",
     "data/chronicle/metro.jsonl": "1a0d719d67d47c8d2ca422c142d86b4188209471eee5d10fc3d29a1a403045e3",
     "data/chronicle/money.tsv": "09fdeaf9ea0afac3bcff87c0f9a59b21d97710e1cd423dc5b91281c81fe096f2",
     "data/chronicle/municipal.tsv": "0d1f9f0ddf0bb816d449e09c6a0df5840786b17c756874be1e57a6520da68e2a",
@@ -110,7 +110,7 @@
     "data/chronicle/ports.jsonl": "f84364f6e23250cd35a726f5d12238a610125099a2274fbd6e5c530ba3738e0b",
     "data/chronicle/retail-ca.tsv": "864fd6722d151abc66ec2d3008fddbfa129a086a1ef3a114565106e40e64d2a9",
     "data/chronicle/retail-us.tsv": "3761cf6775faf0cb3f56d4bed4de9ae0b5db068906f3e96473b8505e19fc4694",
-    "data/chronicle/rules.tsv": "60f9bb79d3e17589159d774a8c02398f88cab0209cf675c661c30c36afe64cc8",
+    "data/chronicle/rules.tsv": "ba5f0c08701e3bc727b0ef69714e2a93cd190e867e047a76ca9f2382ccbdd22f",
     "data/chronicle/tram.jsonl": "7f6cfdc82e81ccbedebb2c47c76470d6ccd27db25301b924c3745aacc9bce8df",
     "data/chronicle/urban-1920.tsv": "7c933974fd487d975a3d07efbb3807fabb9243638542aa636d1f17e3f7ca4535",
     "data/chronicle/urban-keys.tsv": "7f04be70bb7bbe098bef8f8e9989a4cb59b5ea70b7a6ede12e5fa383a9890cb4",
@@ -122,7 +122,7 @@
   },
   "files": {
     "data/chronicle/v2/starts.jsonl": {
-      "sha256": "d736a966b2023fee66ac46d3dfed051b21ca38c3dff20aabb29acb6696fa86df",
+      "sha256": "11d8299fce94c3fb4ab8300062f3551c7d450a7785e777f237dc3b54fa4a1bb9",
       "lines": 2556
     },
     "data/chronicle/v2/places.jsonl": {
@@ -134,12 +134,12 @@
       "lines": 24
     },
     "data/chronicle/v2/sources.jsonl": {
-      "sha256": "0b031322a89d28924e347528d5f8a989ce4449b6bafaff9d60845ab2429f48ab",
-      "lines": 1415
+      "sha256": "e6cfcd477b93d7998ccf52f3141d506dacee565aa3776f52df259c175be9a22c",
+      "lines": 1440
     },
     "data/chronicle/v2/observations.jsonl": {
-      "sha256": "e793fd71418d72c98267bbcde8618855bca0410d627acd642d2b943156c26d59",
-      "lines": 3769
+      "sha256": "467bdf7f3fd41c211bdfbbd1b5943eafccea6d2d49e4763711a04f50d3a99f89",
+      "lines": 3779
     },
     "data/chronicle/v2/context.jsonl": {
       "sha256": "6ee3ae9c13f4abd5a6114c4e4b97d307b6ab0d7bb46f4bc39c01e1c4c948c9d2",
@@ -158,15 +158,15 @@
       "lines": 30284
     },
     "data/chronicle/v2/rules.jsonl": {
-      "sha256": "e8e2dd35581c14c174b95f0901e47b61179db41752261e67dd27242188c65e8b",
-      "lines": 599
+      "sha256": "7b0499c12f0e499e8247592d397921d3acb24c65b839c5afcbc3acafd386f360",
+      "lines": 610
     },
     "data/chronicle/v2/events.jsonl": {
       "sha256": "905ee1f9f3c06382ec8493ef76d81f408b03bc4646221fc29bfbbc7186770c29",
       "lines": 183
     },
     "data/chronicle/v2/coverage.jsonl": {
-      "sha256": "2aee2e212e805b8d6ac160e6ce7e23833a9cb4ee926620b6d059f27b374d3164",
+      "sha256": "de8da9a77c4e71995d55ef4f14b589088c0d1c2e9746aaa06064cea121b14764",
       "lines": 2556
     }
   }

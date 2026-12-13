@@ -588,11 +588,11 @@
 
 ### 本地商人 · kr-commercial
 
-1964-01-01 起　* → KR　有条件
+1963-01-01 起　* → KR　有条件
 
 本地开业　零部件加工、批量分销、社区商店
 
-限普通商品买卖及简单加工，办理当地营业、税务和场所手续。 [KRACT](https://elaw.klri.re.kr/eng_service/lawViewContent.do?hseq=18064)
+限普通商品买卖及简单加工，办理当地营业、税务和场所手续。 [KRACT](https://elaw.klri.re.kr/eng_service/lawViewContent.do?hseq=18064) [KR63](https://www.law.go.kr/lsInfoP.do?efYd=19630101&lsiSeq=58092)
 
 <a id="sg-register"></a>
 
@@ -3553,6 +3553,116 @@
 本地开业　批量分销、社区商店
 
 统一后的商业登记制度覆盖独资商户。限本地普通商品经营，另核当期许可、土地与运输条件。 [YE91](https://www.wipo.int/wipolex/en/legislation/details/10402) [YEREG](https://www.ybc-yemen.net/uploads/publications/files/Legal%20and%20regulatory%20framework%20for%20corporate%20governance.pdf#page=13)
+
+<a id="korea-market"></a>
+
+### 登记市集商人 · korea-market
+
+1915-01-01 至 1945-08-15 前　* → 44-47,49,50　有条件
+
+本地开业　社区商店
+
+按当地市场规则向获准市场申请固定摊位，仅限日杂和普通食品。适用商法不代表可随意设立公司，战时供应另核。 [KR12](https://encykorea.aks.ac.kr/Article/E0027098) [KRM1](https://theme.archives.go.kr/next/koreaOfRecord/namdaemun.do) [KRM2](https://www.busan.go.kr/news/storyreport/view?dataNo=63564&gugun=Next) [KRM3](https://www.incheon.go.kr/culture/CU06010002/3064069) [KRM4](https://encykorea.aks.ac.kr/Article/E0014104) [KRM5](https://ulsan.go.kr/u/economy/contents.ulsan?mId=001007009002000000) [KPM1](https://encykorea.aks.ac.kr/Article/E0059980) [KPM2](https://encykorea.aks.ac.kr/Article/E0059979)
+
+<a id="kr-market"></a>
+
+### 本地商号 · kr-market
+
+1948-08-15 至 1963-01-01 前　* → 44-47,49　有条件
+
+本地开业　社区商店
+
+在旧商法继续准用的时期按当地市场规章经营普通商品，战时货源与实际通行另核。 [KROLD](https://encykorea.aks.ac.kr/Article/E0065436) [KR63](https://www.law.go.kr/lsInfoP.do?efYd=19630101&lsiSeq=58092) [KRM1](https://theme.archives.go.kr/next/koreaOfRecord/namdaemun.do) [KRM2](https://www.busan.go.kr/news/storyreport/view?dataNo=63564&gugun=Next)
+
+<a id="kp-social"></a>
+
+### 独立私营设立受限 · kp-social
+
+1958-09-01 起　* → 50　历史受限
+
+本地开业、新设网点、新设合资、少数参股、收购控制、专营许可、持牌合作　全部路线
+
+私营工商业合作化后，正式生产资料制度不支持游戏中的独立私营公司。家庭交易和非正式集市不构成此类资格，特殊对外项目另查。 [KP58](https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART002472166) [KPIN](https://www.kci.go.kr/kciportal/mobile/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003226331) [KP20](https://documents.un.org/api/symbol/access?l=en&s=A%2FHRC%2F25%2FCRP.1&t=pdf#page=146)
+
+<a id="tz-trader"></a>
+
+### 以商号营业的本地商人 · tz-trader
+
+1930-02-21 起　* → 372,373　有条件
+
+本地开业　批量分销、社区商店
+
+以本人姓名以外的商号经营须登记。只取本地有资格的经营者，受限时期只经营获准的非专卖品，另核地方许可证。 [TZ30](https://www.brela.go.tz/uploads/documents/sw-1602521476-BUSINESS%20NAMES%20%28REGISTRATION%29%20ACT%20%28CAP.213%29.pdf#page=1)
+
+<a id="tz-private"></a>
+
+### 本地私人公司 · tz-private
+
+2006-03-01 起　* → 372,373　有条件
+
+本地开业　零部件加工
+
+由至少两名本地发起人认购、提交设立文件并登记，限获准的普通制造。 [TZCO](https://tanzlii.org/en/akn/tz/act/2002/12/eng%402026-10-02)
+
+<a id="cd-patente"></a>
+
+### 市集小商贩 · cd-patente
+
+1979-11-02 至 2012-09-12 前　* → 376,377　有条件
+
+本地开业　社区商店
+
+由符合当地国籍和经营条件的自然人申请本人名下的小商贩执照。限许可范围内的日用品摊售，牌照不得转让、出借或带到其他地区。 [CD79](https://www.droit-afrique.com/upload/doc/rdc/RDC-Ordonnance-loi-1979-21-Reglementation-du-petit-commerce.pdf#page=1) [OHCD](https://www.ohada.org/en/democratic-republic-of-congo/)
+
+<a id="ly-restrict"></a>
+
+### 大部分私营贸易中止 · ly-restrict
+
+1979-01-01 至 1989-01-01 前　* → 359　历史受限
+
+本地开业、新设网点、新设合资、少数参股、收购控制　批量分销、社区商店
+
+普通零售与批发难以按独立企业模式经营。部分个人服务仍存在，不能由此确认本剧本可申请的企业形式。 [LYEC](https://documents1.worldbank.org/curated/en/918691468053103808/pdf/30295.pdf#page=27)
+
+<a id="ly-shop"></a>
+
+### 本地小零售商 · ly-shop
+
+1989-01-01 起　* → 359　有条件
+
+本地开业　社区商店
+
+自由化初期逐步允许小规模零售。限当地有许可的个人或家庭经营者，须核对当期登记、供货和许可。不得由此推定批发或外资准入。 [LYEC](https://documents1.worldbank.org/curated/en/918691468053103808/pdf/30295.pdf#page=27) [LY92](https://npc.gov.ly/vocihaf/2020/03/ncplawpart2.pdf#page=36)
+
+<a id="cu-food-hold"></a>
+
+### 家庭餐馆暂停新批 · cu-food-hold
+
+2004-10-01 至 2010-10-25 前　* → 316　资料待核
+
+本地开业　街区餐馆
+
+一般家庭餐馆暂停新发许可。已有许可与重新申请须分开，其他自雇形式也需逐项核对，不能据此发给新企业。 [CU04](https://2001-2009.state.gov/r/pa/ei/bgn/2886.htm) [CU05](https://www.cibercuba.com/s/gacetaoficial/instruccion-2-de-2005-de-ministerio-de-trabajo-y-seguridad-social)
+
+<a id="cu-family"></a>
+
+### 经批准的家庭经营 · cu-family
+
+2010-10-25 至 2021-09-20 前　* → 316　有条件
+
+本地开业　街区餐馆、上门维修
+
+按公布清单申请家庭餐馆或普通生活用品修理，受许可场所、用工与规模限制，不按公司分支经营。 [CU10](https://www.directoriocubano.com/servicios/gaceta-oficial/2010/extraordinaria-especial/12/) [CU10D](https://ipsnoticias.net/2010/10/arranca-el-trabajo-privado-en-cuba/)
+
+<a id="cu-private"></a>
+
+### 本地小微企业 · cu-private
+
+2021-09-20 起　* → 316　有条件
+
+本地开业　街区餐馆、上门维修
+
+依当期清单设立获准的餐饮或日用维修企业。申请登记并另办必要许可，不延伸至清单所禁行业和一般进出口。 [CU21](https://www.directoriocubano.com/servicios/gaceta-oficial/2021/ordinaria/94/) [CU21D](https://www.granma.cu/cuba/2021-09-21/con-pleno-apoyo-del-gobierno-arranco-bien-el-proceso-de-ampliacion-de-actores-economicos-21-09-2021-23-09-20) [CU24](https://faolex.fao.org/docs/pdf/cub232604.pdf#page=2)
 
 <a id="dealers-us-265"></a>
 

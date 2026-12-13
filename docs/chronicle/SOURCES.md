@@ -172,6 +172,9 @@
 | [CRCO](https://www.pgrweb.go.cr/DOCS/NORMAS/1/VIGENTE/L/1960-1969/1960-1964/1964/185F/9C08.HTML) | 哥斯达黎加第3284号法商法典 | 第5条，符合能力条件的经常经营者 |
 | [CRCOL](https://www.bccr.fi.cr/cr/en/banknotes-coins.html) | 哥斯达黎加中央银行·纸币和硬币 | 1896年币制改革和1900年发钞资本要求 |
 | [CT19](https://upload.wikimedia.org/wikipedia/commons/8/88/NLC404-01J002765-71916_%E9%80%9A%E5%95%86%E6%B5%B7%E9%97%9C%E8%8F%AF%E6%B4%8B%E8%B2%BF%E6%98%93%E5%85%A8%E5%B9%B4%E7%B8%BD%E5%86%8A_1920%E5%B9%B41919%E5%8D%B7.pdf#page=11) | 中国海关1919年贸易总册，贸易报告 | 英文第5页，广东丝业、南方动力、云南金银与8月1日修订进口税则实施 |
+| [CU04](https://2001-2009.state.gov/r/pa/ei/bgn/2886.htm) | 美国国务院·古巴经济背景档案 | 2004年10月1日起暂停部分自雇业态的新许可，举家庭餐馆为例 |
+| [CU21D](https://www.granma.cu/cuba/2021-09-21/con-pleno-apoyo-del-gobierno-arranco-bien-el-proceso-de-ampliacion-de-actores-economicos-21-09-2021-23-09-20) | 格拉玛报·首批中小微企业申请 | 2021年9月20日相关法规开始适用和申请情况 |
+| [CU24](https://faolex.fao.org/docs/pdf/cub232604.pdf#page=2) | 古巴公报2024年普通第78号，联合国粮农组织法规库 | 第107号法令，禁止活动清单，核对后期行业边界 |
 | [CU86](https://www.boe.es/gazeta/dias/1886/02/02/pdfs/GMD-1886-33.pdf#page=3) | 西班牙国家公报·1886年2月2日 | 古巴适用商法典皇家法令第一条，从5月1日起 |
 | [CUNI](https://cuni.cz/UKEN-115.html) | 查理大学·大事年表 | 1348年4月7日大学敕令与四个学院 |
 | [CUP](https://www.cupertino.gov/Your-City/About-Cupertino/History) | 库比蒂诺市·本地历史 | 1904年十字路口、邮局和商店，1955年建市 |
@@ -367,9 +370,15 @@
 | [KM56](https://cn.govopendata.com/renminribao/1956/02/10/8/) | 人民日报1956年2月10日，昆明委员发言 | 1月21日庆祝15个商业行业和20个工业行业完成合营 |
 | [KOR50](https://digitallibrary.un.org/record/112025?ln=en) | 联合国安理会第82号决议 | 1950年6月25日朝鲜半岛冲突升级 |
 | [KOR53](https://digitallibrary.un.org/record/548753/files/S_3079-EN.pdf#page=2) | 联合国安理会文件S/3079 | 1953年7月27日停战安排 |
+| [KP20](https://documents.un.org/api/symbol/access?l=en&s=A%2FHRC%2F25%2FCRP.1&t=pdf#page=146) | 联合国 A/HRC/25/CRP.1 | 第146页脚注667引述朝鲜宪法第20、23条，生产资料和合作组织 |
+| [KR63](https://www.law.go.kr/lsInfoP.do?efYd=19630101&lsiSeq=58092) | 韩国国家法令信息中心·商法 | 附则第一条，自1963年1月1日起施行 |
 | [KRACT](https://elaw.klri.re.kr/eng_service/lawViewContent.do?hseq=18064) | 韩国法制研究院·商法 | 1962年制定，第4、5、16、46条，商人及基本商行为 |
 | [KRCHANGE](https://www.bok.or.kr/eng/main/contents.do?menuNo=400117) | 韩国银行货币展览馆，1953至1962年 | 1953年2月15日货币改革及1962年换币 |
 | [KRIN](https://www.incheon.go.kr/en/EN010701/2187069) | 仁川广域市·铁路史 | 1899年京仁铁路，注意初通段尚未进首尔市中心 |
+| [KRM1](https://theme.archives.go.kr/next/koreaOfRecord/namdaemun.do) | 韩国国家档案院·南大门市场 | 1901年代征税与1914年市场整顿对商贩的影响 |
+| [KRM2](https://www.busan.go.kr/news/storyreport/view?dataNo=63564&gugun=Next) | 釜山广域市·釜山镇市场 | 1913年9月，铁皮商场建成与常设市场 |
+| [KRM3](https://www.incheon.go.kr/culture/CU06010002/3064069) | 仁川市·新浦市场 | 开港后集市，20世纪初渔获和蔬菜交易 |
+| [KRM5](https://ulsan.go.kr/u/economy/contents.ulsan?mId=001007009002000000) | 蔚山市·传统市场一览 | 今辖区内南仓市场1916年，不能等同当年城区规模 |
 | [KRP](https://www.parliament.krd/english/parliament-business/latest-news/posts/2019/june/presidency-of-kurdistan-parliament-wishes-muslims-happy-eid-issues-statement-on-27th-anniversary-of-first-parliament-sitting/) | 库尔德地区议会首次开会纪念公告 | 首次会议日期，纠正地方词条与自治协议的混淆 |
 | [KRUL](https://ulsan.mof.go.kr/en/page.do?menuIdx=1539) | 韩国海洋水产部蔚山地方厅·蔚崎灯塔 | 1910年6月25日六米高混凝土灯塔改建记录 |
 | [KWCASH](https://www.cbk.gov.kw/en/banknotes-and-coins/banknotes/first-issue) | 科威特央行，首版纸币 | 1961年4月1日起第纳尔取代卢比 |
@@ -397,6 +406,7 @@
 | [LVM](https://likumi.lv/ta/en/en/id/5490-commercial-law) | 拉脱维亚商业法 | 商业登记与个人商人章节 |
 | [LVRUB](https://www.bank.lv/images/stories/pielikumi/publikacijas/citaspublikacijas/Karnups.pdf#page=3) | 拉脱维亚中央银行·货币史 | 1919年3月27日公布的拉脱维亚卢布与其他货币折价令 |
 | [LY52](https://cbl.gov.ly/en/exchange-rate-policy/) | 利比亚中央银行，汇率政策 | 1952年初发行利比亚镑 |
+| [LY92](https://npc.gov.ly/vocihaf/2020/03/ncplawpart2.pdf#page=36) | 利比亚立法汇编·1992年第9号经济活动法与实施条例 | 个人、家庭和法人经营的条件，登记、主管机关同意与营业执照各有要求 |
 | [LYROAD](https://tile.loc.gov/storage-services/service/gdc/gdclccn/a2/20/00/98/4/a22000984/a22000984.pdf#page=53) | 英国外交部和会资料 Libya，美国国会图书馆藏 | 第四章交通，PDF第53页，1914年前道路及的黎波里海岸铁路 |
 | [LZ1915](https://wlt.gansu.gov.cn/wlt/c118256/202308/169916340/files/984e9e5f38394c51803e753ad6fa617a.pdf#page=158) | 甘肃省文化和旅游厅，地方饮食资料 | 第158页，清汤牛肉面经营源流 |
 | [LZ56](https://www.gsdfszw.org.cn/gssz_58/dyl_69/lzs_224/ghz/201711/P020180110384264931518.pdf#page=130) | 兰州市志，工会志 | 职工篇，1956年1月全市基本完成改造 |
@@ -639,8 +649,10 @@
 | [TWREG](https://law.moea.gov.tw/LawContentSource.aspx?id=FL011295) | 经济主管部门，商业登记法法规沿革 | 1937至2024年各次修正公布与另行施行条款，按期使用 |
 | [TWVIA](https://ws.mac.gov.tw/001/Upload/OldFile/public/MMO/MAC/%E5%85%A9%E5%B2%B8%E7%B6%93%E6%BF%9F%E7%B5%B1%E8%A8%88%E6%9C%88%E5%A0%B1no.12011.pdf#page=1) | 陆委会·核准间接投资统计 | 1991至2001年及2002年分区域资料，间接投资与直接投资区分 |
 | [TYMSRI](https://archive.computerhistory.org/resources/access/text/2016/08/102725988-05-01-acc.pdf#page=42) | 斯坦福研究所 ARC 日志·商业分时服务 | 1973年8至9月卷，PDF第42页，企业创立与总部地点分别核对 |
+| [TZ30](https://www.brela.go.tz/uploads/documents/sw-1602521476-BUSINESS%20NAMES%20%28REGISTRATION%29%20ACT%20%28CAP.213%29.pdf#page=1) | 坦桑尼亚商业登记与许可机构·商号登记法 | 第213章，第4条。1930年2月21日施行，使用商号的自然人与合伙 |
 | [TZBANK](https://www.bot.go.tz/Publications/Other/The%2050th%20Anniversary%20of%20Bank%20of%20Tanzania/en/2021091018274790.pdf#page=13) | 坦桑尼亚央行五十周年纪念资料 | 1.2节，德属东非商业银行的达累斯萨拉姆办事处，PDF第13页 |
 | [TZCAR](https://whc.unesco.org/en/tentativelists/2095/) | 坦桑尼亚向教科文组织提交的中部奴隶与象牙贸易路线预备名单 | 沿线姆普瓦普瓦等历史聚落及内陆与海岸的文化交流 |
+| [TZCO](https://tanzlii.org/en/akn/tz/act/2002/12/eng%402026-10-02) | 坦桑尼亚法律资料库·2002年公司法 | 施行令与股份公司组建程序，2006年3月1日开始适用 |
 | [TZRAIL](https://www.trc.co.tz/uploads/publications/sw1676536237-Reli%20na%20Matukio%2025%20Edition_Final.pdf#page=57) | 坦桑尼亚铁路公司期刊 | 中央线建设史，1905至1914年及基戈马终点 |
 | [TZRUP](https://www.bot.go.tz/Adverts/PressRelease/en/202003130724034239.pdf#page=21) | 坦桑尼亚央行《大陆独立五十年》 | 殖民货币及1919年成立东非货币局 |
 | [TZSH](https://www.bot.go.tz/Currency?lang=en) | 坦桑尼亚央行货币史 | 东非先令在坦噶尼喀等地的确立时间 |
@@ -733,6 +745,7 @@
 | [LEE](https://ourworldindata.org/grapher/mean-years-of-schooling-long-run) | Barro、Lee及Lee、Lee·人力资本长期数据 | Our World in Data整理，早期15至64岁人口正规教育年限 |
 | [LIFE](https://ourworldindata.org/grapher/life-expectancy) | Riley、Zijdeman等·预期寿命历史序列 | Our World in Data整理，早期估计口径有差异 |
 | [LIT](https://ourworldindata.org/grapher/cross-country-literacy-rates) | 联合国教科文组织等·成人识字率 | Our World in Data综合历史资料，定义随时代变化 |
+| [LYEC](https://documents1.worldbank.org/curated/en/918691468053103808/pdf/30295.pdf#page=27) | 世界银行·利比亚经济报告 | PDF第27页，第7至9段，1978年私人贸易收缩和1988年后小规模零售逐步恢复 |
 | [MMEC](https://documents1.worldbank.org/curated/en/405921532667062948/pdf/19628-WP-P068000-PUBLIC-ACS.pdf#page=77) | 世界银行·缅甸私营部门发展史 | 第4.3段，1962至1988年国有化、内贸逐步放开及1990年代的管制 |
 | [MMIND](https://documents1.worldbank.org/curated/en/798681468760219450/pdf/multi0page.pdf#page=24) | 世界银行·缅甸工业政策 | 第1.6段及工厂登记脚注，登记时实际厂房条件 |
 | [MPD](https://www.rug.nl/ggdc/historicaldevelopment/maddison/releases/maddison-project-database-2023?lang=en) | Bolt、van Zanden·Maddison Project Database 2023 | 市场可比人均产出与人口，2011年国际元及千人，历史疆界依原表 |
@@ -781,6 +794,7 @@
 | [BWTAX](https://www.academia.edu/58270535/Taxation_in_the_Tribal_Areas_of_the_Bechuanaland_Protectorate_18991957) | Makgala 的贝专纳兰保护地税收史研究 | Journal of African History，1899至1957年地方征税与社会关系 |
 | [CC1911](https://lzhbwg.mofcom.gov.cn/edi_ecms_web_front/thb/detail/7b553955d8ae420db82388828373c56f) | 商务部老字号数字博物馆，鼎丰真 | 1911年糕点店与月饼制作业态 |
 | [CC1917](https://dfz.jl.gov.cn/zsjl/201904/t20190403_5765049.html) | 吉林地方志，益发合领东掌柜 | 第54页，1917年钱粮交易场所与长春市内流通票据 |
+| [CD79](https://www.droit-afrique.com/upload/doc/rdc/RDC-Ordonnance-loi-1979-21-Reglementation-du-petit-commerce.pdf#page=1) | 刚果（金）第79-021号小商业条例与实施令汇编 | 1979年8月2日第1至5、14条，三个月后实施。1980年4月7日实施令，个人及地域限制 |
 | [CDCOP](https://sai.columbia.edu/sites/sai.columbia.edu/files/content/docs/Daniel%20R.%20Headrick%20-%20The%20Tentacles%20of%20Progress%20%5Bch.%208%5D_0.pdf#page=14) | 哥伦比亚大学馆藏非洲铜矿研究 | Katanga Copper, 1911–1940，伊丽莎白维尔矿业与铁路 |
 | [CDRAIL](https://www.africamuseum.be/sites/default/files/media/docs/research/publications/rmca/online/monographies-provinces/Haut-Katanga_Tome%202_WEB.pdf#page=27) | 比利时中非皇家博物馆《上加丹加》卷二 | 第四部分，1910年9月南方铁路抵达，PDF第27页 |
 | [CG17](https://en.numista.com/268240) | Numista，法属赤道非洲法郎 | 1917年财政部门发行一法郎券 |
@@ -798,6 +812,10 @@
 | [CR08](https://documents1.worldbank.org/curated/en/887201468150564667/pdf/632640PUB0Trad000public00BOX361512B.pdf#page=25) | 世界银行·金融危机资料 | 2008年9月15日雷曼申请破产 |
 | [CS56](https://img.rednet.cn/attachment/2021/04-21/c2466497-6fbb-4075-826f-b31d14f8097f.pdf#page=40) | 湖南民建，省级组织史 | 截至1月20日38行业获批，部分商业改国营 |
 | [CSHGD](https://lzhbwg.mofcom.gov.cn/edi_ecms_web_front/thb/detail/1d4ee9a486224861bab1199e81d1c4a2) | 商务部老字号数字博物馆，火宫殿 | 民初小吃、1938年火灾、1956年个体店合并 |
+| [CU05](https://www.cibercuba.com/s/gacetaoficial/instruccion-2-de-2005-de-ministerio-de-trabajo-y-seguridad-social) | 古巴劳动与社会保障部第9/2005号决议转载 | 第45条、附件及末则第6条，区分新批与既有牌照，2005年4月1日起适用 |
+| [CU10](https://www.directoriocubano.com/servicios/gaceta-oficial/2010/extraordinaria-especial/12/) | 古巴公报2010年特别第12号转载 | 第32号决议，刊载日期10月8日，119至122页及附录第35、118至120、143项 |
+| [CU10D](https://ipsnoticias.net/2010/10/arranca-el-trabajo-privado-en-cuba/) | IPS古巴·2010年10月26日哈瓦那报道 | 10月25日对外公布及实施背景，与公报印载日期区分 |
+| [CU21](https://www.directoriocubano.com/servicios/gaceta-oficial/2021/ordinaria/94/) | 古巴公报2021年普通第94号转载 | 第46号法令，私营中小微企业的组织形式与登记 |
 | [CU68](https://www.brookings.edu/wp-content/uploads/2016/06/cuba-entrepreneurs-middle-classes-feinberg.pdf#page=7) | 布鲁金斯学会·古巴企业家与中产阶层 | 第二节，1968年3月剩余小商户国有化 |
 | [CU95](https://www.ipscuba.net/archivo/30-anos-de-la-legalizacion-de-las-paladares/) | IPS古巴·家庭餐馆合法化三十年 | 1995年家庭餐馆的座位和用工限制 |
 | [CUFO](https://weissman.baruch.cuny.edu/wp-content/uploads/sites/20/2020/10/Henkenarticle.pdf#page=11) | 纽约市立大学·Henken家庭餐馆研究 | PDF第10至12页，1995年6月第4号联合决议，哈瓦那批照及后续冻结 |
@@ -867,9 +885,16 @@
 | [KHMKT](https://kstown.chukps.kh.edu.tw/story/%E7%94%A2%E6%A5%AD%E9%AB%98%E9%9B%84ALL.pdf#page=115) | 高雄地方教材，产业高雄 | PDF第115页，1913年打狗市场、凑町市场和盐埕埔市场 |
 | [KHPP](https://www.ushmm.org/confront-genocide/cases/cambodia/violence/day-one) | 美国大屠杀纪念馆·1975年4月17日 | 金边被迫疏散 |
 | [KM1906](https://lzhbwg.mofcom.gov.cn/edi_ecms_web_front/thb/detail/b584cce5257d4eab9360a2a38bc78acf) | 商务部老字号数字博物馆，建新园 | 1906年三和春开办，店名沿革与传说有别 |
+| [KP58](https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART002472166) | 韩国学术期刊索引·朝鲜私营商业转型研究 | 1953至1958年私商、1956年底起改组及1958年8月的完成宣告 |
+| [KPIN](https://www.kci.go.kr/kciportal/mobile/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART003226331) | 韩国学术期刊索引·朝鲜商人及手工业者的合作化 | 合作化之后仍有非正式私人交易，须区分正式公司 |
+| [KPM1](https://encykorea.aks.ac.kr/Article/E0059980) | 韩国学中央研究院·平壤市场 | 1914年市场规则以后的店铺和公私营市场 |
+| [KPM2](https://encykorea.aks.ac.kr/Article/E0059979) | 韩国学中央研究院·平壤市 | 1910年代钟路一带上营市场的商品买卖，1920年的公设市场制度 |
 | [KPW47](https://ifes.kyungnam.ac.kr/academic/ifes/4/artclFile/11319/download.do#page=89) | 庆南大学远东问题研究所，朝鲜银行与现代化 | 关于1947年12月独立发行货币的摘要 |
+| [KR12](https://encykorea.aks.ac.kr/Article/E0027098) | 韩国学中央研究院·商法沿革 | 1912年商法准用背景，1962年公布与1963年施行分开 |
 | [KRLINES](https://centers.ibs.re.kr/html/living_en/transport/KSP%2017%20The%20History%20of%20Korean%20Railway%20by%20Photographs.pdf#page=20) | 韩国铁路图史 | 图册京义线章节，第20页，1906年全通及平壤站 |
+| [KRM4](https://encykorea.aks.ac.kr/Article/E0014104) | 韩国学中央研究院·大邱西门市场 | 1919年集市商贩及其社会活动 |
 | [KRMAP](https://publikationen.bibliothek.kit.edu/1000005154/2786#page=100) | 卡尔斯鲁厄理工学院馆藏·朝鲜半岛铁路图 | PDF 第100页，1906年大邱、首尔、仁川、釜山及平壤位置 |
+| [KROLD](https://encykorea.aks.ac.kr/Article/E0065436) | 韩国学中央研究院·会计制度沿革 | 解放后旧商法准用、宪法第100条与1963年新法过渡 |
 | [KYH](https://www.encyclopediaofukraine.com/display.asp?linkpath=pages%5CK%5CY%5CKYIV.htm) | 加拿大乌克兰研究所·基辅史 | 1918至1920年管理权变动、学术机构和居民流动 |
 | [KZFELT](https://en.unesco.org/silkroad/sites/default/files/knowledge-bank-article/vol_VI%20silk%20road_art%20of%20the%20northern%20regions%20of%20central%20asia%20BIS.pdf#page=17) | 联合国教科文组织《中亚文明史》第六卷·北部艺术 | 哈萨克斯坦和吉尔吉斯斯坦节，19世纪制毡及拼花技艺 |
 | [KZPIC](https://www.academia.edu/49435123/The_seismic_colony_earthquakes_empire_and_technology_in_Russian_ruled_Turkestan_1887_1911) | The seismic colony，俄属突厥斯坦的技术与地震 | 韦尔内摄影工作室及1873年记录 |

@@ -427,6 +427,7 @@
 {"when":19000101,"date":"1899","axis":"tech","description":"当地一段电力有轨线路投入使用（分线路记录）","type":"t","locator":"Seoul 서울 / 电力","series":{"mode":"电力","change":"投入使用"},"city":44,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19000801,"date":"1900-07","axis":"tech","description":"京仁铁路通车，今首尔站前身使用木造站房","type":"t","city":44,"refs":["SEOULST"],"routes":[],"scope":"city"}
 {"when":19110101,"date":"1910","axis":"politics","description":"殖民统治下城市改称京城","type":"p","city":44,"refs":["P44"],"routes":[],"scope":"city"}
+{"when":19150101,"date":"1914","axis":"econ","description":"市场规则出台，南大门商人面对场地和管理方式变化","type":"e","city":44,"refs":["KRM1"],"routes":["retail"],"scope":"city"}
 {"when":19400101,"date":"1939","axis":"tech","description":"金浦飞行场启用","type":"t","city":44,"refs":["P44"],"routes":[],"scope":"city"}
 {"when":19690101,"date":"1968","axis":"tech","description":"当地一段电力有轨线路停用（分线路记录）","type":"t","locator":"Seoul 서울 / 电力","series":{"mode":"电力","change":"停用"},"city":44,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19750101,"date":"1974","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":44,"refs":["METRO"],"routes":[],"scope":"city"}
@@ -434,6 +435,7 @@
 {"when":19960101,"date":"1995","axis":"culture","description":"附近的宗庙列入世界遗产（名录编号738，约1.7公里）","type":"c","whc":738,"city":44,"refs":["WHC"],"routes":[],"scope":"site"}
 {"when":19980101,"date":"1997","axis":"culture","description":"附近的昌德宫建筑群列入世界遗产（名录编号816，约1.8公里）","type":"c","whc":816,"city":44,"refs":["WHC"],"routes":[],"scope":"site"}
 {"when":18840101,"date":"1883","axis":"econ","description":"釜山海关设立","type":"e","city":45,"refs":["P45"],"routes":[],"scope":"city"}
+{"when":19131001,"date":"1913-09","axis":"econ","description":"釜山镇市场建起铁皮商铺，此后每天营业","type":"e","city":45,"refs":["KRM2"],"routes":["retail"],"scope":"city"}
 {"when":19160101,"date":"1915","axis":"tech","description":"当地一段电力有轨线路投入使用（分线路记录）","type":"t","locator":"Busan 부산 (釜山) / 电力","series":{"mode":"电力","change":"投入使用"},"city":45,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19160101,"date":"1915","axis":"tech","description":"釜山镇与东莱温泉之间开通有轨电车","type":"t","city":45,"refs":["P45"],"routes":[],"scope":"city"}
 {"when":19250101,"date":"1924","axis":"tech","description":"城市轨道交通电气化","type":"t","city":45,"refs":["P45"],"routes":[],"scope":"city"}
@@ -443,12 +445,14 @@
 {"when":20180101,"date":"2017","axis":"econ","description":"机张郡新度假酒店开业","type":"e","city":45,"refs":["P45"],"routes":["hotel"],"scope":"city"}
 {"when":18840101,"date":"1883","axis":"econ","description":"仁川开港，外贸口岸形成","type":"e","city":46,"refs":["P46"],"routes":[],"scope":"city"}
 {"when":19000101,"date":"1899","axis":"tech","description":"京仁铁路首段通车，仁川接入近代铁路","type":"t","city":46,"refs":["KRIN"],"routes":[],"scope":"city"}
+{"when":19100101,"date":"1909","axis":"econ","description":"二十世纪初新浦集市已有鱼货和蔬菜摊铺","type":"e","city":46,"refs":["KRM3"],"routes":["wholesale","retail"],"scope":"city"}
 {"when":19410101,"date":"1940","axis":"politics","description":"20世纪30年代末仁川陆续并入周边区划","type":"p","city":46,"refs":["P46"],"routes":[],"scope":"city"}
 {"when":19950101,"date":"1994","axis":"econ","description":"松岛填海开发展开","type":"i","city":46,"refs":["P46"],"routes":[],"scope":"city"}
 {"when":20000101,"date":"1999","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":46,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":20130101,"date":"2012","axis":"tech","description":"永宗国际城围绕机场发展","type":"t","city":46,"refs":["P46"],"routes":[],"scope":"city"}
 {"when":18970101,"date":"1896","axis":"politics","description":"庆尚道南北分设，大邱承担北部行政职能","type":"p","city":47,"refs":["P47"],"routes":[],"scope":"city"}
 {"when":19070101,"date":"1906","axis":"tech","description":"铁路图可见大邱已在汉城与釜山之间的京釜线上","type":"t","city":47,"refs":["KRMAP","P47"],"routes":[],"scope":"city"}
+{"when":19200101,"date":"1919","axis":"society","description":"西门市场商贩参与当地三一运动","type":"s","city":47,"refs":["KRM4"],"routes":[],"scope":"city"}
 {"when":19481201,"date":"1948-11","axis":"society","description":"地方社会出现动荡","type":"s","city":47,"refs":["P47"],"routes":[],"scope":"city"}
 {"when":19980101,"date":"1997","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":47,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":20000101,"date":"1999","axis":"econ","description":"20世纪90年代末开始推动服装与时尚产业","type":"i","city":47,"refs":["P47"],"routes":[],"scope":"city"}
@@ -459,6 +463,7 @@
 {"when":20070101,"date":"2006","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":48,"refs":["METRO"],"routes":[],"scope":"city"}
 {"when":18960101,"date":"1895","axis":"politics","description":"郡制改革，蔚山都护府改为蔚山郡","type":"p","city":49,"refs":["ULH"],"routes":[],"scope":"city"}
 {"when":19100625,"date":"1910-06-25","axis":"tech","description":"蔚崎灯塔改建成六米高八角混凝土塔，为东岸航行提供助航标志","type":"t","city":49,"refs":["KRUL"],"routes":[],"scope":"city"}
+{"when":19170101,"date":"1916","axis":"econ","description":"今辖区南仓集市开设，属周边镇区而非市区商业总量","type":"e","city":49,"refs":["KRM5"],"routes":[],"scope":"city"}
 {"when":19620101,"date":"1961","axis":"econ","description":"工业化以前以渔港和集市功能为主","type":"e","city":49,"refs":["P49"],"routes":[],"scope":"city"}
 {"when":19630101,"date":"1962","axis":"econ","description":"指定为特别工业区","type":"i","city":49,"refs":["P49"],"routes":[],"scope":"city"}
 {"when":19710101,"date":"1970","axis":"tech","description":"蔚山机场建设","type":"t","city":49,"refs":["P49"],"routes":[],"scope":"city"}
@@ -469,12 +474,14 @@
 {"when":18980101,"date":"1897","axis":"culture","description":"崇实学校创办，开设近代教育课程","type":"u","city":50,"refs":["SSU"],"routes":[],"scope":"city"}
 {"when":19060101,"date":"1905","axis":"tech","description":"当地一段人力有轨线路投入使用（分线路记录）","type":"t","locator":"P'yŏngyang 평양 (平壤) / 人力","series":{"mode":"人力","change":"投入使用"},"city":50,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19060403,"date":"1906-04-03","axis":"tech","description":"京义线全线贯通，平壤接入汉城与新义州之间的铁路","type":"t","city":50,"refs":["KRLINES","KRMAP"],"routes":[],"scope":"city"}
+{"when":19150101,"date":"1914","axis":"econ","description":"市场规则施行后常设店铺逐渐增加，钟路一带定期市场供应生活物资","type":"e","city":50,"refs":["KPM1","KPM2"],"routes":["retail"],"scope":"city"}
 {"when":19170101,"date":"1916","axis":"tech","description":"当地一段人力有轨线路停用（分线路记录）","type":"t","locator":"P'yŏngyang 평양 (平壤) / 人力","series":{"mode":"人力","change":"停用"},"city":50,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19240101,"date":"1923","axis":"tech","description":"当地一段电力有轨线路投入使用（分线路记录）","type":"t","locator":"P'yŏngyang 평양 (平壤) / 电力","series":{"mode":"电力","change":"投入使用"},"city":50,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19470101,"date":"1946","axis":"culture","description":"金日成大学创办","type":"u","city":50,"refs":["P50"],"routes":[],"scope":"city"}
 {"when":19490101,"date":"1948","axis":"politics","description":"朝鲜民主主义人民共和国成立，平壤承担首都职能","type":"p","city":50,"refs":["P50"],"routes":[],"scope":"city"}
 {"when":19510101,"date":"1950","axis":"tech","description":"当地一段电力有轨线路停用（分线路记录）","type":"t","locator":"P'yŏngyang 평양 (平壤) / 电力","series":{"mode":"电力","change":"停用"},"city":50,"refs":["TR1360368462"],"routes":[],"scope":"city"}
 {"when":19540101,"date":"1953","axis":"econ","description":"重建总规采用分区单元，安排工业用地与居住用地","type":"q","city":50,"refs":["P50"],"routes":[],"scope":"city"}
+{"when":19580901,"date":"1958-08","axis":"politics","description":"私营工商业改造宣告完成，正式商业制度和零星私人交易需要分开判断","type":"p","city":50,"refs":["KP58","KPIN"],"routes":[],"scope":"city"}
 {"when":19650101,"date":"1964","axis":"culture","description":"建成马戏表演场馆","type":"c","city":50,"refs":["P50"],"routes":[],"scope":"city"}
 {"when":19730101,"date":"1972","axis":"politics","description":"宪法正式确认首都地位","type":"p","city":50,"refs":["P50"],"routes":[],"scope":"city"}
 {"when":19740101,"date":"1973","axis":"tech","description":"城市轨道交通系统开始服务（按地铁系统表口径，含试运营）","type":"t","city":50,"refs":["METRO"],"routes":[],"scope":"city"}
@@ -2873,6 +2880,9 @@
 {"when":19830101,"date":"1982","axis":"politics","description":"政府出台外资法规，部分部门向外资开放","type":"p","city":316,"refs":["P316"],"routes":[],"scope":"city"}
 {"when":19960101,"date":"1995","axis":"econ","description":"家庭餐馆获有限许可，早期限制座位和用工","type":"e","city":316,"refs":["CU95"],"routes":["food"],"scope":"city"}
 {"when":20020101,"date":"2001","axis":"society","description":"住房部门统计约六成四住房状态良好","type":"s","city":316,"refs":["P316"],"routes":[],"scope":"city"}
+{"when":20041001,"date":"2004-10-01","axis":"politics","description":"家庭餐馆等部分自雇行业暂停发放新许可","type":"p","city":316,"refs":["CU04"],"routes":[],"scope":"city"}
+{"when":20101025,"date":"2010-10-25","axis":"econ","description":"新一轮自雇规定公开，家庭餐馆和日用维修列入申请范围","type":"e","city":316,"refs":["CU10","CU10D"],"routes":["food","repair"],"scope":"city"}
+{"when":20210920,"date":"2021-09-20","axis":"politics","description":"中小微企业新规开始适用，首日已有申请","type":"p","city":316,"refs":["CU21","CU21D"],"routes":[],"scope":"city"}
 {"when":18440227,"date":"1844-02-27","axis":"politics","description":"成为多米尼加独立后的首都","type":"p","city":317,"refs":["P317"],"routes":[],"scope":"city"}
 {"when":19310101,"date":"1930","axis":"society","description":"圣泽农飓风重创市区","type":"s","city":317,"refs":["P317"],"routes":[],"scope":"city"}
 {"when":19370101,"date":"1936","axis":"politics","description":"城市改称特鲁希略城","type":"p","city":317,"refs":["P317"],"routes":[],"scope":"city"}

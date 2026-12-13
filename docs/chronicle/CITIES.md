@@ -49,13 +49,13 @@
 | 041 | [札幌 · Sapporo](cities/041.md) | 日本 | [2](cities/041.md#y1920) | [2](cities/041.md#y1950) | [2](cities/041.md#y1970) | [2](cities/041.md#y1990) | [2](cities/041.md#y2001) | [2](cities/041.md#y2010) |
 | 042 | [广岛 · Hiroshima](cities/042.md) | 日本 | [2](cities/042.md#y1920) | [2](cities/042.md#y1950) | [2](cities/042.md#y1970) | [2](cities/042.md#y1990) | [2](cities/042.md#y2001) | [2](cities/042.md#y2010) |
 | 043 | [仙台 · Sendai](cities/043.md) | 日本 | [2](cities/043.md#y1920) | [2](cities/043.md#y1950) | [2](cities/043.md#y1970) | [2](cities/043.md#y1990) | [2](cities/043.md#y2001) | [2](cities/043.md#y2010) |
-| 044 | [首尔 · Seoul](cities/044.md) | 韩国 | [0](cities/044.md#y1920) | [0](cities/044.md#y1950) | [3](cities/044.md#y1970) | [3](cities/044.md#y1990) | [3](cities/044.md#y2001) | [3](cities/044.md#y2010) |
-| 045 | [釜山 · Busan](cities/045.md) | 韩国 | [0](cities/045.md#y1920) | [0](cities/045.md#y1950) | [3](cities/045.md#y1970) | [3](cities/045.md#y1990) | [3](cities/045.md#y2001) | [3](cities/045.md#y2010) |
-| 046 | [仁川 · Incheon](cities/046.md) | 韩国 | [0](cities/046.md#y1920) | [0](cities/046.md#y1950) | [3](cities/046.md#y1970) | [3](cities/046.md#y1990) | [3](cities/046.md#y2001) | [3](cities/046.md#y2010) |
-| 047 | [大邱 · Daegu](cities/047.md) | 韩国 | [0](cities/047.md#y1920) | [0](cities/047.md#y1950) | [3](cities/047.md#y1970) | [3](cities/047.md#y1990) | [3](cities/047.md#y2001) | [3](cities/047.md#y2010) |
+| 044 | [首尔 · Seoul](cities/044.md) | 韩国 | [1](cities/044.md#y1920) | [1](cities/044.md#y1950) | [3](cities/044.md#y1970) | [3](cities/044.md#y1990) | [3](cities/044.md#y2001) | [3](cities/044.md#y2010) |
+| 045 | [釜山 · Busan](cities/045.md) | 韩国 | [1](cities/045.md#y1920) | [1](cities/045.md#y1950) | [3](cities/045.md#y1970) | [3](cities/045.md#y1990) | [3](cities/045.md#y2001) | [3](cities/045.md#y2010) |
+| 046 | [仁川 · Incheon](cities/046.md) | 韩国 | [1](cities/046.md#y1920) | [1](cities/046.md#y1950) | [3](cities/046.md#y1970) | [3](cities/046.md#y1990) | [3](cities/046.md#y2001) | [3](cities/046.md#y2010) |
+| 047 | [大邱 · Daegu](cities/047.md) | 韩国 | [1](cities/047.md#y1920) | [1](cities/047.md#y1950) | [3](cities/047.md#y1970) | [3](cities/047.md#y1990) | [3](cities/047.md#y2001) | [3](cities/047.md#y2010) |
 | 048 | [大田 · Daejeon](cities/048.md) | 韩国 | [预留](cities/048.md#y1920) | [预留](cities/048.md#y1950) | [预留](cities/048.md#y1970) | [预留](cities/048.md#y1990) | [预留](cities/048.md#y2001) | [预留](cities/048.md#y2010) |
-| 049 | [蔚山 · Ulsan](cities/049.md) | 韩国 | [0](cities/049.md#y1920) | [0](cities/049.md#y1950) | [3](cities/049.md#y1970) | [3](cities/049.md#y1990) | [3](cities/049.md#y2001) | [3](cities/049.md#y2010) |
-| 050 | [平壤 · Pyongyang](cities/050.md) | 朝鲜 | [0](cities/050.md#y1920) | [0](cities/050.md#y1950) | [0](cities/050.md#y1970) | [0](cities/050.md#y1990) | [0](cities/050.md#y2001) | [0](cities/050.md#y2010) |
+| 049 | [蔚山 · Ulsan](cities/049.md) | 韩国 | [1](cities/049.md#y1920) | [1](cities/049.md#y1950) | [3](cities/049.md#y1970) | [3](cities/049.md#y1990) | [3](cities/049.md#y2001) | [3](cities/049.md#y2010) |
+| 050 | [平壤 · Pyongyang](cities/050.md) | 朝鲜 | [1](cities/050.md#y1920) | [0](cities/050.md#y1950) | [0](cities/050.md#y1970) | [0](cities/050.md#y1990) | [0](cities/050.md#y2001) | [0](cities/050.md#y2010) |
 | 051 | [乌兰巴托 · Ulaanbaatar](cities/051.md) | 蒙古 | [0](cities/051.md#y1920) | [0](cities/051.md#y1950) | [0](cities/051.md#y1970) | [0](cities/051.md#y1990) | [0](cities/051.md#y2001) | [3](cities/051.md#y2010) |
 | 052 | [新加坡 · Singapore](cities/052.md) | 新加坡 | [0](cities/052.md#y1920) | [0](cities/052.md#y1950) | [0](cities/052.md#y1970) | [5](cities/052.md#y1990) | [5](cities/052.md#y2001) | [5](cities/052.md#y2010) |
 | 053 | [吉隆坡 · Kuala Lumpur](cities/053.md) | 马来西亚 | [0](cities/053.md#y1920) | [0](cities/053.md#y1950) | [3](cities/053.md#y1970) | [3](cities/053.md#y1990) | [3](cities/053.md#y2001) | [4](cities/053.md#y2010) |
@@ -364,7 +364,7 @@
 | 356 | [阿尔及尔 · Algiers](cities/356.md) | 阿尔及利亚 | [0](cities/356.md#y1920) | [0](cities/356.md#y1950) | [0](cities/356.md#y1970) | [2](cities/356.md#y1990) | [2](cities/356.md#y2001) | [3](cities/356.md#y2010) |
 | 357 | [奥兰 · Oran](cities/357.md) | 阿尔及利亚 | [预留](cities/357.md#y1920) | [预留](cities/357.md#y1950) | [预留](cities/357.md#y1970) | [预留](cities/357.md#y1990) | [预留](cities/357.md#y2001) | [预留](cities/357.md#y2010) |
 | 358 | [突尼斯市 · Tunis](cities/358.md) | 突尼斯 | [0](cities/358.md#y1920) | [0](cities/358.md#y1950) | [2](cities/358.md#y1970) | [2](cities/358.md#y1990) | [2](cities/358.md#y2001) | [3](cities/358.md#y2010) |
-| 359 | [的黎波里 · Tripoli](cities/359.md) | 利比亚 | [0](cities/359.md#y1920) | [0](cities/359.md#y1950) | [0](cities/359.md#y1970) | [0](cities/359.md#y1990) | [0](cities/359.md#y2001) | [0](cities/359.md#y2010) |
+| 359 | [的黎波里 · Tripoli](cities/359.md) | 利比亚 | [0](cities/359.md#y1920) | [0](cities/359.md#y1950) | [0](cities/359.md#y1970) | [1](cities/359.md#y1990) | [1](cities/359.md#y2001) | [1](cities/359.md#y2010) |
 | 360 | [班加西 · Benghazi](cities/360.md) | 利比亚 | [预留](cities/360.md#y1920) | [预留](cities/360.md#y1950) | [预留](cities/360.md#y1970) | [预留](cities/360.md#y1990) | [预留](cities/360.md#y2001) | [预留](cities/360.md#y2010) |
 | 361 | [喀土穆 · Khartoum](cities/361.md) | 苏丹 | [0](cities/361.md#y1920) | [0](cities/361.md#y1950) | [0](cities/361.md#y1970) | [0](cities/361.md#y1990) | [0](cities/361.md#y2001) | [3](cities/361.md#y2010) |
 | 362 | [拉各斯 · Lagos](cities/362.md) | 尼日利亚 | [0](cities/362.md#y1920) | [0](cities/362.md#y1950) | [0](cities/362.md#y1970) | [0](cities/362.md#y1990) | [3](cities/362.md#y2001) | [3](cities/362.md#y2010) |
@@ -377,12 +377,12 @@
 | 369 | [内罗毕 · Nairobi](cities/369.md) | 肯尼亚 | [0](cities/369.md#y1920) | [0](cities/369.md#y1950) | [2](cities/369.md#y1970) | [2](cities/369.md#y1990) | [2](cities/369.md#y2001) | [3](cities/369.md#y2010) |
 | 370 | [蒙巴萨 · Mombasa](cities/370.md) | 肯尼亚 | [0](cities/370.md#y1920) | [0](cities/370.md#y1950) | [2](cities/370.md#y1970) | [2](cities/370.md#y1990) | [2](cities/370.md#y2001) | [2](cities/370.md#y2010) |
 | 371 | [亚的斯亚贝巴 · Addis Ababa](cities/371.md) | 埃塞俄比亚 | [0](cities/371.md#y1920) | [0](cities/371.md#y1950) | [0](cities/371.md#y1970) | [0](cities/371.md#y1990) | [0](cities/371.md#y2001) | [3](cities/371.md#y2010) |
-| 372 | [达累斯萨拉姆 · Dar es Salaam](cities/372.md) | 坦桑尼亚 | [0](cities/372.md#y1920) | [0](cities/372.md#y1950) | [0](cities/372.md#y1970) | [0](cities/372.md#y1990) | [0](cities/372.md#y2001) | [3](cities/372.md#y2010) |
-| 373 | [多多马 · Dodoma](cities/373.md) | 坦桑尼亚 | [0](cities/373.md#y1920) | [0](cities/373.md#y1950) | [0](cities/373.md#y1970) | [0](cities/373.md#y1990) | [0](cities/373.md#y2001) | [0](cities/373.md#y2010) |
+| 372 | [达累斯萨拉姆 · Dar es Salaam](cities/372.md) | 坦桑尼亚 | [0](cities/372.md#y1920) | [2](cities/372.md#y1950) | [2](cities/372.md#y1970) | [2](cities/372.md#y1990) | [2](cities/372.md#y2001) | [3](cities/372.md#y2010) |
+| 373 | [多多马 · Dodoma](cities/373.md) | 坦桑尼亚 | [0](cities/373.md#y1920) | [2](cities/373.md#y1950) | [2](cities/373.md#y1970) | [2](cities/373.md#y1990) | [2](cities/373.md#y2001) | [3](cities/373.md#y2010) |
 | 374 | [坎帕拉 · Kampala](cities/374.md) | 乌干达 | [0](cities/374.md#y1920) | [0](cities/374.md#y1950) | [0](cities/374.md#y1970) | [0](cities/374.md#y1990) | [0](cities/374.md#y2001) | [3](cities/374.md#y2010) |
 | 375 | [基加利 · Kigali](cities/375.md) | 卢旺达 | [0](cities/375.md#y1920) | [0](cities/375.md#y1950) | [0](cities/375.md#y1970) | [0](cities/375.md#y1990) | [0](cities/375.md#y2001) | [3](cities/375.md#y2010) |
-| 376 | [金沙萨 · Kinshasa](cities/376.md) | 刚果民主共和国 | [0](cities/376.md#y1920) | [0](cities/376.md#y1950) | [0](cities/376.md#y1970) | [0](cities/376.md#y1990) | [0](cities/376.md#y2001) | [3](cities/376.md#y2010) |
-| 377 | [卢本巴希 · Lubumbashi](cities/377.md) | 刚果民主共和国 | [0](cities/377.md#y1920) | [0](cities/377.md#y1950) | [0](cities/377.md#y1970) | [0](cities/377.md#y1990) | [0](cities/377.md#y2001) | [0](cities/377.md#y2010) |
+| 376 | [金沙萨 · Kinshasa](cities/376.md) | 刚果民主共和国 | [0](cities/376.md#y1920) | [0](cities/376.md#y1950) | [0](cities/376.md#y1970) | [1](cities/376.md#y1990) | [1](cities/376.md#y2001) | [3](cities/376.md#y2010) |
+| 377 | [卢本巴希 · Lubumbashi](cities/377.md) | 刚果民主共和国 | [0](cities/377.md#y1920) | [0](cities/377.md#y1950) | [0](cities/377.md#y1970) | [1](cities/377.md#y1990) | [1](cities/377.md#y2001) | [1](cities/377.md#y2010) |
 | 378 | [布拉柴维尔 · Brazzaville](cities/378.md) | 刚果共和国 | [0](cities/378.md#y1920) | [0](cities/378.md#y1950) | [0](cities/378.md#y1970) | [0](cities/378.md#y1990) | [2](cities/378.md#y2001) | [3](cities/378.md#y2010) |
 | 379 | [杜阿拉 · Douala](cities/379.md) | 喀麦隆 | [0](cities/379.md#y1920) | [0](cities/379.md#y1950) | [0](cities/379.md#y1970) | [0](cities/379.md#y1990) | [2](cities/379.md#y2001) | [3](cities/379.md#y2010) |
 | 380 | [雅温得 · Yaoundé](cities/380.md) | 喀麦隆 | [0](cities/380.md#y1920) | [0](cities/380.md#y1950) | [0](cities/380.md#y1970) | [0](cities/380.md#y1990) | [2](cities/380.md#y2001) | [2](cities/380.md#y2010) |
