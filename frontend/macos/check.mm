@@ -117,9 +117,11 @@ void MacDesktop::check() {
         int width=0,height=0;
         require(a.surface_->outputSize(&width,&height) && std::abs(width-NSWidth(pixels))<=1 &&
                 std::abs(height-NSHeight(pixels))<=1,"Metal backing size differs from Cocoa");
-        id<NSTextInputClient> client=(id<NSTextInputClient>)window.firstResponder;
-        require([client respondsToSelector:@selector(setMarkedText:selectedRange:replacementRange:)],
+        // Older AppKit SDKs don't declare NSObject methods on NSTextInputClient.
+        NSResponder* responder=window.firstResponder;
+        require([responder respondsToSelector:@selector(setMarkedText:selectedRange:replacementRange:)],
                 "missing text input client");
+        id<NSTextInputClient> client=(id<NSTextInputClient>)responder;
         [client setMarkedText:@"hui" selectedRange:NSMakeRange(3,0) replacementRange:NSMakeRange(NSNotFound,0)];
         a.capture("mac-composition");
         pump();draw();
