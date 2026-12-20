@@ -21,6 +21,7 @@ struct MapView {
     // The world supplies local time. Leave it negative for the showcase cycle.
     float localHour=-1;
     enum Era { Prewar, Postwar, Industrial, Modern } era=Modern;
+    enum CityStyle { Boulevard, Arcades, MillYard, LakeTown } cityStyle=Boulevard;
     Workshop workshop=Workshop::Stock;
     int sites=1;
     bool owned=true,signedOrder=false,pendingManager=false,danger=false;

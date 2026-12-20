@@ -133,6 +133,23 @@ int main() {
         check(6);
         assert(s.mesh.key!=modern && s.mesh.vertices.size()!=city.vertices.size());
     }
+    for(auto style:{MapView::Arcades,MapView::MillYard,MapView::LakeTown}) {
+        map.era=style==MapView::Arcades?MapView::Modern:
+                style==MapView::MillYard?MapView::Industrial:MapView::Prewar;
+        map.cityStyle=MapView::Boulevard;
+        check(6);
+        const auto genericKey=s.mesh.key;
+        const auto genericVertices=s.mesh.vertices.size();
+        map.cityStyle=style;
+        check(6);
+        assert(s.mesh.key!=genericKey && s.mesh.vertices.size()!=genericVertices);
+        const auto single=buildMesh(f.view,s.resolved,1);
+        assert(single.indices==s.mesh.indices && single.vertices.size()==s.mesh.vertices.size());
+        assert(!std::memcmp(single.vertices.data(),s.mesh.vertices.data(),single.vertices.size()*sizeof(Vertex)));
+        if(style==MapView::LakeTown)
+            for(const auto& part:single.moving) assert(((part.tag>>8)&255u)>=5);
+    }
+    map.cityStyle=MapView::Boulevard;
     map.era=MapView::Modern;
     f.options.clock=0;map.localHour=20;
     check(6);

@@ -17,6 +17,11 @@ void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
             date.year<2000?MapView::Industrial:MapView::Modern;
     // The palette and block layout never consume the simulation's random state.
     map.region=(city.id+city.continent*3)%8;
+    if(place==Place::City) {
+        if(city.id==3) map.cityStyle=MapView::Arcades;
+        if(city.id==2 && map.era==MapView::Industrial) map.cityStyle=MapView::MillYard;
+        if(city.id==5 && map.era==MapView::Prewar) map.cityStyle=MapView::LakeTown;
+    }
     if(playing()) {
         const auto& data=w();
         const auto& company=u();
@@ -41,9 +46,9 @@ void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
     if(interactive && (studioCamera.subject!=int(place) || !SDL_RectsEqualFloat(&studioCamera.bounds,&area))) {
         studioCamera={};studioCamera.bounds=area;studioCamera.subject=int(place);
     }
-    // Frame the shop, workshops, waterfront and old roofs in turn.
+    // Centre each opening on its trading street, mill, docks or lake pier.
     static const struct {float scale,x,y;} frames[OpeningCount]={
-        {1.f,0,-.04f},{1.24f,.16f,.04f},{1.32f,.18f,-.33f},{1.19f,-.08f,.09f}
+        {1.5f,.18f,.10f},{1.5f,-.18f,.14f},{1.32f,.18f,-.33f},{1.42f,.29f,-.37f}
     };
     const auto framing=frames[featured];
     if(!interactive && displayedStory!=featured) {

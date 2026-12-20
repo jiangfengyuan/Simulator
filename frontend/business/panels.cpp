@@ -37,6 +37,10 @@ const WorldDesk::Opening& WorldDesk::opening() const {
 void WorldDesk::browse(int delta) {
     featured=(featured+OpeningCount+delta)%OpeningCount;
 }
+void WorldDesk::previewOpening() {
+    const auto& s=opening();
+    open(Setup);spec.year=s.year;spec.city=s.city;spec.kind=s.kind;
+}
 void WorldDesk::landing() {
     const float W=a.W(),H=a.H(),panel=std::max(388.f,std::min(W*.356f,524.f));
     const float x=panel*.11f,b=panel-2*x,y=(H-582)/2;
@@ -85,10 +89,7 @@ void WorldDesk::landing() {
     button("城市档案",sx+sw-302,H-58,144,40,[this]{
         showHistory(opening().city,opening().kind);
     },Style::Quiet,Icon::Book);
-    button("查看开局",sx+sw-147,H-58,147,40,[this]{
-        const auto& s=opening();
-        open(Setup);spec.year=s.year;spec.city=s.city;spec.kind=s.kind;
-    },Style::Quiet,Icon::Arrow);
+    button("查看开局",sx+sw-147,H-58,147,40,[this]{previewOpening();},Style::Quiet,Icon::Arrow);
     for(int i=0;i<OpeningCount;++i) r().rectangle(sx+42*i,H-37,35,2,alpha(White,85));
     r().round(sx+42*a.animate(storyMark,float(featured)),H-38,35,4,2,Gold);
 }
@@ -304,10 +305,12 @@ void WorldDesk::guide() {
         label(lines[i],x+132,cy,b-138,15,Ink);
     }
 #ifdef __APPLE__
-    label("经营规则为模拟。地图可捏合缩放，双指平移，0 复位。",x,y+535,b-342,13,Muted);
+    const char* footer="经营规则为模拟。地图可捏合缩放，双指平移，0 复位。";
 #else
-    label("经营条件与准入规则为模拟，详见随附资料。",x,y+535,b-342,13,Muted);
+    const char* footer="经营条件与准入规则为模拟，详见随附资料。";
 #endif
+    if(screen==Home) footer="左右键换城市，H 查档案，回车查看开局。开业才会存档。";
+    label(footer,x,y+535,b-342,13,Muted);
     button("资料来源",x+b-323,y+513,156,46,[this]{popup(Sources);},Style::Plain,Icon::Globe);
     button("返回",x+b-155,y+513,155,46,[this]{popup(None);},Style::Primary,Icon::Check);
 }

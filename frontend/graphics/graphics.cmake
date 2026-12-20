@@ -19,7 +19,7 @@ file(MAKE_DIRECTORY "${generated}")
 target_include_directories(mimi_graphics PRIVATE "${generated}")
 target_compile_features(mimi_graphics PRIVATE cxx_std_20)
 add_library(mimi_model STATIC geography.cpp graphics/model.cpp graphics/processor.cpp graphics/district.cpp graphics/boulevard.cpp
-    graphics/offices.cpp graphics/atlas.cpp graphics/scene.cpp)
+    graphics/streets.cpp graphics/offices.cpp graphics/atlas.cpp graphics/scene.cpp)
 target_link_libraries(mimi_model PUBLIC SDL3::SDL3)
 target_include_directories(mimi_model PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(mimi_graphics PUBLIC mimi_model)

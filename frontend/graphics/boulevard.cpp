@@ -9,6 +9,10 @@ const uint tones[]={0x287567,0xa84832,0x28556f,0xcb8f39};
 }
 void Builder::crossings(float x,float y,float z,bool signals) {
     Group intersection(pose,{x,y,z});
+    if(map.where==Place::City && map.cityStyle==MapView::LakeTown) {
+        box(0,0,0,55,55,0,{0xad9e85,Stone});
+        return;
+    }
     box(0,0,0,55,55,0,asphalt);
     for(int j=0;j<4;++j) {
         Group side(pose,{},j*pi/2);
@@ -170,6 +174,10 @@ void Builder::cityBlock(int i,int j) {
         }
     }
     for(auto p:iso::cityCenters) if(p.x==x && p.y==y) return;
+    if(j==1 && map.cityStyle==MapView::LakeTown) {
+        lakeside(i);
+        return;
+    }
     if(j==1) {
         box(0,95,1.54f,252,47,.25f,wood);
         box(0,121,1.81f,250,1.7f,3.6f,iron);
@@ -227,6 +235,10 @@ void Builder::citySite(int k) {
     auto center=iso::cityCenters[k];
     Group site(pose,{center.x,center.y,1.6f});
     if(k==1) {
+        if(map.cityStyle==MapView::LakeTown) {
+            lakePier();
+            return;
+        }
         box(0,27,-5.6f,406,228,6,quay);
         if(map.era<MapView::Industrial) {
             // A break-bulk quay. Keep the same operating footprint as the
@@ -296,7 +308,13 @@ void Builder::citySite(int k) {
         return;
     }
     box(0,0,-.08f,224,213,.12f,{0xb3ae99,Stone});
-    if(k==0) {
+    if(Site(k)==Site::Exchange && map.cityStyle==MapView::Arcades) {
+        arcades();
+    } else if(Site(k)==Site::Innovation && map.cityStyle==MapView::MillYard) {
+        millYard();
+    } else if(map.cityStyle==MapView::LakeTown) {
+        courtyard(Site(k));
+    } else if(k==0) {
         // The same four landmarks in the same order as the walkable campus.
         Group miniature(pose,{0,0,.05f},0,.474f);
         for(int j=0;j<4;++j) {
@@ -363,6 +381,10 @@ void Builder::city() {
     }
     for(float u:{-448.f,470.f}) {
         Group span(pose,{u,627,0});
+        if(map.cityStyle==MapView::LakeTown) {
+            stoneBridge();
+            continue;
+        }
         box(0,0,-.08f,56,372,.38f,asphalt);
         for(float x:{-1.f,1.f}) {
             box(x*27,0,.36f,2.7f,374,3.66f,ivory);

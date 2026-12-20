@@ -87,6 +87,7 @@ private:
     };
     const Opening& opening() const;
     void browse(int delta);
+    void previewOpening();
     int featured=0;
     static constexpr int OpeningCount=4;
     void cityscape(Rect area,int city,int year,int kind,float hour,int stock,bool open,Color backing);

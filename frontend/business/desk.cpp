@@ -263,6 +263,10 @@ void WorldDesk::key(SDL_Scancode key) {
         showHistory(opening().city,opening().kind);
         return;
     }
+    if(screen==Home && (key==SDL_SCANCODE_RETURN || key==SDL_SCANCODE_KP_ENTER)) {
+        previewOpening();
+        return;
+    }
     if(screen==Setup || screen==Cities || screen==Studio) {
         auto& camera=screen==Studio?studioCamera:atlasCamera;
         if(key==SDL_SCANCODE_0) {camera={};a.hotspots_.clear();return;}

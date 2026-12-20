@@ -85,6 +85,11 @@ void Builder::car(float x,float y,float z,float angle,bool van) {
 }
 void Builder::road(float x,float y,float z,float length,float angle) {
     Group local(pose,{x,y,z},angle);
+    if(map.where==Place::City && map.cityStyle==MapView::LakeTown) {
+        box(0,0,0,length,54,0,{0xad9e85,Stone});
+        for(float side:{-1.f,1.f}) box(0,side*24,.045f,length,3,0,{0x867864,Stone});
+        return;
+    }
     box(0,0,0,length,54,0,roadbed);
     for(float i:{-1.f,1.f}) {
         box(0,i*25,.045f,length,.67f,0,line);
@@ -99,7 +104,7 @@ void Builder::streetlife() {
     // On the harbour side only the avenue at x=470 reaches a bridge.
     // Arrange the two streams half a vehicle interval apart at the junction.
     const float bridge=urban?470.f:offset;
-    const int count=activity*3+1;
+    const int count=urban && map.cityStyle==MapView::LakeTown?0:activity*3+1;
     seed=449;
     for(int side=0;side<2;++side) for(int dir:{-1,1}) {
         for(int i=0;i<count;++i) {

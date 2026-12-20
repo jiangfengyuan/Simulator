@@ -97,6 +97,12 @@ struct Builder {
     void campusEdge(int side);
     void cityBlock(int i,int j);
     void citySite(int index);
+    void arcades();
+    void millYard();
+    void lakePier();
+    void lakeside(int lot);
+    void courtyard(Site site);
+    void stoneBridge();
     void campus();
     void city();
     void interior();

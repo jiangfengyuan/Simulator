@@ -85,8 +85,17 @@ int WorldDesk::check() {
         draw();
     }
     require(featured==0 && slots.empty(),"浏览开局不应创建存档");
-    key(SDL_SCANCODE_LEFT);require(featured==OpeningCount-1,"向左浏览");
-    key(SDL_SCANCODE_RIGHT);require(featured==0,"向右浏览");draw();
+    auto homeKey=[&](SDL_Scancode code) {
+        SDL_KeyboardEvent e{};e.scancode=code;a.key(e);draw();
+    };
+    homeKey(SDL_SCANCODE_LEFT);require(featured==OpeningCount-1,"向左浏览");
+    homeKey(SDL_SCANCODE_H);require(pop==Almanac && subject==opening().city,"键盘查看城市");
+    homeKey(SDL_SCANCODE_ESCAPE);
+    homeKey(SDL_SCANCODE_RETURN);
+    require(screen==Setup && spec.city==opening().city && spec.kind==opening().kind && slots.empty(),
+            "回车只预览高亮开局");
+    homeKey(SDL_SCANCODE_ESCAPE);
+    homeKey(SDL_SCANCODE_RIGHT);require(featured==0 && screen==Home,"向右浏览");
     open(Archives);draw("01-empty");press("主菜单");draw();
 #ifdef __APPLE__
     if(a.desktop_) {a.desktop_->check();draw();}
@@ -390,6 +399,10 @@ int WorldDesk::check() {
         require(playing() && !speed && pop==None && w().now==world::at(s.year,1,1,8) &&
                 u().city==s.city && u().kind==s.kind && slot==name,"推荐开局没有按预览开业");
         const auto digest=world::digest(w());
+        press("三维沙盘");draw();
+        press("城市");draw("35-city-"+to_string(i));
+        require(where==Place::City && screen==Studio && world::digest(w())==digest,
+                "查看开局街区改变了经营状态");
         press("主菜单");draw();
         press("继续经营  ·  "+name);draw();
         require(playing() && slot==name && world::digest(w())==digest,"继续经营丢失开局状态");
