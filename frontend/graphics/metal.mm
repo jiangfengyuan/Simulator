@@ -67,6 +67,7 @@ struct MetalSurfaces {
 struct Metal final : Device {
     AppleView host;
     CAMetalLayer* layer=nil;
+    Tex offscreen=nil;
     id<MTLDevice> gpu=nil;
     id<MTLCommandQueue> queue=nil;
     id<MTLDepthStencilState> depthTest=nil;
@@ -150,12 +151,14 @@ Metal::Metal(SDL_Window* window,Telemetry& meter) {
     @autoreleasepool {
         gpu=MTLCreateSystemDefaultDevice();
         require(gpu!=nil,"MTLCreateSystemDefaultDevice");
-        host.view=SDL_Metal_CreateView(window);
-        require(host.view!=nullptr,SDL_GetError());
-        layer=(__bridge CAMetalLayer*)SDL_Metal_GetLayer(host.view);
-        require(layer!=nil,"CAMetalLayer");
-        layer.device=gpu;layer.pixelFormat=display;
-        layer.framebufferOnly=NO;
+        if(!SDL_GetBooleanProperty(SDL_GetWindowProperties(window),BackgroundProbe,false)) {
+            host.view=SDL_Metal_CreateView(window);
+            require(host.view!=nullptr,SDL_GetError());
+            layer=(__bridge CAMetalLayer*)SDL_Metal_GetLayer(host.view);
+            require(layer!=nil,"CAMetalLayer");
+            layer.device=gpu;layer.pixelFormat=display;
+            layer.framebufferOnly=NO;
+        }
         queue=[gpu newCommandQueue];
         require(queue!=nil,"command queue");
         auto& c=meter.caps;
@@ -524,40 +527,48 @@ SDL_Surface* Metal::render(Frame& f,Telemetry& t,bool capture) {
             t.gpuTime=float((s.last.GPUEndTime-s.last.GPUStartTime)*1000);
             s.last=nil;
         }
-        if(layer.drawableSize.width!=f.outW || layer.drawableSize.height!=f.outH)
-            layer.drawableSize=CGSizeMake(f.outW,f.outH);
-        if(layer.displaySyncEnabled!=BOOL(f.options.vsync)) layer.displaySyncEnabled=f.options.vsync;
+        id<CAMetalDrawable> drawable=nil;
+        if(layer) {
+            if(layer.drawableSize.width!=f.outW || layer.drawableSize.height!=f.outH)
+                layer.drawableSize=CGSizeMake(f.outW,f.outH);
+            if(layer.displaySyncEnabled!=BOOL(f.options.vsync)) layer.displaySyncEnabled=f.options.vsync;
+            drawable=[layer nextDrawable];
+            if(!drawable || int(drawable.texture.width)!=f.outW || int(drawable.texture.height)!=f.outH) {
+                // A live resize can briefly drop a drawable. Retain the meshes.
+                scene.invalidate();
+                t.presented=0;
+                return nullptr;
+            }
+        } else if(!offscreen || int(offscreen.width)!=f.outW || int(offscreen.height)!=f.outH) {
+            // Share the normal render and readback path without a Cocoa view.
+            offscreen=texture(display,f.outW,f.outH,MTLTextureUsageRenderTarget);
+        }
+        Tex destination=drawable?drawable.texture:offscreen;
         scene.plan(f,t);
         // Finalize input dimensions before computing jitter or deciding
         // whether a viewport change invalidates the previous history.
         if(scene.active) targets(t);
         scene.prepare(f,t);
-        id<CAMetalDrawable> drawable=[layer nextDrawable];
-        if(!drawable || int(drawable.texture.width)!=f.outW || int(drawable.texture.height)!=f.outH) {
-            scene.invalidate();
-            // The next frame must be able to rebuild the mesh and render targets.
-            scene=Scene{};
-            return nullptr;
-        }
         Cmd cmd=[queue commandBuffer];
         require(cmd!=nil,"command buffer");
         cmd.label=@"MimiEnterprise";
         upload(s,cmd,f);
         if(scene.active) drawModel(cmd,f,t);
-        compose(s,cmd,drawable.texture,f,t);
+        compose(s,cmd,destination,f,t);
         const NSUInteger stride=(NSUInteger(f.outW)*4+255)&~NSUInteger(255);
         Buf copy=nil;
         if(capture) {
             copy=[gpu newBufferWithLength:stride*f.outH options:MTLResourceStorageModeShared];
             require(copy!=nil,"readback");
             auto blit=[cmd blitCommandEncoder];
-            [blit copyFromTexture:drawable.texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
+            [blit copyFromTexture:destination sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
                sourceSize:MTLSizeMake(f.outW,f.outH,1) toBuffer:copy destinationOffset:0
                destinationBytesPerRow:stride destinationBytesPerImage:stride*f.outH];
             [blit endEncoding];
         }
-        [cmd presentDrawable:drawable];
+        if(drawable) [cmd presentDrawable:drawable];
         [cmd commit];s.last=cmd;
+        t.presented=drawable?1:0;
         t.caps.usedMiB=float(gpu.currentAllocatedSize)/1048576.f;
         if(!capture) return nullptr;
         finish(cmd);

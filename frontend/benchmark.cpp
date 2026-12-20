@@ -52,7 +52,6 @@ struct Sample {
         if(n) out<<intervals[n-1];
         out<<','<<100*used/elapsed<<','<<rss<<','<<peak<<','<<finalRSS<<',';
         if(n) out<<render[n-1];
-        out<<'\n';
     }
 };
 } // namespace
@@ -76,26 +75,32 @@ int App::benchmark() {
     std::ostringstream output;
     output<<std::fixed<<std::setprecision(3)
           <<"renderer,window,pixels,scale,scene,phase,seconds,frames,fps,p95_ms,cpu_pct_one_core,"
-            "rss_start_mib,rss_peak_mib,rss_end_mib,render_p95_ms\n";
-    auto step=[&](bool minimized=false) {
+            "rss_start_mib,rss_peak_mib,rss_end_mib,render_p95_ms,focused_frames,occluded_frames\n";
+    constexpr SDL_WindowFlags suspended=SDL_WINDOW_MINIMIZED|SDL_WINDOW_HIDDEN;
+    auto step=[&](SDL_WindowFlags state=0) {
+        if(!state) surface_->beforeInput();
         bool quit=false;
         events(quit);
         if(quit || quitting_) throw std::runtime_error("Benchmark interrupted");
-        if(bool(SDL_GetWindowFlags(window_)&SDL_WINDOW_MINIMIZED)!=minimized)
+        const auto flags=SDL_GetWindowFlags(window_)&suspended;
+        if(state?!(flags&state):flags!=0)
             throw std::runtime_error("Window state changed during measurement");
         return drawFrame();
     };
-    auto transition=[&](bool minimize) {
+    auto transition=[&](SDL_WindowFlags state,bool enter) {
         // Window state changes are asynchronous on Cocoa. Wait for the event
         // and the actual flag before sampling, not a fixed animation delay.
-        const char* action=minimize?"minimize":"restore";
+        const bool hide=state==SDL_WINDOW_HIDDEN;
+        const char* action=hide?(enter?"hide":"show"):(enter?"minimize":"restore");
         std::cout<<action<<" request, flags="<<SDL_GetWindowFlags(window_)<<std::endl;
-        if(!(minimize?SDL_MinimizeWindow(window_):SDL_RestoreWindow(window_))) {
+        const bool requested=hide?(enter?SDL_HideWindow(window_):SDL_ShowWindow(window_)):
+                                  (enter?SDL_MinimizeWindow(window_):SDL_RestoreWindow(window_));
+        if(!requested) {
             std::cerr<<action<<" failed: "<<SDL_GetError()<<std::endl;
             return false;
         }
         const auto start=SDL_GetTicksNS();
-        while(bool(SDL_GetWindowFlags(window_)&SDL_WINDOW_MINIMIZED)!=minimize) {
+        while(bool(SDL_GetWindowFlags(window_)&state)!=enter) {
             bool quit=false;events(quit);
             if(quit || quitting_) throw std::runtime_error("Benchmark interrupted");
             if(SDL_GetTicksNS()-start>10*second) {
@@ -113,20 +118,32 @@ int App::benchmark() {
         if(i==2) navigate(Page::Reports,2);
     };
     const char* names[]={"office","world","reports"};
-    auto measure=[&](int i,const std::string& phase,Uint64 duration,bool minimized=false) {
+    auto measure=[&](int i,const std::string& phase,Uint64 duration,SDL_WindowFlags state=0) {
         Sample sample;
+        int focused=0,occluded=0;
         while(sample.last-sample.start<duration) {
-            const bool drawn=step(minimized);
+            const bool drawn=step(state);
+            // Idle CPU and frame cadence should include the same event-driven
+            // wait as interactive play. Keep scene transitions unthrottled
+            // until the new content has been submitted.
+            if(drawn) {
+                const auto flags=SDL_GetWindowFlags(window_);
+                if(flags&SDL_WINDOW_INPUT_FOCUS) ++focused;
+                if(flags&SDL_WINDOW_OCCLUDED) ++occluded;
+                waitForInput();
+            }
             sample.tick(drawn,renderTimeNS_);
         }
         int pw=0,ph=0;
-        if(!minimized && (!surface_->outputSize(&pw,&ph) || pw!=w || ph!=h))
+        if(!state && (!surface_->outputSize(&pw,&ph) || pw!=w || ph!=h))
             throw std::runtime_error("Render size changed during measurement");
-        if(!minimized && sample.intervals.empty()) throw std::runtime_error("No rendered frames");
+        if(!state && sample.intervals.empty()) throw std::runtime_error("No rendered frames");
+        if(state && !sample.intervals.empty()) throw std::runtime_error("Suspended window still drawing");
         std::ostringstream line;
         line<<std::fixed<<std::setprecision(3)<<backend_<<','<<width<<'x'<<height<<','<<w<<'x'<<h<<','
             <<game_->textScale<<','<<names[i]<<','<<phase<<',';
         sample.append(line);
+        line<<','<<focused<<','<<occluded<<'\n';
         output<<line.str();
         std::cout<<line.str()<<std::flush;
     };
@@ -139,11 +156,15 @@ int App::benchmark() {
         step();
         std::cout<<"Sampling "<<names[i]<<" for "<<options_.benchmarkSeconds<<" s"<<std::endl;
         measure(i,"idle",options_.benchmarkSeconds*second);
-        if(transition(true)) {
-            measure(i,"minimized",5*second,true);
+        if(!transition(SDL_WINDOW_HIDDEN,true)) throw std::runtime_error("Cannot hide window");
+        measure(i,"hidden",5*second,SDL_WINDOW_HIDDEN);
+        if(!transition(SDL_WINDOW_HIDDEN,false)) throw std::runtime_error("Cannot show window");
+        step();
+        if(transition(SDL_WINDOW_MINIMIZED,true)) {
+            measure(i,"minimized",5*second,SDL_WINDOW_MINIMIZED);
             ++minima;
         }
-        if(!transition(false)) throw std::runtime_error("Cannot restore window");
+        if(!transition(SDL_WINDOW_MINIMIZED,false)) throw std::runtime_error("Cannot restore window");
         step();
     }
     for(int i=0;i<24;++i) {

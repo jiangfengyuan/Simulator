@@ -1,4 +1,5 @@
 #include "desk.hpp"
+#include "route_arc.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,9 +20,16 @@ void WorldDesk::setup() {
     r().rectangle(0,0,a.W(),65,Pine);
     r().icon(Icon::Sail,x+14,32,28,Gold);
     label("创办企业",x+41,32,146,23,White,true);
-    label("选择年代、行业和总部城市",x+192,32,width-380,15,Mint);
-    button("返回主菜单",x+width-148,12,148,41,[this]{open(Home);},Style::Glass,Icon::Left);
     const auto now=world::at(spec.year,1,1,8);
+    const auto market=world::market(spec.city,now,spec.kind);
+    const float art=std::min(396.f,width*.31f);
+    cityscape({x+width-157-art,0,art,65},spec.city,spec.year,spec.kind,8,0,true,Pine);
+    const float line=width-354-art;
+    label(to_string(spec.year)+" 年    /    "+world::cityName(spec.city,now)+"    /    "+world::route(spec.kind).business,
+        x+188,20,line,17,Honey,true);
+    label("当地工资 "+market.econ.money.book+" "+world::number(market.wage)+" / 天    ·    租金 "+
+        world::number(market.rent)+" / 天",x+188,45,line,14,White);
+    button("返回主菜单",x+width-148,12,148,41,[this]{open(Home);},Style::Glass,Icon::Left);
     const auto& route=world::route(spec.kind);
     const float top=80,h=a.H()-top-16,L=x+16,B=b-32;
     a.panel(x,top,b,h);
@@ -113,10 +121,16 @@ void WorldDesk::cities() {
     label("关税 "+world::pct(transport.duty)+"    换汇费 "+world::pct(transport.fee)+
          (transport.agency?"    代理费 "+world::pct(transport.agency):"    折算率 "+world::number(transport.rate,6)),
          L,top+126,B,14,Muted);
-    label(issue.empty()?(u().kind==world::Retail?"从该市场采购，货物在途时无法出售":"新业务将面向该市场，原有合同维持原条件"):issue,
-          L,top+157,B,14,issue.empty()?Teal:Brass);
+    if(!international) {
+        label("同一市场内经营，无需指定跨境伙伴。",L,top+157,B,14,Teal,true);
+        label(moving?"请核对迁入条件。":u().partner?"已保留原贸易伙伴。":"可直接核对新网点的投入和筹备时间。",
+              L,top+191,u().partner?B*.6f:B,14,Muted);
+    } else {
+        label(issue.empty()?(u().kind==world::Retail?"从该市场采购，货物在途时无法出售":"新业务将面向该市场，原有合同维持原条件"):issue,
+              L,top+157,B,14,issue.empty()?Teal:Brass);
+    }
     if(!moving) {
-        if(issue.empty() && u().partner!=c.id)
+        if(international && issue.empty() && u().partner!=c.id)
             act("设为贸易伙伴",L,top+178,B*.6f-4,39,Op::Partner,0,c.id,0,Style::Selected);
         if(u().partner) act("恢复本地",L+B*.6f+4,top+178,B*.4f-4,39,Op::Partner);
     }
@@ -209,8 +223,13 @@ void WorldDesk::atlas(Purpose mode) {
     },archiveOnly?Style::Selected:Style::Plain,Icon::Book);
     const float mapH=std::min(B*.45f,std::max(150.f,h-356));
     const Rect area{L,y+94,B,mapH};
-    atlasMap(area,now,ids,place,home);
-    button(zoomMap?"全图":"放大",L+B-77,area.y+8,69,31,[this]{zoomMap=!zoomMap;},Style::Glass);
+    const bool pair=mode==Headquarters && spec.mode==world::Mode::CrossBorder && spec.partner;
+    atlasMap(area,now,ids,place,pair?spec.partner:home,pair?world::validateScenario(spec).empty():reason(place).empty());
+    button(atlasCamera.scale>1?"全图":"放大",L+B-77,area.y+8,69,31,[this]{
+        const bool enlarge=atlasCamera.scale==1;
+        atlasCamera={};
+        if(enlarge) atlasCamera.scale=4.1f;
+    },Style::Glass);
     const float detail=y+h-132;
     const float rowTop=area.y+area.h+44;
     const int rows=std::max(1,int((detail-rowTop-2)/35)),per=rows*4,pages=std::max(1,(int(ids.size())+per-1)/per);
@@ -250,29 +269,42 @@ void WorldDesk::atlas(Purpose mode) {
     label(world::provenance(eco),L,detail+108,B-151,13,Muted);
     button("历史档案",L+B-143,detail+73,143,44,[this,place,k]{showHistory(place,k);},Style::Selected,Icon::Book);
 }
-void WorldDesk::atlasMap(Rect area,Tick now,const std::vector<int>& ids,int pick,int home) {
+void WorldDesk::atlasMap(Rect area,Tick now,const std::vector<int>& ids,int pick,int home,bool allowed) {
     auto& g=r();
     g.clip(area);
-    g.rectangle(area.x,area.y,area.w,area.h,rgb(192,220,217));
-    const float scale=std::min(area.w/360,area.h/151)*(zoomMap?4.1f:1.f);
-    const auto& focus=world::city(pick);
-    const float cx=area.x+area.w/2-(zoomMap?focus.lon*.001f:0)*scale;
-    const float cy=area.y+area.h/2+(zoomMap?focus.lat*.001f:11)*scale;
+    g.gradient(area.x,area.y,area.w,area.h,rgb(179,212,210),rgb(144,191,187));
+    auto& camera=atlasCamera;
+    const float scale=std::min(area.w/360,area.h/151)*camera.scale;
+    const bool zoomMap=camera.scale>1;
+    if(camera.subject!=pick || !SDL_RectsEqualFloat(&camera.bounds,&area)) {
+        const auto& focus=world::city(pick);
+        camera.bounds=area;camera.subject=pick;
+        camera.dx=zoomMap?-focus.lon*.001f*scale:0;
+        camera.dy=(zoomMap?focus.lat*.001f:11)*scale;
+    }
+    const float cx=area.x+area.w/2+camera.dx;
+    const float cy=area.y+area.h/2+camera.dy;
     const auto point=[&](int id) {
         auto& c=world::city(id);
         return Point{cx+c.lon*.001f*scale,cy-c.lat*.001f*scale};
     };
     auto selectedPoint=point(pick);
-    const auto grid=rgb(174,206,205);
+    const auto grid=alpha(Pine,32);
     for(int m=-180;m<=180;m+=30) g.line(cx+m*scale,area.y,cx+m*scale,area.y+area.h,grid,1);
     for(int n=-90;n<=90;n+=30) g.line(area.x,cy+n*scale,area.x+area.w,cy+n*scale,grid,1);
     // One land mesh submission even on the SDL compatibility renderer.
-    std::vector<SDL_Vertex> mesh;
-    mesh.reserve(sizeof(land)/sizeof(Triangle)*3);
-    auto append=[&](short x,short y) {
-        mesh.push_back({{cx+x*scale*.01f,cy+y*scale*.01f},{.965f,.928f,.808f,1.f},{}});
-    };
-    for(const auto& t:land) {append(t.x1,t.y1);append(t.x2,t.y2);append(t.x3,t.y3);}
+    // Filtering, hovering and advancing time don't move the coast. Reuse
+    // the same storage during a continuous trackpad gesture.
+    auto& mesh=coastline.vertices;
+    if(coastline.x!=cx || coastline.y!=cy || coastline.scale!=scale) {
+        coastline.x=cx;coastline.y=cy;coastline.scale=scale;
+        mesh.clear();
+        mesh.reserve(sizeof(land)/sizeof(Triangle)*3);
+        auto append=[&](short x,short y) {
+            mesh.push_back({{cx+x*scale*.01f,cy+y*scale*.01f},{.965f,.928f,.808f,1.f},{}});
+        };
+        for(const auto& t:land) {append(t.x1,t.y1);append(t.x2,t.y2);append(t.x3,t.y3);}
+    }
     a.surface_->geometry(mesh.data(),int(mesh.size()),nullptr,0);
     int closest=0;
     float best=144;
@@ -283,10 +315,41 @@ void WorldDesk::atlasMap(Rect area,Tick now,const std::vector<int>& ids,int pick
         const float dx=pt.x-a.mouseX_,dy=pt.y-a.mouseY_,d=dx*dx+dy*dy;
         if(d<best) {best=d;closest=id;}
     }
-    if(home) {
+    if(home && home!=pick) {
         auto pt=point(home);
-        g.line(pt.x,pt.y,selectedPoint.x,selectedPoint.y,Brass,1.7f);
+        if(home!=linkFrom || pick!=linkTo) {
+            linkFrom=home;linkTo=pick;
+            marketLink.reset();
+            a.animate(marketLink,0);
+        }
+        const float shown=a.animate(marketLink,1,585);
+        auto coord=[](int id) {
+            const auto& c=world::city(id);
+            return gui::atlas::Coord{c.lon*.001,c.lat*.001};
+        };
+        // Show a comparison, never imply that a blocked route is operating.
+        int segment=0;
+        gui::atlas::connection(coord(home),coord(pick),[&](gui::atlas::Coord p,gui::atlas::Coord q,float phase) {
+            if(!allowed && (++segment%2)) return;
+            const Point from{cx+float(p.lon)*scale,cy-float(p.lat)*scale};
+            const Point to{cx+float(q.lon)*scale,cy-float(q.lat)*scale};
+            const bool revealed=phase<=shown+.002f;
+            g.line(from.x,from.y,to.x,to.y,alpha(Paper,202),4.f);
+            g.line(from.x,from.y,to.x,to.y,allowed?(revealed?Teal:alpha(Teal,65)):Warn,2.25f);
+        });
         g.dot(pt.x,pt.y,5,Navy);g.dot(pt.x,pt.y,3,Gold);
+        if(std::hypot(pt.x-selectedPoint.x,pt.y-selectedPoint.y)>105) {
+            const string name=world::cityName(home,now);
+            const float width=std::min(138.f,float(g.measure(name,13,0,true).width+16));
+            const float x=std::max(area.x,std::min(pt.x-width*.5f,area.x+area.w-width));
+            const float y=pt.y+36<area.y+area.h?pt.y+9:pt.y-34;
+            if(SDL_PointInRectFloat(&pt,&area)) {
+                g.round(x,y,width,25,4,Navy);
+                label(name,x+4,y+12,width-8,13,Honey,true,Align::Center);
+            }
+        }
+    } else {
+        linkFrom=linkTo=0;
     }
     if(playing()) for(const auto& office:w().sites) {
         const auto pt=point(office.city);g.dot(pt.x,pt.y,4,Pine);g.dot(pt.x,pt.y,2,Mint);
@@ -300,10 +363,13 @@ void WorldDesk::atlasMap(Rect area,Tick now,const std::vector<int>& ids,int pick
     });
     const int marker=hover?closest:pick;
     const Point pt=point(marker);
-    const float left=std::min(area.x+area.w-134,std::max(area.x+4,pt.x-65));
+    if(!SDL_PointInRectFloat(&pt,&area)) {g.clearClip();return;}
+    const string name=world::cityName(marker,now);
+    const float width=std::min(152.f,std::max(65.f,float(g.measure(name,14,0,true).width+24)));
+    const float left=std::min(area.x+area.w-width-4,std::max(area.x+4,pt.x-width/2));
     const float ty=pt.y<area.y+39?pt.y+9:pt.y-36;
-    g.round(left,ty,130,27,4,alpha(Pine,235));
-    label(world::cityName(marker,now),left+4,ty+13,122,13,White,true,Align::Center);
+    g.round(left,ty,width,27,4,Pine);
+    label(name,left+4,ty+13,width-8,14,White,true,Align::Center);
     g.clearClip();
 }
 void WorldDesk::routes() {

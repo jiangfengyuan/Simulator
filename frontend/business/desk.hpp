@@ -27,8 +27,11 @@ public:
     void key(SDL_Scancode k);
     void finishInput();
     std::string caption,hint,directory;
-    bool checking=false;
+    bool checking=false,offscreen=false,motionPreview=false;
 private:
+#ifdef __APPLE__
+    friend class MacDesktop;
+#endif
     using Amount=world::Amount;
     using Tick=world::Tick;
     using Op=world::Op;
@@ -76,9 +79,27 @@ private:
     void select(int id);
     void branchCopy();
     void landing();
+    struct Opening {
+        int city,year,kind;
+        float hour;
+        const char* scene;
+        const char* prompt;
+    };
+    const Opening& opening() const;
+    void browse(int delta);
+    int featured=0;
+    static constexpr int OpeningCount=4;
+    void cityscape(Rect area,int city,int year,int kind,float hour,int stock,bool open,Color backing);
+    GeometryBuffer cityInk;
+    Motion pageMark,workMark,dayMark,pauseMark,storyMark,storyReveal,daylight,breakdown;
+    int displayedStory=-1;
+    Tick lightDay=-1;
+    Tick markDay=-1;
+    int markUnit=-1,markRoute=-1;
     void setup();
     void archives();
     void nav();
+    void dayClock(float x);
     void today();
     float priorities(float x,float y,float width);
     float alternatives(float x,float y,float width);
@@ -91,7 +112,7 @@ private:
     void period();
     void cashForecast();
     void atlas(Purpose purpose);
-    void atlasMap(Rect area,Tick now,const std::vector<int>& ids,int selectedId,int home);
+    void atlasMap(Rect area,Tick now,const std::vector<int>& ids,int selectedId,int home,bool allowed);
     void cities();
     void showHistory(int place,int activity,int tab=0);
     void almanac();
@@ -124,7 +145,20 @@ private:
     int continent=-1,listPage=0,archivePage=0,routePage=0,groupPage=0,statementTab=0;
     int stock=100,count=0,jobPage=0,ledgerPage=0,holdingPage=0,pinnedJob=0,reportDays=7;
     bool holdings=false;
-    bool archiveOnly=false,unlockedOnly=false,zoomMap=false,choosePartner=false,guideRetail=false;
+    bool archiveOnly=false,unlockedOnly=false,choosePartner=false,guideRetail=false;
+    // View-only transforms, independent of the active city and save data.
+    struct Camera {
+        Rect bounds{};
+        float scale=1,dx=0,dy=0;
+        int subject=-1;
+        void move(float factor,Point pivot,Point delta,bool studio);
+    } atlasCamera,studioCamera;
+    Motion marketLink;
+    int linkFrom=0,linkTo=0;
+    struct Coastline {
+        float x=0,y=0,scale=0;
+        std::vector<SDL_Vertex> vertices;
+    } coastline;
     Uint64 lastTime=0,fraction=0;
     Place where=Place::Campus;
     Facility building=Facility::Headquarters;

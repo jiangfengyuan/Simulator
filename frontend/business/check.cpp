@@ -19,10 +19,27 @@ int WorldDesk::check() {
         SDL_PumpEvents();
         if(!capture.empty()) a.capture(capture);
         require(a.drawFrame(),"无画面");
+        if(offscreen && a.surface_->native())
+            require(!a.perf_.presented && (SDL_GetWindowFlags(a.window_)&SDL_WINDOW_HIDDEN),
+                    "离屏检查不能显示窗口或提交屏幕帧");
         for(const auto& h:a.hotspots_) {
             require(h.rect.x>=-1 && h.rect.x+h.rect.w<=a.W()+1 && h.rect.h>0,"水平越界 "+h.label);
             require(h.scrollable || (h.rect.y>=-1 && h.rect.y+h.rect.h<=a.H()+1),"垂直越界 "+h.label);
         }
+    };
+    // A separate 30 Hz presentation clock for optional offscreen recordings.
+    // Each sequence uses the actual controller and render path. Taking more
+    // samples cannot progress a job or post an extra ledger entry.
+    int frames=0;
+    if(motionPreview) a.previewTime_=1;
+    auto record=[&](int count) {
+        if(!motionPreview || !count) return;
+        const auto before=playing()?world::digest(w()):0;
+        for(int i=0;i<count;++i) {
+            a.previewTime_=1+Uint64(frames)*1000/30;
+            draw("motion-"+to_string(frames++));
+        }
+        require(!playing() || before==world::digest(w()),"动效采样改变了经营进度");
     };
     auto press=[&](const Text& label) {
         for(int step=0;step<2;++step) {
@@ -43,11 +60,38 @@ int WorldDesk::check() {
         a.type(content);draw();press("确定");
         require(a.input_==App::Input::None,"输入失败 "+a.inputError_);
     };
-    auto decide=[&](const Text& command) {
+    auto decide=[&](const Text& command,int hold=0) {
         press(command);draw();require(proposed.allowed && pop==Confirm,command+" "+proposed.reason);press("确认执行");
-        require(pop==None,command+" "+explanation);draw();
+        require(pop==None,command+" "+explanation);record(hold);draw();
     };
-    draw("01-home");press("自选开局");draw("02-start");
+    draw("01-home");
+    record(54);
+    for(int i=0;i<OpeningCount;++i) {
+        require(featured==i,"开局顺序");
+        if(i) draw("01-opening-"+to_string(i));
+        const auto& entry=opening();
+        if(i==OpeningCount-1) {
+            press("城市档案");draw("01-archive-preview");
+            require(pop==Almanac && screen==Home && subject==entry.city && subjectKind==entry.kind,
+                    "城市档案与开局不符");
+            press("返回");draw();
+        }
+        press("查看开局");draw();
+        require(screen==Setup && !session && slots.empty() && spec.city==entry.city &&
+                spec.kind==entry.kind && spec.year==entry.year && world::validateScenario(spec).empty(),
+                "开局预览 "+to_string(i)+" "+world::validateScenario(spec));
+        press("返回主菜单");draw();press("下个开局");
+        if(i+1<OpeningCount) record(45);
+        draw();
+    }
+    require(featured==0 && slots.empty(),"浏览开局不应创建存档");
+    key(SDL_SCANCODE_LEFT);require(featured==OpeningCount-1,"向左浏览");
+    key(SDL_SCANCODE_RIGHT);require(featured==0,"向右浏览");draw();
+    open(Archives);draw("01-empty");press("主菜单");draw();
+#ifdef __APPLE__
+    if(a.desktop_) {a.desktop_->check();draw();}
+#endif
+    press("自选开局");draw("02-start");
     press("拟真经营");draw();press("26 周挑战");draw("02-realistic");
     require(spec.difficulty==world::Difficulty::Realistic && spec.challenge &&
         world::openingCapital(spec)<450000,"难度、挑战或开局资金无效");
@@ -88,6 +132,7 @@ int WorldDesk::check() {
     press("搜索城市、国家或编号");text("深圳");draw();
     require(spec.city==4 && world::validateScenario(spec).empty() && offered("开业  ·  深圳墟"),"早期街市识别失败");
     press("跨境创业");draw();press("范例  ·  纽约购入横滨生丝");draw("history-trade");
+    record(54);
     require(spec.partner==36 && spec.city==257 && world::validateScenario(spec).empty(),"贸易方向错误");
     press("当地创业");draw();
     press("清除筛选");draw();press("搜索城市、国家或编号");text("纽约");draw("03-history");
@@ -96,8 +141,16 @@ int WorldDesk::check() {
     require(!offered("信贷与银行"),"缺证路线仍可开局");
     press("返回");draw();
     press("返回主菜单");draw();press("广州商店首日");draw("05-shop");
+    record(50);
     require(screen==Today && !speed,"开局应当暂停");
     const auto initial=world::digest(w());
+#ifdef __APPLE__
+    if(a.desktop_) {
+        a.desktop_->check();
+        require(screen==Today && world::digest(w())==initial && !speed,"Mac 菜单改变了经营进度");
+        draw();
+    }
+#endif
     SDL_KeyboardEvent find{};
     find.scancode=SDL_SCANCODE_K;
 #ifdef __APPLE__
@@ -114,26 +167,58 @@ int WorldDesk::check() {
     press("下一事件");draw();
     require(pop==SkipDay && world::digest(w())==initial,"开局误按快进丢失营业日");
     press("回到这笔生意");draw();
+    if(motionPreview) {
+        const auto x=a.mouseX_,y=a.mouseY_;
+        auto it=std::find_if(a.hotspots_.begin(),a.hotspots_.end(),[](const auto& h){return h.label=="采购 100 件";});
+        require(it!=a.hotspots_.end(),"缺少采购入口");
+        const int index=int(it-a.hotspots_.begin());
+        const auto rect=it->rect;
+        a.mouseX_=rect.x+rect.w*.5f;a.mouseY_=rect.y+rect.h*.5f;
+        a.pressedControl_=index;a.pressedName_=it->label;a.pressedRect_=rect;
+        record(5);
+        require(a.hover_==index && SDL_RectsEqualFloat(&rect,&a.hotspots_[index].rect),
+                "按下时按钮热区漂移");
+        a.cancelPointer();record(5);
+        require(a.hover_==index && SDL_RectsEqualFloat(&rect,&a.hotspots_[index].rect),
+                "回弹时按钮热区漂移");
+        a.mouseX_=x;a.mouseY_=y;
+    }
     press("采购 100 件");draw("06-preview");
+    record(36);
+#ifdef __APPLE__
+    if(a.desktop_) require(!a.desktop_->enabled(MacDesktop::New) && !a.desktop_->enabled(MacDesktop::Open) &&
+        !a.desktop_->enabled(MacDesktop::Find) && !a.desktop_->enabled(MacDesktop::Settings) &&
+        !a.desktop_->enabled(MacDesktop::Home),"Mac 菜单穿透经营确认");
+#endif
     a.key(find);require(pop==Confirm && a.input_==App::Input::None,"搜索穿透业务预览");
     press("取消");draw();
     require(world::digest(w())==initial,"取消预览改变了世界");
-    decide("采购 100 件");
+    decide("采购 100 件",32);
+    draw("06-stocked");
     require(u().stock==100,"采购数量");
-    decide("确认需求 · 60 件");
-    decide("陈列与营业");
+    decide("确认需求 · 60 件",30);
+    decide("陈列与营业",30);
     require(w().jobs.size()==1 && w().jobs[0].stage==world::Stage::Working,"开工失败");
     press("业务交付");draw("07-jobs");press("下一事件");draw("08-ready");
     require(!speed && w().jobs.front().stage==world::Stage::Ready,"交付前应暂停");
     press("下一事件");draw();
     require(pop==SkipDay && w().now==world::at(2010,1,1,16),"未交付时没有提醒");
-    press("回到这笔生意");draw();
-    decide("收银交货");
+    press("回到这笔生意");draw("08-checkout");
+    record(43);
+    decide("收银交货",45);
+    draw("08-afternoon");
     require(w().completed==1 && u().stock==40,"收银失败或重复交付");
     press("结算首日");draw("09-first-day");
+    record(66);
     require(pop==Statement && w().days.size()==1 && w().days.front().profit==14000 &&
-        w().days.front().change==-10000 && w().book.get(world::Inventory)==24000,"首日账目错误");
-    press("借贷流水");draw("10-ledger");press("返回经营");draw();
+        w().days.front().change==-10000 && w().book.cash()==440000 &&
+        w().book.get(world::Inventory)==24000,"首日账目错误");
+    press("借贷流水");draw("10-ledger");press("返回经营");draw("10-evening");
+    record(45);
+    if(motionPreview) {
+        std::cout<<"Offscreen motion: "<<frames<<" frames at 30 fps, unchanged game state.\n";
+        a.previewTime_=0;
+    }
     press("客户报价");draw("11-offer");
     press("推进至营业时间");draw();
     require(w().now%world::Day==32 && screen==Offers,"营业时间跳转失败");
@@ -292,6 +377,23 @@ int WorldDesk::check() {
             "本人摆摊仍可招聘、授权或扩建");
     press("财务报表");draw("33-owner-finance");
     require(disabled("引入股东"),"本人摆摊仍可出让股权");
+    // Exercise the same editable openings after several existing saves.
+    // Check the created world, not just the values visible in setup.
+    for(int i=1;i<OpeningCount;++i) {
+        press("主菜单");draw();
+        press("下个开局");draw();
+        const auto& s=opening();
+        press("查看开局");draw();
+        const auto name=archiveName;
+        press("开业  ·  "+string(world::cityName(s.city,world::at(s.year))));
+        draw("34-opening-"+to_string(i));
+        require(playing() && !speed && pop==None && w().now==world::at(s.year,1,1,8) &&
+                u().city==s.city && u().kind==s.kind && slot==name,"推荐开局没有按预览开业");
+        const auto digest=world::digest(w());
+        press("主菜单");draw();
+        press("继续经营  ·  "+name);draw();
+        require(playing() && slot==name && world::digest(w())==digest,"继续经营丢失开局状态");
+    }
     std::cout<<"World GUI passed: 426-city catalogue, era, 24 routes, owner-only limits, purchase, delivery, accounts, "
                "pricing, promotion, delegation, diorama, copy, resume, branch, bank partnership, delay, collection and restart.\n";
     return 0;

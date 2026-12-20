@@ -32,8 +32,9 @@ static int runGame(int argc, char** argv) {
 #ifdef _WIN64
                      "Windows software renderer check: --graphics-check --smoke --warp --output-dir dir\n"
 #endif
-                     "Study profiles: standard, dlaa, extreme, dlss-quality, rr, quality-rr, fsr, xess, metalfx.\n"
+                     "Study profiles: standard, high, dlaa, extreme, dlss-quality, rr, quality-rr, fsr, xess, metalfx.\n"
 #ifdef __APPLE__
+                     "              [--world-check --offscreen [--motion-preview] --output-dir new-directory]\n"
                      "              [--benchmark --output-dir dir [--sample-seconds 300]]\n"
 #endif
                      "Worlds/world-<slot>.sqlite3 is independent of legacy gui-<slot>.sqlite3. No save is overwritten by --start.\n";

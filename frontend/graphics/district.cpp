@@ -125,6 +125,11 @@ void Builder::streetlife() {
 // have recessed panes, structural columns and an independently shaded reveal.
 void Builder::tower(float x,float y,float z,float w,float d,int floors,int style,bool hero) {
     Group base(pose,{x,y,z});
+    const bool historic=map.where==Place::City && !hero && map.era<MapView::Industrial;
+    if(map.where==Place::City && !hero && map.era!=MapView::Modern) {
+        floors=std::min(floors,3+int(map.era)*2);
+        if(historic) style=style%3==0?4:style%3==1?1:5;
+    }
     const float step=16.f,roof=floors*step;
     const Palette wall[]={limestone,{0xbe714d,Brick},{0x9eaaa9,Concrete},{0x465462,Steel},
                           {0xe6dcc6,Stone},{0xa5886e,Stone}};
@@ -275,6 +280,25 @@ void Builder::tower(float x,float y,float z,float w,float d,int floors,int style
             box(0,outer+4,0,28,8,.65f,limestone);
             box(0,outer+8.5f,0,31,3,.37f,limestone);
         }
+    }
+    if(historic) {
+        // Old merchant blocks have a hipped roof and paired flues.
+        const Palette tile=style==1?slate:Palette{0x974833,Brick};
+        const float a=w*.5f+3,b=d*.5f+3,hip=std::min(a,b)*.61f;
+        const float low=roof+4,high=low+hip*.58f;
+        for(int j=0;j<4;++j) {
+            Group side(pose,{},j*pi/2);
+            float s=j%2?b:a,t=j%2?a:b;
+            face({-s,t,low},{-s+hip,t-hip,high},{s-hip,t-hip,high},{s,t,low},tile);
+            tube({-s,t,low},{-s+hip,t-hip,high},.74f,iron,4);
+            box(0,t,roof+2,s*2,2,2,clad);
+        }
+        box(0,0,high-.12f,2*(a-hip),2*(b-hip),.24f,tile);
+        for(float sign:{-1.f,1.f}) {
+            box(sign*w*.27f,0,low,6,8,high+7-low,clad);
+            box(sign*w*.27f,0,high+7,7,9,1.5f,iron);
+        }
+        return;
     }
     if(bank) {
         box(0,0,roof+12,w-51,d-51,3.21f,iron);

@@ -350,6 +350,7 @@ int App::graphicsStudy() {
     const auto original=game_->state().revision;
     const int frames=options_.studyFrames,runs=std::max(1,options_.studyRuns);
     const auto profile=options_.studyProfile.empty()?"standard":options_.studyProfile;
+    const bool high=profile=="high"; // Recommended Mac target: High, raster, native resolution.
     const bool extreme=profile=="extreme",rr=profile=="rr" || profile=="quality-rr";
     const int filter=profile=="fsr"?3:profile=="xess"?4:profile=="metalfx"?5:
                      profile=="dlaa" || profile=="dlss-quality" || rr?2:1;
@@ -378,16 +379,20 @@ int App::graphicsStudy() {
         {"enter",Place::Campus,2,1,3}
     };
     map_.building=Facility::Headquarters;map_.room=Room::Director;
-    for(int run=1;run<=runs;++run) for(int pass=rr?2:1;pass<=(t.caps.ray?3:1);++pass) {
+    const int lastPass=!high && t.caps.ray?3:1;
+    for(int run=1;run<=runs;++run) for(int pass=rr?2:1;pass<=lastPass;++pass) {
         const int light=extreme?std::min(3,pass+1):pass;
         const bool full=extreme && pass==3;
         const char* prefix=extreme?(pass==1?"rt3-":pass==2?"pt2-":"full-"):
                                    (light==1?"base-":light==2?"rt-":"pt-");
-        p.resetQuality(extreme?5:4);
-        p.detail=extreme?4:2;p.activity=2;p.shadow=4;p.reflections=1;
+        p.resetQuality(high?3:extreme?5:4);
+        if(!high) {
+            p.detail=extreme?4:2;p.activity=2;p.shadow=4;p.reflections=1;
+            p.rt=extreme?3:2;p.pt=extreme?2:1;p.sampling=extreme?3:2;
+        }
         p.light=light;p.priority=0;p.filter=filter;p.vsync=0;p.frameGen=1;
         p.dlss=filter==2?scale:0;p.scale=filter>=3?scale-1:0;p.rr=rr?2:1;
-        p.rt=extreme?3:2;p.pt=extreme?2:1;p.sampling=extreme?3:2;p.inspection=true;p.fullPath=full;
+        p.inspection=true;p.fullPath=full;
         const auto expectedScaler=scaler+(rr?" + RR":"");
         const char* expectedLight=full?"全路径追踪 · 实验":light==1?"常规光照":light==2?"光线追踪":"路径追踪";
         for(const auto& shot:shots) {
@@ -428,7 +433,8 @@ int App::graphicsStudy() {
                 surface_->beforeInput();drawFrame();
                 const auto now=SDL_GetTicksNS();
                 if(t.presented!=1 || t.lighting!=expectedLight || t.scaler!=expectedScaler ||
-                   t.rtLevel!=p.rt || t.ptLevel!=p.pt || (scale==5 &&
+                   t.quality!=p.preset || t.autoStep!=0 ||
+                   t.rtLevel!=(high?1:p.rt) || t.ptLevel!=(high?1:p.pt) || (scale==5 &&
                    (t.internalW!=t.viewportW || t.internalH!=t.viewportH)))
                     throw std::runtime_error("帧时间研究发生意外回退或插帧 "+name+" "+t.lighting+" "+t.scaler+" "+t.notes);
                 rows.push_back({(now-before)*1.e-6,t.gpuTime,t.submitTime,int(map_.where),
@@ -457,7 +463,7 @@ int App::graphicsStudy() {
                 const auto& a=rows[j];
                 raw<<name<<','<<run<<','<<j<<','<<a.dt<<','<<a.gpu<<','<<a.submit<<','<<a.location<<','
                    <<a.w<<','<<a.h<<','<<t.lighting<<','<<t.scaler<<','<<a.viewportW<<','<<a.viewportH<<','
-                   <<profile<<','<<p.rt<<','<<p.pt<<",0\n";
+                   <<profile<<','<<t.rtLevel<<','<<t.ptLevel<<",0\n";
             }
             if(game_->state().revision!=original || game_->state().week!=1 || game_->desk().cash!=120000)
                 throw std::runtime_error("采样不应改变经营数据");

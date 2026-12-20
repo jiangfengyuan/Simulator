@@ -65,7 +65,11 @@ void App::helpDialog() {
     r.label("26 周挑战",x,a.y+106,w,19,Teal,Align::Left,true);
     r.label("第 26 周末，集团至少有 18 万元现金、还清贷款，并收齐 10 单尾款。",x,a.y+146,w,15,Ink);
     r.label("任一受控钱包周末无法支付账款，挑战会提前结束。通关后可选两种沙盒。",x,a.y+row(34)+146,w,14,Muted);
+#ifdef __APPLE__
+    const char* keys[]={"Cmd + 1 / 2","Cmd + 3 / 4","Cmd + 5 / 6","Cmd + 7 / 8","Option + S / R","Option + C / X","Cmd + 9","Esc / Cmd + ?"};
+#else
     const char* keys[]={"F1   /   F2","F3   /   F4","F5   /   F6","F7   /   F8","Alt + S   /   R","Alt + C   /   X","F9","Esc   /   F12"};
+#endif
     const char* info[]={"返回场景 / 经营终端","经理 / 集团","周报 / 沙盒","订单 / 资金","普通单 / 加急单","确认 / 取消预览","预览本周结算","返回 / 经营指南"};
     const float cell=(w-20)/2;
     for(int i=0;i<8;++i) {
@@ -76,8 +80,13 @@ void App::helpDialog() {
         r.label(info[i],left+155,cy,cell-155,14,Ink);
     }
     r.label("M 世界地图    C 城市    H 园区    O 办公桌    1–8 进入地标    右键或 Esc 返回",x,a.y+a.h-183,w,14,Teal);
+#ifdef __APPLE__
+    r.label("捏合或用加减键缩放，双指滑动平移，0 复位，V 切换地点名称。",x,a.y+a.h-147,w,14,Muted);
+    r.label("Cmd + K 快速前往。Tab 选择，Return 确认。Cmd + 逗号打开设置。",x,a.y+a.h-111,w,14,Muted);
+#else
     r.label("滚轮或加减键缩放，拖动或用方向键平移，0 复位，V 切换地点名称。",x,a.y+a.h-147,w,14,Muted);
     r.label("Ctrl / Cmd + K 快速前往。Tab 选择，Enter 确认，Home / End 跳到列表首尾。",x,a.y+a.h-111,w,14,Muted);
+#endif
     button("知道了",x+w-179,a.y+a.h-70,179,46,[this]{showDialog(Dialog::None);},Style::Primary,Icon::Check);
 }
 

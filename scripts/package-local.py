@@ -77,6 +77,7 @@ def sources(names):
         "frontend/graphics/*.metal", "frontend/graphics/*.hlsl", "frontend/graphics/*.h",
         "frontend/graphics/*.cmake", "frontend/graphics/*.h.in",
         "frontend/macos/*.svg", "frontend/macos/*.swift", "frontend/macos/*.plist.in",
+        "frontend/macos/*.mm", "frontend/macos/*.hpp",
         ".github/workflows/*.yml",
     )
     files = set(required)

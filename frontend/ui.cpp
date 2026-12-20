@@ -9,7 +9,12 @@ using std::to_string;
 
 float App::clock() const {
     if(options_.graphicsCheck) return inspectionTime_;
-    return (!game_->motion||acceptance_)?0.f:(SDL_GetTicks()%1200000)/1000.f;
+    return motionEnabled()?(frameTime_%1200000)/1000.f:0.f;
+}
+float App::animate(Motion& track,float target,int settleMs) {
+    const auto value=track.sample(target,frameTime_,motionEnabled(),settleMs);
+    if(track.moving()) refreshSoon_=true;
+    return value;
 }
 float App::margin() const {return std::max(24.f,(W()-1450.f)/2);}
 void App::finish(float bottomY) {contentEnd_=std::max(contentEnd_,bottomY);}
@@ -76,8 +81,9 @@ void App::meter(float x,float y,float w,float value,Color color,Color bg,float h
     if(value>0) renderer_->round(x,y,std::min(w,std::max(h,w*value)),h,h/2,color);
 }
 void App::valueLine(const std::string& name,const std::string& value,float x,float cy,float w,Color color,bool strong) {
-    renderer_->label(name,x,cy,w*.47f,14,Muted);
-    renderer_->label(value,x+w*.48f,cy,w*.52f,strong?18:15,color,Align::Right,strong);
+    const int cap=world_?2200/game_->textScale:32;
+    renderer_->label(name,x,cy,w*.47f,std::min(14,cap),Muted);
+    renderer_->label(value,x+w*.48f,cy,w*.52f,std::min(strong?18:15,cap),color,Align::Right,strong);
 }
 
 // Each visible control and its hit rectangle share the same layout, scroll transform and modal layer.
@@ -110,6 +116,12 @@ bool App::hot(const std::string& name,Rect rect,Action action,bool disabled,Rect
 void App::button(const std::string& label,float x,float y,float w,float h,Action action,
                  Style style,Icon icon,bool disabled,int size) {
     const bool over=hot(label,{x,y,w,h},std::move(action),disabled);
+    if(world_) {
+        // Bound the type by the key height, including the 200% text preset.
+        // Narrow transport keys should not shrink just their longest label.
+        const float limit=w<=48?16.f:std::min(24.f,h*.53f);
+        size=std::min(size,int(limit*100/game_->textScale));
+    }
     Color fg=Ink,bg=over?Foam:White,edge=over?Teal:rgb(178,181,163);
     switch(style) {
         case Style::Primary: fg=White;bg=over?Pine:Teal;edge=bg;break;
@@ -128,7 +140,22 @@ void App::button(const std::string& label,float x,float y,float w,float h,Action
         } else {bg=rgb(232,234,227);fg=rgb(97,111,104);edge=rgb(214,218,210);}
     }
     auto& r=*renderer_;
-    const bool pressed=over && pressedControl_>=0 && pressedControl_==int(hotspots_.size())-1;
+    const int index=int(hotspots_.size())-1;
+    const bool pressed=over && pressedControl_>=0 && pressedControl_==index;
+    // Keep the full hit target stable even while the face of the key moves.
+    if(pressed && (animatedControl_!=index || animatedName_!=label)) {
+        animatedControl_=index;animatedName_=label;
+        pressMotion_.reset();
+        animate(pressMotion_,0);
+    }
+    if(index>=0 && index==animatedControl_ && animatedName_==label) {
+        const float depth=animate(pressMotion_,pressed?1.f:0.f,170);
+        if(!pressed && !pressMotion_.moving()) animatedControl_=-1;
+        if(motionEnabled()) {
+            const float inset=std::min(3.f,w*.014f)*depth;
+            x+=inset;w-=2*inset;y+=1.5f*depth;h-=2*depth;
+        }
+    }
     const float radius=std::min(6.f,h*.24f);
     if(bg.a) r.round(x,y,w,h,radius,bg);
     if(edge.a) r.round(x,y,w,h,radius,edge,1.15f);
@@ -136,7 +163,6 @@ void App::button(const std::string& label,float x,float y,float w,float h,Action
         r.rectangle(x+6,y+1,w-12,1,alpha(White,style==Style::Gold?140:49));
     if(pressed) {
         r.round(x,y,w,h,radius,alpha(Night,36));
-        y+=1.f;
     }
     const float is=icon==Icon::None?0:std::min(h*.55f,float(size+4)), pad=is?8.f:0;
     const bool bold=style==Style::Gold || style==Style::Primary || style==Style::Dark || style==Style::Selected;
@@ -326,6 +352,10 @@ void App::toast() {
 
 void App::frame() {
     refreshSoon_=false;
+    frameTime_=previewTime_?previewTime_:SDL_GetTicks();
+#ifdef __APPLE__
+    reduceMotion_=desktop_ && desktop_->reducedMotion();
+#endif
     auto& r=*renderer_;
     r.beginFrame();
     surface_->begin(game_->graphics,world_?world_->week():game_->loaded()?game_->state().week:1,rgb(236,240,235));
@@ -334,6 +364,7 @@ void App::frame() {
         dialog_!=Dialog::None?int(dialog_):world_?world_->overlay():0;
     const bool returning=lastLayer_>0 && layer==0;
     if(layer!=lastLayer_ || game_->page!=lastPage_ || game_->view!=lastView_) {
+        animatedControl_=-1;
         cancelPointer();
         focus_=-1; modalScroll_=maxModalScroll_=0;
         if(game_->page!=lastPage_ || game_->view!=lastView_) scroll_=0;

@@ -126,7 +126,6 @@ Finish materialAt(float3 p,float3 n,uint code,uint tag,float footprint,CONST d) 
     uint id=code>>24;
     float3 base=rgbOf(code);
     float2 uv=abs(n.z)>.64?p.xy:(abs(n.x)>.62?p.yz:p.xz);
-    float2 k=floor(uv*.1);
     float weather=d.world.w,season=d.world.z;
     float night=1-d.sky.w;
     // Procedural surfaces have no mip chain. Integrate their high frequency

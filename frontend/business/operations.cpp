@@ -77,9 +77,17 @@ void WorldDesk::today() {
     a.scrollArea(119,a.H(),a.scroll_);
     a.panel(x,y,wide,288,Pine);
     const float l=x+22,c=wide-44;
+    const auto date=world::date(data.now);
+    const float hour=date.hour+date.minute/60.f;
+    if(lightDay!=data.now/world::Day) {lightDay=data.now/world::Day;daylight.reset();}
+    const float light=a.animate(daylight,hour,660);
+    const float sceneWidth=std::min(376.f,wide*.445f);
+    const float copy=c-sceneWidth*.66f;
+    cityscape({x+wide-sceneWidth-1,y+1,sceneWidth,193},unit.city,date.year,unit.kind,light,unit.stock,
+              !bankrupt && hour>=8 && hour<20 && unit.stopUntil<=data.now,Pine);
     r().icon(Icon::Flag,l+9,y+30,19,Gold);
-    label(first?"广州商店  /  第一个营业日":world::milestone(data),l+29,y+30,c-169,15,Mint,true);
-    a.badge("第 "+to_string(week())+" 周",x+wide-132,y+30,109,Honey,alpha(White,23),Icon::Calendar);
+    label("第 "+to_string(week())+" 周   /   "+(first?"广州商店的第一天":world::milestone(data)),
+          l+29,y+30,copy-29,15,Mint,true);
     string name=world::nextStep(data,selected);
     if(first && data.completed && wait) name="结账，看看今天赚了多少";
     if(remedy) name="检查账款并安排资金";
@@ -123,16 +131,16 @@ void WorldDesk::today() {
         headline="团队暂缓接单，需要你决定";
         details=change.reason;
     }
-    label(headline,l,y+82,c,28,White,true);
+    label(headline,l,y+80,copy,28,White,true);
     if(bankrupt) details="历史与失败记录已保留，选择新的经营路线后重新开业。";
-    label(details,l,y+127,c,16,Honey,true);
+    label(details,l,y+122,copy,16,Honey,true);
     string help;
     if(bankrupt) help="限制扩张至 "+world::stamp(data.restrictedUntil,false);
     else if(next && cmd.op==Op::Start) help="预计用时 "+duration(next->duration)+"    ·    完成后点击「"+(next->starter?string("提交记录并收款"):
             next->mandated?q.handover:string(route.handover))+"」";
     else if(next) help=world::status(data,*next);
-    else if(cmd.op==Op::Buy) help="预计购入 "+to_string(cmd.value)+route.unit+"，支出 "+money(world::stockPrice(data,selected,cmd.option!=0)*cmd.value)+
-        "。卖出后再结转成本。";
+    else if(cmd.op==Op::Buy) help="购入 "+to_string(cmd.value)+" "+route.unit+" 需付 "+money(world::stockPrice(data,selected,cmd.option!=0)*cmd.value)+
+        "，售出后计入成本。";
     else if(cmd.op==Op::Accept) help="扣除直接成本等，预计剩 "+money(q.contribution)+"    ·    "+duration(q.duration)+"    ·    "+settlement(unit,q);
     else help="下一事件  "+world::stamp(due)+"    /    可同时经营其他网点";
     if(first && data.completed && wait) help="20:00 支付工资和房租。营业有利润，现金也可能减少。";
@@ -141,7 +149,7 @@ void WorldDesk::today() {
     if(delegated && closed && q.used && next && next->stage==world::Stage::Working)
         help="最近一笔预计 "+world::stamp(next->due)+" 完工，员工会继续办理。";
     if(!change.title.empty()) help="可先预览再确认，也可以到「员工授权」或「客户报价」自行调整。";
-    label(help,l,y+163,c,15,White);
+    label(help,l,y+161,copy,15,White);
     r().rectangle(l,y+191,c,1,alpha(Mint,76));
     string action=wait?"推进至 "+world::stamp(due):name;
     if(first && data.completed && wait) action="结算首日";
@@ -168,7 +176,27 @@ void WorldDesk::today() {
     const float p=left+18,e=narrow-36;
     a.title("现金与利润",p,y+30,e-100,Icon::Wallet);
     button("查账",p+e-85,y+13,85,34,[this]{open(Finance);},Style::Ghost,Icon::Report);
-    label(money(data.book.cash()),p,y+77,e,28,gap?Warn:Pine,true);
+    const int samples=std::min(7,int(data.days.size()));
+    const auto cash=money(data.book.cash());
+    const bool trend=samples>=2 && r().measure(cash,26,0,true).width<e-122;
+    label(cash,p,y+77,trend?e-122:e,28,gap?Warn:Pine,true);
+    if(trend) {
+        const auto firstDay=data.days.end()-samples;
+        auto low=firstDay->cash,high=low;
+        for(auto day=firstDay;day!=data.days.end();++day) {
+            low=std::min(low,day->cash);high=std::max(high,day->cash);
+        }
+        const auto tint=firstDay->cash<=data.days.back().cash?Teal:Brass;
+        label("近 "+to_string(samples)+" 日结余",p+e-112,y+56,112,12,Muted,false,Align::Right);
+        Point last{};
+        for(int i=0;i<samples;++i) {
+            const auto value=(firstDay+i)->cash;
+            const float t=low==high?.5f:float(double(value-low)/double(high-low));
+            const Point pt{p+e-103+100.f*i/(samples-1),y+93-21*t};
+            if(i) r().line(last.x,last.y,pt.x,pt.y,tint,2);
+            r().dot(pt.x,pt.y,i==samples-1?3.f:2.f,tint);last=pt;
+        }
+    }
     label("可用 "+money(free)+"    /    日支出 "+money(cost),p,y+108,e,14,Muted);
     label(gap?"七日资金缺口 "+money(gap):"七日内预计无缺口  ·  可扩张 "+money(world::freeForGrowth(data)),
           p,y+131,e,14,gap?Warn:Teal,true);
@@ -192,7 +220,7 @@ void WorldDesk::today() {
         else if(eligible && !unit.mandated && unit.paidBatches>=permit.completed)
             activity="起步服务已达标。"+permit.gap+"，在「员工授权」查看条件。";
         else if(first && !data.completed)
-            activity="先按金色按钮完成今天的生意。每次确认前都能查看余额变化，也可以取消。";
+            activity="按金色按钮查看这笔生意对现金的影响。确认后才会扣款或收款。";
         else if(q.reason.empty() && q.contribution>0) {
             activity="每笔预计贡献 "+money(q.contribution)+"    /    "+world::breakEven(data,selected,q);
         } else if(!data.days.empty()) {
@@ -286,15 +314,20 @@ void WorldDesk::workflow(float x,float y,float width,bool first,const world::Quo
     const bool bank=financial && u().kind==world::Bank;
     const bool mandate=job?job->mandated:q.mandated;
     const char* shop[]={"进货","确认顾客需求","陈列营业","收银交货","结算首日"};
-    const char* work[]={"确认需求","备料或开工","等待完工","交付验收","跟进回款"};
+    const bool buying=op==Op::Buy || op==Op::CreditBuy;
+    const char* work[]={buying?"采购备货":"确认需求","备料或开工","等待完工","交付验收","跟进回款"};
     const char* service[]={"确认委托","开始服务","等待完成","提交记录","收服务费"};
     const char* finance[]={"受理申请","核对资料","等待完成",mandate?"递交复核":bank?"审批放款":"合同生效",
                             mandate && bank?"收服务费":bank?"收回本息":u().kind==world::Fund?"按期收费":"结算佣金"};
-    const auto task=first?shop:starter?service:financial?finance:work;
+    const bool settled=guideRetail && selected==1 && data.days.size()==1 &&
+        data.days.front().time==data.now && data.days.front().completed && u().delivered && !job;
+    const auto task=(first || settled)?shop:starter?service:financial?finance:work;
     int step=0;
-    if(first) {
+    if(settled) step=5;
+    else if(first) {
         step=data.completed?4:u().stock?1:0;
-        if(job && job->stage!=Stage::Inbound) step=job->stage==Stage::Accepted?2:3;
+        if(job && job->stage!=Stage::Inbound)
+            step=(job->stage==Stage::Accepted || job->stage==Stage::Working)?2:3;
     } else if(job) {
         switch(job->stage) {
             case Stage::Accepted:case Stage::Inbound:step=1;break;
@@ -305,19 +338,33 @@ void WorldDesk::workflow(float x,float y,float width,bool first,const world::Quo
     } else if(op==Op::Acknowledge && u().delivered && data.dailyJobs) step=5;
     a.panel(x,y,width,116);
     const float cell=(width-32)/5;
+    const int routeId=first || settled?-1:starter?-2:u().kind;
+    if(markUnit!=selected || markRoute!=routeId) {
+        markUnit=selected;markRoute=routeId;workMark.reset();
+    }
+    const float position=a.animate(workMark,float(step),395);
+    const float start=x+33,track=4*cell,nodeX=start+std::min(4.f,position)*cell;
+    r().rectangle(start,y+55,track,2,Line);
+    if(nodeX>start) r().rectangle(start,y+55,nodeX-start,2,Teal);
+    for(int i=0;i<5;++i) r().dot(start+cell*i,y+56,3,i<step?Teal:Line);
+    r().dot(nodeX,y+56,6,Paper);
+    r().dot(nodeX,y+56,5,Teal);
+    r().dot(nodeX,y+56,2.6f,Gold);
     for(int i=0;i<5;++i) {
         const float left=x+16+i*cell;
         const auto color=i==step?Teal:i<step?Pine:Muted;
-        r().dot(left+17,y+32,14,i==step?Teal:i<step?Foam:Linen);
-        if(i<step) r().icon(Icon::Check,left+17,y+32,14,Teal);
-        else label(to_string(i+1),left+3,y+32,28,14,i==step?White:Muted,true,Align::Center);
-        label(task[i],left+40,y+32,cell-47,15,color,true);
-        r().rectangle(left,y+55,cell-8,3,i<=step?Teal:Line);
+        r().dot(left+17,y+27,14,i==step?Teal:i<step?Foam:Linen);
+        if(i<step) r().icon(Icon::Check,left+17,y+27,14,Teal);
+        else label(to_string(i+1),left+3,y+27,28,14,i==step?White:Muted,true,Align::Center);
+        label(task[i],left+40,y+27,cell-47,15,color,true);
     }
     const char* tips[]={"先为附近的居民备货。进货会占用现金，剩下的商品可以留到明天。","有了库存，确认今天愿意购买的数量。此时顾客还没有付款。",
         "准备好商品后开始营业，时间暂停时点击「下一事件」即可完成营业。","到营业结束时，点击「收银交货」。商品卖出后才会确认收入。","对照工资、房租、剩余库存，看看利润和现金相差在哪里。"};
     string tip;
-    if(first) tip=tips[step];
+    if(settled) tip="首日已结账。还剩 "+to_string(u().stock)+" 件商品，明天开门前可以先看看「客户报价」。";
+    else if(first && job && job->stage==Stage::Working)
+        tip="正在营业。点击「下一事件」前往 "+world::stamp(job->due)+"，再收银交货。";
+    else if(first) tip=tips[step];
     else if(staffRunning()) tip="「经营一周」推进七次日结，遇到异常会暂停，结束后查看经营复盘。可随时在「业务交付」亲自接手。";
     else if(job && job->stage==Stage::Review) tip="验收未通过。可以支付补救成本重新处理，也可以取消并承担损失。";
     else if(job && job->stage==Stage::Overdue) tip="到期未收款。打开「业务交付」选择催收、展期或核销。";
@@ -335,7 +382,8 @@ void WorldDesk::workflow(float x,float y,float width,bool first,const world::Quo
         "放款时现金转成贷款资产。只有收到的利息才算收入，坏账和筹资会降低利润。";
     else if(financial) tip=u().kind==world::Broker?"保费归承保公司。保单生效后收取佣金，退保可能冲回。":
         "客户资产单独核算。每 30 天按组合规模收费，回撤可能引起赎回。";
-    else if(op==Op::Buy) tip="采购先占用现金。用料或商品交给客户后，才转为已售成本。";
+    else if(buying) tip=world::perishables(u().kind)?"按今天的需求备料。用不完的原料会损耗，不能全部留到明天。":
+        "采购先占用资金。用料或商品交给客户后，才转为已售成本。";
     else if(job && job->term) tip="交付确认收入，"+to_string(job->term)+" 天后收款。在「业务交付」跟进账期。";
     else if(op==Op::Acknowledge) tip="营业时间为 08:00 至 20:00。等候期间可以查看客户报价、备货或调整经营计划。";
     else tip="在「客户报价」调整价格和批量。确认需求后再开工，完工后记得交付。";

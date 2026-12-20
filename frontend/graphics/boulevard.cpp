@@ -228,6 +228,34 @@ void Builder::citySite(int k) {
     Group site(pose,{center.x,center.y,1.6f});
     if(k==1) {
         box(0,27,-5.6f,406,228,6,quay);
+        if(map.era<MapView::Industrial) {
+            // A break-bulk quay. Keep the same operating footprint as the
+            // container port so navigation and camera targets stay aligned.
+            for(int i=-4;i<=4;++i) for(int j=-1;j<=1;++j) {
+                const float x=i*38.f,y=j*33.f;
+                const int count=1+int(random()*3);
+                for(int n=0;n<count;++n) {
+                    box(x,y,.5f+n*15,31,26,14.8f,wood);
+                    if(detail) for(float side:{-1.f,1.f}) box(x+side*11,y,.6f+n*15,1.5f,27,15,iron);
+                }
+            }
+            box(0,184,-5,292,58,19,{0x193635,Steel});
+            box(0,184,14,293,58,1.6f,wood);
+            for(int n=0;n<7;++n) box(-150-n*7.f,184,-5,7,56-n*8.f,20,iron);
+            box(18,184,15.6f,82,51,24,ivory);
+            box(18,184,37,84,52,7,glass);
+            box(18,184,44,88,54,2,ivory);
+            for(float s:{-1.f,1.f}) {
+                const float x=96*s;
+                tube({x,184,15},{x,184,101},1.8f,wood,8,1);
+                tube({x,184,93},{x+47*s,184,16},.7f,iron,5);
+                tube({x,184,95},{x-46*s,184,25},.7f,iron,5);
+                tube({x,184,24},{x-42*s,184,61},1.4f,wood,6);
+                tube({18+17*s,184,46},{18+17*s,184,78},8.5f,{0xbd5d39,Steel},12);
+                tube({18+17*s,184,78},{18+17*s,184,85},9,iron,12);
+            }
+            return;
+        }
         for(int i=0;i<6;++i) for(int j=0;j<4;++j) {
             float u=-100+i*39.f,v=-51+j*19.f;
             const int decks=1+int(random()*3);

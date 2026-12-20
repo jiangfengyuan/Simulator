@@ -79,15 +79,14 @@ bool Canvas::open(SDL_Window* window,const char* requested,bool compat,Telemetry
     return true;
 }
 
-void Canvas::resize(int width,int height) {
+void Canvas::resize(int width,int height,int w,int h) {
     if(fallback_) {
         if(!SDL_SetRenderLogicalPresentation(fallback_,width,height,SDL_LOGICAL_PRESENTATION_LETTERBOX))
             throw std::runtime_error(SDL_GetError());
         return;
     }
     f_.w=width;f_.h=height;
-    int w,h;
-    if(outputSize(&w,&h) && w>0 && h>0) {
+    if(w>0 && h>0) {
         f_.outW=w;f_.outH=h;
         f_.zoom=std::min(w/float(width),h/float(height));
         f_.x=(w-width*f_.zoom)*.5f;f_.y=(h-height*f_.zoom)*.5f;

@@ -1,8 +1,26 @@
 """Compile the exact two runtime Metal shader variants without opening a window."""
+import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def metal_compiler():
+    compiler = ["xcrun", "-sdk", "macosx", "metal"]
+    if not subprocess.run(compiler + ["--version"], capture_output=True).returncode:
+        return compiler
+    # xcrun can still resolve the stub immediately after installing the
+    # separate Metal component. Ask this Xcode for its mounted toolchain.
+    component = subprocess.run(["xcodebuild", "-showComponent", "MetalToolchain", "-json"],
+                               capture_output=True)
+    if not component.returncode and component.stdout.strip():
+        info = json.loads(component.stdout)
+        if info.get("status") == "installed" and info.get("toolchainSearchPath"):
+            binary = Path(info["toolchainSearchPath"]) / "Metal.xctoolchain/usr/bin/metal"
+            if binary.is_file() and not subprocess.run([binary, "--version"], capture_output=True).returncode:
+                return [str(binary)]
+    return None
 
 
 def main():
@@ -14,8 +32,8 @@ def main():
                                                       "cameraTransport [[function_constant(0)]]",
                                                       "float4 cameraPath(", "float3 pathFilter(", "Irradiance traceLighting("))):
         raise ValueError("Incomplete embedded Metal shader source")
-    compiler = ["xcrun", "-sdk", "macosx", "metal"]
-    if subprocess.run(compiler + ["--version"], capture_output=True).returncode:
+    compiler = metal_compiler()
+    if not compiler:
         print("Metal compiler unavailable. Install the Metal toolchain in Xcode for offline validation.")
         return 77
     with tempfile.TemporaryDirectory() as tmp:

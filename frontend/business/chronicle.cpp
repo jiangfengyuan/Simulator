@@ -95,9 +95,9 @@ void WorldDesk::showHistory(int id,int activity,int tab) {
 }
 void WorldDesk::almanac() {
     const bool live=playing();
-    const auto t=live?w().now:world::at(spec.year,1,1,8);
-    const int origin=live?w().spec.city:spec.city;
-    const int target=!live && subject==spec.city && spec.partner?spec.partner:subject;
+    const auto t=live?w().now:world::at(screen==Home?opening().year:spec.year,1,1,8);
+    const int origin=live?w().spec.city:screen==Home?subject:spec.city;
+    const int target=screen==Setup && subject==spec.city && spec.partner?spec.partner:subject;
     auto box=a.modal(1090,800,string(world::cityName(subject,t))+"  /  "+world::stamp(t,false)+
                      "  /  "+world::route(subjectKind).business,Icon::Book,false);
     const float x=box.x+24,y=box.y,b=box.w-48;

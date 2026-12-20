@@ -127,6 +127,24 @@ int main() {
     assert(!std::memcmp(s.mesh.vertices.data(),city.vertices.data(),city.vertices.size()*sizeof(Vertex)));
     std::cout<<"workers="<<cpu.workers<<" L3="<<cpu.largestL3<<"MiB city="<<city.vertices.size()
              <<" campus="<<another.vertices.size()<<" vertices\n";
+    const auto modern=city.key;
+    for(auto era:{MapView::Prewar,MapView::Postwar,MapView::Industrial}) {
+        map.era=era;
+        check(6);
+        assert(s.mesh.key!=modern && s.mesh.vertices.size()!=city.vertices.size());
+    }
+    map.era=MapView::Modern;
+    f.options.clock=0;map.localHour=20;
+    check(6);
+    assert(s.mesh.key==modern && s.u.sky.w==0);
+    const auto buildings=s.mesh.vertices.data();
+    map.localHour=12;
+    s.plan(f,t);s.prepare(f,t);
+    assert(s.u.sky.w==1 && !s.changed && s.mesh.vertices.data()==buildings);
+    f.options.clock=4;
+    s.plan(f,t);s.prepare(f,t);
+    assert(s.u.sky.w==0 && s.mesh.vertices.data()==buildings);
+    map.localHour=-1;f.options.clock=2;
     map.where=Place::World;check(8);
     map.where=Place::Building;
     for(int j=0;j<4;++j) {map.building=Facility(j);check(3);}

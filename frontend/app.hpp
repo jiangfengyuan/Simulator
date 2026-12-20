@@ -1,8 +1,12 @@
 #pragma once
 
 #include "game.hpp"
+#include "ui_motion.hpp"
 #include "renderer.hpp"
 #include "graphics/lab.hpp"
+#ifdef __APPLE__
+#include "macos/desktop.hpp"
+#endif
 
 #include <functional>
 #include <memory>
@@ -62,6 +66,12 @@ private:
     void waitForInput() const;
 #ifdef __APPLE__
     int benchmark();
+    friend class MacDesktop;
+    std::unique_ptr<MacDesktop> desktop_;
+    struct EditState { std::string text; size_t cursor; bool all; };
+    std::vector<EditState> undo_,redo_;
+    void rememberEdit();
+    void restoreEdit(bool redo);
 #endif
     void updateLayout(int width,int height);
     void resize(int width,int height);
@@ -120,6 +130,10 @@ private:
     float bottom() const { return H()-(big()?84.f:74.f); }
     float body() const { return top()+(big()?83.f:70.f); }
     float clock() const;
+    bool motionEnabled() const {
+        return game_->motion && !reduceMotion_ && (!acceptance_ || previewTime_) && !options_.graphicsCheck;
+    }
+    float animate(Motion& track,float target,int settleMs=320);
     void finish(float bottomY);
     void scrollArea(float start,float end,int& value);
     void endArea(int& value,int& maximum);
@@ -266,6 +280,11 @@ private:
     float clipTop_=0,clipBottom_=0,contentEnd_=0;
     int lastLayer_=-1;
     bool refreshSoon_=false;
+    bool reduceMotion_=false;
+    Uint64 frameTime_=0,previewTime_=0;
+    Motion pressMotion_;
+    int animatedControl_=-1;
+    std::string animatedName_;
     Page lastPage_=Page::Industries;
     View lastView_=View::Office;
     bool quitting_=false, home_=true, drawingModal_=false, inScroll_=false;

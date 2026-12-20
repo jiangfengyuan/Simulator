@@ -12,7 +12,7 @@ def check(ok, scenario, reason):
         raise ValueError(f"{scenario}: {reason}")
 
 
-def validate(directory, required=(), backend=None):
+def validate(directory, required=(), backend=None, pixels=None):
     with (directory / "graphics.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     all_names = {r["scenario"] for r in rows}
@@ -44,6 +44,8 @@ def validate(directory, required=(), backend=None):
         if backend:
             check(row["backend"] == backend, name, row["backend"])
         w, h = int(row["output_w"]), int(row["output_h"])
+        if pixels is not None:
+            check((w, h) == tuple(pixels), name, f"unexpected output resolution {w}x{h}")
         with (directory / (name + ".bmp")).open("rb") as bmp:
             header = bmp.read(30)
             width, height = struct.unpack_from("<ii", header, 18)
@@ -169,5 +171,6 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("--require", nargs="+", default=[])
     parser.add_argument("--backend")
+    parser.add_argument("--pixels", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), help="required output pixels")
     args = parser.parse_args()
-    validate(args.directory, args.require, args.backend)
+    validate(args.directory, args.require, args.backend, args.pixels)

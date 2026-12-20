@@ -87,7 +87,7 @@ void Scene::prepare(const Frame& f,Telemetry& t) {
     const auto cam=cameraFor(map.where);
     const float kx=v.area.w/1280,ky=v.area.h/620;
     const float t0=v.time;
-    float hour=solarHour(f.options.clock,t0);
+    const float hour=!f.options.clock && map.localHour>=0?map.localHour:solarHour(f.options.clock,t0);
     // Hand directions follow the displayed solar clock. Updating a shader
     // constant leaves all mesh and acceleration-structure caches valid.
     if(map.where==Place::Department && map.room==Room::Director)

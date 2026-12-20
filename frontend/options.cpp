@@ -63,9 +63,9 @@ bool parseOptions(int argc, const char* const* argv, Options& options, std::stri
         else if (arg == "--import") options.importPath = value;
         else if (arg == "--output-dir") options.outputDirectory = value;
         else if (arg == "--study-profile") {
-            if (value!="standard" && value!="dlaa" && value!="extreme" && value!="dlss-quality" &&
+            if (value!="standard" && value!="high" && value!="dlaa" && value!="extreme" && value!="dlss-quality" &&
                 value!="fsr" && value!="xess" && value!="metalfx" && value!="rr" && value!="quality-rr")
-                return fail("--study-profile 支持 standard、dlaa、extreme、dlss-quality、fsr、xess、metalfx、rr 或 quality-rr。");
+                return fail("--study-profile 支持 standard、high、dlaa、extreme、dlss-quality、fsr、xess、metalfx、rr 或 quality-rr。");
             options.studyProfile=value;
         } else {
             long long number;

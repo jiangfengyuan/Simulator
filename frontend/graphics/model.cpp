@@ -70,7 +70,7 @@ std::uint64_t sceneKey(const View& v,const Preferences& p) {
     auto add=[&](int n){id=id*1099511628211ull+unsigned(n);};
     add(seasonOf(v.week));add(p.detail);add(p.activity);add(p.vegetation);add(p.lod);
     switch(m.where) {
-        case Place::City: add(m.region);add(std::min(5,m.sites));break;
+        case Place::City: add(m.region);add(m.era);add(std::min(5,m.sites));break;
         case Place::Campus:add(std::min(5,m.sites));add(m.signedOrder);break;
         case Place::Building:add(int(m.building));add(int(m.workshop));break;
         case Place::Department:add(int(m.room));add(int(m.workshop));break;

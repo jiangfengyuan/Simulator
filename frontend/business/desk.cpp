@@ -28,6 +28,10 @@ bool WorldDesk::parseLaunch(App& app,int argc,char** argv,Options& base,Text& er
         const string flag=argv[i];
         if(flag=="--world") continue;
         if(flag=="--world-check") {desk->checking=true;continue;}
+#ifdef __APPLE__
+        if(flag=="--offscreen") {desk->offscreen=true;continue;}
+        if(flag=="--motion-preview") {desk->motionPreview=true;continue;}
+#endif
         if(flag=="--challenge") {desk->startup.spec.challenge=desk->startup.newWorld=true;continue;}
         if(flag=="--start" || flag=="--slot" || flag=="--start-year" || flag=="--city" ||
            flag=="--partner-city" || flag=="--mode" || flag=="--difficulty" || flag=="--seed" || flag=="--name" || flag=="--year") {
@@ -36,6 +40,8 @@ bool WorldDesk::parseLaunch(App& app,int argc,char** argv,Options& base,Text& er
         } else args.push_back(argv[i]);
     }
     if(!parseOptions(int(args.size()),args.data(),base,error)) return false;
+    if(desk->offscreen && !desk->checking) {error="--offscreen 只能用于 --world-check";return false;}
+    if(desk->motionPreview && !desk->offscreen) {error="--motion-preview 需要 --world-check --offscreen";return false;}
     if(desk->checking) {
         if(base.outputDirectory.empty() || !base.preferencePath.empty() || desk->startup.newWorld ||
            desk->startup.explicitSlot || base.quitAfterFrames) {
@@ -83,8 +89,11 @@ void WorldDesk::scan() {
             && detail.type==SDL_PATHTYPE_FILE) slots.push_back({name,detail.modify_time});
     }
     SDL_free(entries);
-    std::sort(slots.begin(),slots.end(),[](const App::Slot& lhs,const App::Slot& rhs) {
-        return lhs.modified==rhs.modified?lhs.name<rhs.name:lhs.modified>rhs.modified;
+    std::sort(slots.begin(),slots.end(),[this](const App::Slot& lhs,const App::Slot& rhs) {
+        if(lhs.modified!=rhs.modified) return lhs.modified>rhs.modified;
+        // Some filesystems round modification times to the same second.
+        if((lhs.name==slot)!=(rhs.name==slot)) return lhs.name==slot;
+        return lhs.name<rhs.name;
     });
     archivePage=0;
 }
@@ -148,7 +157,7 @@ string WorldDesk::resumeStatus() const {
         " week="+to_string(week())+" cash="+money(w().book.cash())+" revision="+to_string(w().revision);
 }
 bool WorldDesk::animated() const {
-    return !a.lastLayer_ && a.game_->motion && (screen==Home || screen==Studio);
+    return !a.lastLayer_ && a.motionEnabled() && (screen==Home || screen==Studio);
 }
 int WorldDesk::nextUpdateMs() const {
     if(!speed) return 1000;
@@ -217,6 +226,21 @@ void WorldDesk::advanceDate() {
         return Text{};
     });
 }
+void WorldDesk::Camera::move(float factor,Point pivot,Point delta,bool studio) {
+    const float next=std::max(1.f,std::min(studio?3.35f:6.f,scale*factor));
+    if(next==1) {scale=1;dx=dy=0;subject=-1;return;}
+    // Keep the geographic point under the fingers as the scale changes.
+    // Studio fills the view. The atlas can be focused on either edge city.
+    const float ratio=next/scale;
+    const float limit=studio?next-1:next;
+    auto project=[=](float offset,float at,float length,float shift) {
+        const float bound=length*limit/2;
+        return std::max(-bound,std::min(bound,(offset-at)*ratio+at+shift));
+    };
+    dx=project(dx,pivot.x-bounds.x-bounds.w/2,bounds.w,delta.x);
+    dy=project(dy,pivot.y-bounds.y-bounds.h/2,bounds.h,delta.y);
+    scale=next;
+}
 void WorldDesk::key(SDL_Scancode key) {
     if(key==SDL_SCANCODE_ESCAPE) {
         if(pop!=None) popup(None);
@@ -231,6 +255,24 @@ void WorldDesk::key(SDL_Scancode key) {
         a.modalScroll_=0;
     }
     if(pop!=None) return;
+    if(screen==Home && (key==SDL_SCANCODE_LEFT || key==SDL_SCANCODE_RIGHT)) {
+        browse(key==SDL_SCANCODE_LEFT?-1:1);
+        return;
+    }
+    if(screen==Home && key==SDL_SCANCODE_H) {
+        showHistory(opening().city,opening().kind);
+        return;
+    }
+    if(screen==Setup || screen==Cities || screen==Studio) {
+        auto& camera=screen==Studio?studioCamera:atlasCamera;
+        if(key==SDL_SCANCODE_0) {camera={};a.hotspots_.clear();return;}
+        if(key==SDL_SCANCODE_EQUALS || key==SDL_SCANCODE_MINUS) {
+            const auto b=camera.bounds;
+            camera.move(key==SDL_SCANCODE_EQUALS?1.25f:.8f,{b.x+b.w/2,b.y+b.h/2},{},screen==Studio);
+            a.hotspots_.clear();
+            return;
+        }
+    }
     if(key==SDL_SCANCODE_H && (playing() || screen==Setup)) {
         showHistory(playing()?u().city:spec.city,playing()?u().kind:spec.kind);
         return;
@@ -243,21 +285,27 @@ void WorldDesk::key(SDL_Scancode key) {
     if(key>=SDL_SCANCODE_F1 && key<=SDL_SCANCODE_F8) open(Screen(Today+(key-SDL_SCANCODE_F1)));
 }
 void WorldDesk::open(Screen next) {
+    a.animatedControl_=-1;
     pinnedJob=0;
-    if(next==Home) {pause();session.reset();scan();}
+    if(next==Home) {
+        pause();session.reset();scan();
+        markDay=lightDay=-1;markUnit=-1;pageMark.reset();pauseMark.reset();
+    }
     if(next==Setup) {
         spec=world::ScenarioSpec{};spec.mode=world::Mode::Local;
         archiveName=unused("enterprise");choosePartner=false;
     }
     if(next==Cities || next==Setup) {
-        listPage=0;filter.clear();region.clear();continent=-1;unlockedOnly=archiveOnly=false;zoomMap=false;
+        listPage=0;filter.clear();region.clear();continent=-1;unlockedOnly=archiveOnly=false;
+        atlasCamera={};
     }
-    if(next==Studio) where=Place::Campus;
+    if(next==Studio) {where=Place::Campus;studioCamera={};}
     screen=next;pop=None;
     a.scroll_=a.maxScroll_=a.modalScroll_=0;a.focus_=-1;a.hotspots_.clear();
 }
 void WorldDesk::popup(Overlay which) {
     pause();pop=which;
+    if(which==Statement) {breakdown.reset();a.animate(breakdown,0);}
     if(which==Routes) routePage=(playing()?kind:spec.kind)/12;
     a.modalScroll_=0;a.focus_=-1;a.hotspots_.clear();
 }

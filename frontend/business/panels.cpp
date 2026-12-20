@@ -24,45 +24,88 @@ void WorldDesk::render() {
     }
     nav();
 }
+const WorldDesk::Opening& WorldDesk::opening() const {
+    // Front-page vignettes are editable scenarios, never extra save formats.
+    static const Opening stories[OpeningCount]={
+        {3,2010,world::Retail,8.25f,"街角的第一笔生意","邻居想买 60 件日用品。你会进多少货，留多少现金？"},
+        {2,1990,world::Factory,16.75f,"车间的交货日","装配厂在等一批零件。赶工能早交货，也更容易出次品。"},
+        {28,1970,world::Wholesale,18.25f,"码头的装箱单","街区商户想赊账提货。下一批货款到期前，现金够用吗？"},
+        {5,1920,world::Food,7.5f,"湖畔的午市","午市只有这么多座位，卖不完的食材也留不到明天。"}
+    };
+    return stories[featured];
+}
+void WorldDesk::browse(int delta) {
+    featured=(featured+OpeningCount+delta)%OpeningCount;
+}
 void WorldDesk::landing() {
-    const float W=a.W(),H=a.H(),panel=std::max(390.f,std::min(W*.365f,545.f)),x=panel*.105f,b=panel-2*x;
-    scene({panel,0,W-panel,H},Place::City);
-    r().gradient(0,0,panel,H,rgb(19,57,49),rgb(20,44,39));
-    r().rectangle(panel-2,0,2,H,Gold);
-    const float y=(H-584)/2;
-    r().icon(Icon::Sail,x+18,y+28,34,Gold);
-    r().heading("MimiEnterprise",x+48,y+29,b-48,std::min(23,2800/a.game_->textScale),Honey);
-    label("经营世界",x,y+92,b,42,White,true);
-    label("从街角小店到跨国企业",x,y+142,b,18,Mint);
-    r().rectangle(x,y+178,b,1,alpha(Mint,100));
+    const float W=a.W(),H=a.H(),panel=std::max(388.f,std::min(W*.356f,524.f));
+    const float x=panel*.11f,b=panel-2*x,y=(H-582)/2;
+    const auto& story=opening();
+    const string city=world::cityName(story.city,world::at(story.year));
+    const string route=world::route(story.kind).business;
+    const float seam=panel-42;
+    scene({seam,0,W-seam,H},Place::City);
+    const Color ink=rgb(12,48,43);
+    r().rectangle(0,0,seam,H,ink);
+    r().gradient(seam,0,128,H,ink,alpha(ink,0),true);
+    r().gradient(0,H-316,W,206,alpha(Night,0),alpha(Night,232));
+    r().gradient(0,H-110,W,110,alpha(Night,232),Night);
+    r().icon(Icon::Sail,x+17,y+23,34,Gold);
+    r().heading("MimiEnterprise",x+46,y+24,b-46,std::min(22,2700/a.game_->textScale),Honey);
+    label("经营世界",x-2,y+104,b,49,White,true);
+    label("从街角小店到跨国企业",x,y+158,b,18,Mint);
+    r().rectangle(x,y+194,47,2,Gold);
+    r().rectangle(x+47,y+194,b-47,1,alpha(Mint,70));
     const bool saved=!slots.empty();
-    button(saved?"继续经营  ·  "+slots.front().name:"广州商店首日",x,y+202,b,57,
+    button(saved?"继续经营  ·  "+slots.front().name:"广州商店首日",x,y+225,b,58,
         [this,saved]{if(saved) load(slots.front().name);else start(true);},Style::Gold,Icon::Play);
-    label(saved?"从最近的进度继续，离线期间时间暂停":"推荐新手，从进货、收银到看懂第一张日报",x,y+281,b,14,White);
-    button("自选开局",x,y+316,b,49,[this]{open(Setup);},Style::Glass,Icon::Globe);
-    if(saved) button("广州商店首日",x,y+375,b,47,[this]{start(true);},Style::Glass,Icon::Desk);
-    else button("经营指南",x,y+375,b,47,[this]{popup(Help);},Style::Glass,Icon::Book);
-    button("读取存档",x,y+432,b,47,[this]{scan();open(Archives);},Style::Glass,Icon::Archive,!saved);
-    const float part=(b-12)/3;
-    button("显示",x,y+504,part,41,[this]{a.showDialog(App::Dialog::Settings);},Style::Quiet,Icon::Gear);
-    button("指南",x+part+6,y+504,part,41,[this]{popup(Help);},Style::Quiet,Icon::Book);
-    button("退出",x+2*part+12,y+504,part,41,[this]{popup(Quit);},Style::Quiet,Icon::Exit);
-    label("开发预览    /    独立世界存档    /    数据 v"+to_string(world::DataVersion),x,y+576,b,12,Dim);
-    const float sx=panel+34,sw=std::min(690.f,W-panel-68);
-    r().round(sx,H-107,sw,73,7,alpha(Pine,233));
-    const char* names[]={"起始年代","首发地点","行业","经营路线"};
-    static const string values[]={"1920 – 2010",to_string(world::search("首期").size())+" 个","22 类","24 条"};
-    for(int i=0;i<4;++i) {
-        const float cell=sw/4,l=sx+cell*i;
-        if(i) r().rectangle(l,H-91,1,41,alpha(Mint,112));
-        label(names[i],l+7,H-85,cell-14,13,Mint,false,Align::Center);
-        label(values[i],l+7,H-58,cell-14,18,White,true,Align::Center);
+    label(saved?"接着上次的进度经营。离线期间时间暂停。":"从进货到收银，读懂第一张日报。",x,y+309,b,15,White);
+    button("自选开局",x,y+353,b,47,[this]{open(Setup);},Style::Glass,Icon::Globe);
+    if(saved) {
+        button("广州商店首日",x,y+410,b*.54f-4,45,[this]{start(true);},Style::Glass,Icon::Desk);
+        button("读取存档",x+b*.54f+4,y+410,b*.46f-4,45,[this]{scan();open(Archives);},Style::Glass,Icon::Archive);
+    } else {
+        static const string places=to_string(world::search("首期").size());
+        label("1920 – 2010    ·    "+places+" 个地点    ·    "+to_string(world::RouteCount)+" 条路线",x,y+435,b,14,Dim);
     }
+    r().rectangle(x,y+490,b,1,alpha(Mint,67));
+    const float part=(b-8)/3;
+    button("显示",x-4,y+509,part,43,[this]{a.showDialog(App::Dialog::Settings);},Style::Quiet,Icon::Gear);
+    button("指南",x+part+4,y+509,part,43,[this]{popup(Help);},Style::Quiet,Icon::Book);
+    button("退出",x+2*part+12,y+509,part,43,[this]{popup(Quit);},Style::Quiet,Icon::Exit);
+    label("开发预览    /    世界数据 v"+to_string(world::DataVersion),x,y+577,b,12,Dim);
+    // A single still scene remains on screen until the player asks to browse.
+    const float sx=panel+42,sw=W-sx-40,sy=H-161;
+    r().icon(Icon::Pin,sx+9,sy,18,Gold);
+    label(city+"    /    "+to_string(story.year)+" 年    /    "+route,sx+27,sy,sw-155,16,Honey,true);
+    label(story.scene,sx,sy+45,sw-174,30,White,true);
+    label(story.prompt,sx,sy+86,sw,16,White);
+    a.iconButton(Icon::Left,"上个开局",sx+sw-95,sy-19,41,[this]{browse(-1);},Style::Glass);
+    a.iconButton(Icon::Right,"下个开局",sx+sw-42,sy-19,41,[this]{browse(1);},Style::Glass);
+    button("城市档案",sx+sw-302,H-58,144,40,[this]{
+        showHistory(opening().city,opening().kind);
+    },Style::Quiet,Icon::Book);
+    button("查看开局",sx+sw-147,H-58,147,40,[this]{
+        const auto& s=opening();
+        open(Setup);spec.year=s.year;spec.city=s.city;spec.kind=s.kind;
+    },Style::Quiet,Icon::Arrow);
+    for(int i=0;i<OpeningCount;++i) r().rectangle(sx+42*i,H-37,35,2,alpha(White,85));
+    r().round(sx+42*a.animate(storyMark,float(featured)),H-38,35,4,2,Gold);
 }
 void WorldDesk::archives() {
     const float x=a.margin(),b=a.W()-2*x;
     a.title("经营世界  /  选择存档",x,44,b-174,Icon::Archive);
     button("主菜单",x+b-146,20,146,44,[this]{open(Home);},Style::Plain,Icon::Home);
+    if(slots.empty()) {
+        const float left=x+(b-680)/2,top=(a.H()-261)/2;
+        a.panel(left,top,680,261,Pine);
+        cityscape({left+353,top+2,326,256},3,2010,world::Retail,8,0,true,Pine);
+        label("还没有世界存档",left+26,top+51,350,27,White,true);
+        label("确认开业后，游戏会自动保存经营进度。",left+26,top+102,360,16,Mint);
+        button("广州商店首日",left+25,top+164,181,48,[this]{start(true);},Style::Gold,Icon::Play);
+        button("自选开局",left+217,top+164,134,48,[this]{open(Setup);},Style::Glass,Icon::Globe);
+        return;
+    }
     label("旧版世界存档会自动生成新副本，原档保留。周结算存档可通过 --legacy 打开。",x,93,b,15,Muted);
     const int n=std::max(1,int((a.H()-211)/64)),pages=std::max(1,(int(slots.size())+n-1)/n);
     archivePage=std::min(archivePage,pages-1);
@@ -83,6 +126,24 @@ void WorldDesk::archives() {
     button("上一页",x+b-216,a.H()-70,101,40,[this]{--archivePage;},Style::Plain,Icon::Left,!archivePage);
     button("下一页",x+b-106,a.H()-70,106,40,[this]{++archivePage;},Style::Plain,Icon::Right,archivePage+1>=pages);
 }
+void WorldDesk::dayClock(float x) {
+    // 08:00 opening to 20:00 settlement. Before opening the next day
+    // starts empty. Never animate backwards through yesterday's receipts.
+    const auto date=world::date(w().now);
+    const auto day=w().now/world::Day;
+    if(day!=markDay) {markDay=day;dayMark.reset();}
+    const float progress=std::max(0.f,std::min(1.f,((date.hour-8)*60+date.minute)/720.f));
+    const float elapsed=a.animate(dayMark,progress,375);
+    const float paused=a.animate(pauseMark,speed?0.f:1.f,230);
+    const float length=160,tip=x+length*elapsed,base=57,notch=2.5f*paused;
+    r().rectangle(x,base,length,2,alpha(Mint,72));
+    for(int i=1;i<4;++i) r().rectangle(x+length*i/4,base-1,1,4,alpha(White,115));
+    r().rectangle(x,base,elapsed*length,2,Gold);
+    r().dot(tip,base+1,3+notch,Pine);
+    if(paused>.5f) {
+        for(float dx:{-2.f,1.f}) r().rectangle(tip+dx,base-2,1.5f,6,Honey);
+    } else r().dot(tip,base+1,3,Gold);
+}
 void WorldDesk::nav() {
     const float W=a.W(),x=a.margin(),b=W-2*x,y=11;
     r().rectangle(0,0,W,64,Pine);
@@ -99,8 +160,9 @@ void WorldDesk::nav() {
 #endif
     a.iconButton(Icon::Search,search,sx-56,y,42,[this]{a.openFinder();},Style::Quiet);
     r().rectangle(sx-8,16,1,32,alpha(Mint,65));
-    label(world::stamp(w().now),sx,21,178,16,White,true);
-    label(speed?to_string(speed)+" 倍速  ·  空格暂停":"已暂停  ·  空格继续",sx,45,178,13,Honey);
+    label(world::stamp(w().now),sx,17,174,16,White,true);
+    label(speed?to_string(speed)+" 倍速  ·  空格暂停":"已暂停  ·  空格继续",sx,40,174,13,Honey);
+    dayClock(sx+2);
     const bool stop=stopped();
     if(world::pendingDecision(w())) {
         button("处理历史限制",sx+181,y+2,168,38,[this]{review();},Style::Gold,Icon::Alert);
@@ -126,6 +188,8 @@ void WorldDesk::nav() {
         const float left=x+b*i/8;
         button(names[i],left,71,b/8-3,40,[this,page]{open(page);},screen==page?Style::Selected:Style::Ghost,icons[i]);
     }
+    const float mark=a.animate(pageMark,float(screen-Today));
+    r().round(x+(mark+.5f)*b/8-23,115,44,3,1.5f,Teal);
 }
 void WorldDesk::modal() {
     if(pop==Almanac) {almanac();return;}
@@ -228,14 +292,22 @@ void WorldDesk::guide() {
         "先做服务，再申请合作或独立资格。合作方的本金不计入你的收入，只收约定服务费。",
         "在「城市市场」设点。「财务报表」可融资或重组。拟真经营中欠款逾期满 14 天会清算。",
         "1 倍速下现实一分钟过一天，空格暂停，N 跳至事件。关闭游戏或切出窗口时暂停。",
+#ifdef __APPLE__
+        "每步自动保存，Option + Cmd + S 另存。Cmd + K 搜索，Cmd + 1 至 8 切页。"};
+#else
         "每步自动保存，磁盘图标另存。Ctrl / Cmd + K 搜索，F1 到 F8 切页，Esc 返回。"};
+#endif
     for(int i=0;i<9;++i) {
         float cy=y+102+i*44;
         if(i%2==0) r().round(x-7,cy-19,b+14,38,4,Linen);
         label(names[i],x+5,cy,113,15,Teal,true);
         label(lines[i],x+132,cy,b-138,15,Ink);
     }
+#ifdef __APPLE__
+    label("经营规则为模拟。地图可捏合缩放，双指平移，0 复位。",x,y+535,b-342,13,Muted);
+#else
     label("经营条件与准入规则为模拟，详见随附资料。",x,y+535,b-342,13,Muted);
+#endif
     button("资料来源",x+b-323,y+513,156,46,[this]{popup(Sources);},Style::Plain,Icon::Globe);
     button("返回",x+b-155,y+513,155,46,[this]{popup(None);},Style::Primary,Icon::Check);
 }

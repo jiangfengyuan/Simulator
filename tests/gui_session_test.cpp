@@ -1,4 +1,6 @@
 #include "game.hpp"
+#include "ui_motion.hpp"
+#include "business/route_arc.hpp"
 #include "save.hpp"
 #include <sqlite3.h>
 #include <chrono>
@@ -11,6 +13,37 @@
 
 int main() {
     std::string error;
+    gui::Motion single,many;
+    for(auto* m:{&single,&many}) {
+        CHECK(m->sample(0,0,true)==0 && !m->moving());
+        CHECK(m->sample(5,8,true)==0 && m->moving());
+    }
+    for(int ms=16;ms<128;ms+=8) many.sample(5,ms,true);
+    const float value=single.sample(5,128,true);
+    CHECK(value>0 && value<5 && std::abs(many.sample(5,128,true)-value)<.0001f);
+    CHECK(single.sample(0,128,true)==value);
+    CHECK(single.sample(0,129,true)>value);
+    CHECK(single.sample(0,900,true)==0 && !single.moving());
+    CHECK(many.sample(3,132,false)==3 && !many.moving());
+    many.reset();
+    CHECK(many.sample(1,6,true)==1 && !many.moving());
+    using gui::atlas::Coord;
+    int edges=0,segments=0;
+    bool continuous=true;
+    auto line=[&](Coord a,Coord b,float phase) {
+        continuous&=std::abs(b.lon-a.lon)<=180 && std::abs(a.lat)<=90 && std::abs(b.lat)<=90 &&
+                    phase>0 && phase<=1;
+        if(std::abs(b.lon)==180) ++edges;
+        ++segments;
+    };
+    gui::atlas::connection({114,23},{114,23},line);
+    CHECK(!segments);
+    gui::atlas::connection({139.6,35.4},{-74,40.7},line);
+    CHECK(continuous && edges==1 && segments>10);
+    gui::atlas::connection({-177,-19},{176,-16},line);
+    CHECK(continuous && edges==2);
+    gui::atlas::connection({0,0},{180,0},line);
+    CHECK(continuous && segments>60);
     gui::Options parsed;
     auto parse=[&](std::initializer_list<const char*> args) {
         parsed={};
@@ -39,7 +72,7 @@ int main() {
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-profile","dlaa"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","600","--compat"}));
     CHECK(!parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile","invalid"}));
-    for(const auto* v:{"standard","dlaa","extreme","dlss-quality","fsr","xess","metalfx","rr","quality-rr"}) {
+    for(const auto* v:{"standard","high","dlaa","extreme","dlss-quality","fsr","xess","metalfx","rr","quality-rr"}) {
         CHECK(parse({"gui","--graphics-check","--output-dir","test","--study-frames","60","--study-profile",v}));
         CHECK(parsed.studyProfile==v);
     }

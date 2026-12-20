@@ -326,11 +326,13 @@ void App::settingsDialog() {
         tip("后期处理只作用于三维画面。默认关闭动态模糊、景深和暗角。");
     } else if(graphicTab_==1) {
         section("时段与天气");
-        choose("时段",p.clock,{"循环","清晨","白天","黄昏","夜晚"});
+        choose("时段",p.clock,{world_?"随经营":"循环","清晨","白天","黄昏","夜晚"});
         choose("天气",p.weather,{"随季节","晴朗","薄雾","小雨","降雪","雨后"});
         option("镜头过渡",p.transition);
         toggle("环境动效",game_->motion,x,y+22,w,[this]{game_->setMotion(!game_->motion);});y+=55;
-        tip("时段和天气切换即时生效。每 13 个经营周换季，只有确认结算才推进经营周。");
+        tip(reduceMotion_?"系统已开启「减少动态效果」，镜头和界面动效将保持静止。":
+            world_?"「随经营」按游戏内时钟调整沙盘日照。手动切换时段和天气只改变画面。":
+            "时段和天气切换即时生效。每 13 个经营周换季，只有确认结算才推进经营周。");
     } else if(graphicTab_==2) {
         section("经营界面");
         const float cell=(w+6)/5;
@@ -344,8 +346,13 @@ void App::settingsDialog() {
         y+=58;
         option("常驻本周管理簿    B",p.panels);
         toggle("常显地点名称    V",game_->labels,x,y+22,w,[this]{game_->setLabels(!game_->labels);});y+=52;
+#ifdef __APPLE__
+        toggle("性能图表    Option + Cmd + P",stats_,x,y+22,w,[this]{stats_=!stats_;});y+=54;
+        tip("拖动管理簿装订边调整宽度。在「显示」菜单调整字号，在「窗口」菜单切换全屏。");
+#else
         toggle("性能图表    Ctrl + F11",stats_,x,y+22,w,[this]{stats_=!stats_;});y+=54;
         tip("拖动管理簿装订边调整宽度。F10 切换字号，Alt + Enter 切换全屏。");
+#endif
     } else if(reference) {
         const auto& platform=gfx::hardwarePlatforms[e.hardwarePage-1];
         const int cols=w/platform.count<(big()?120.f:84.f)?2:platform.count;

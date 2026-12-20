@@ -31,17 +31,54 @@ void WorldDesk::statement() {
         metric("结余现金",money(day.cash),x+3*cell,top+43,cell-12);
         if(first) {
             const auto inventory=book.get(world::Inventory),materials=book.get(world::Materials);
-            const auto margin=day.sales-materials;
-            r().round(x,top+115,b,197,6,Foam);
-            label("钱去了哪里？",x+18,top+144,b-36,20,Teal,true);
-            label("销售 "+money(day.sales)+"    −    已售成本 "+money(materials)+"    =    毛利 "+money(margin),
-                  x+18,top+186,b-36,16,Ink,true);
-            label("毛利 "+money(margin)+"    −    工资 "+money(book.get(world::Payroll))+"    −    租金 "+money(book.get(world::Rent))+
-                "    −    其他净费用 "+money(margin-book.get(world::Payroll)-book.get(world::Rent)-day.profit)+"    =    利润 "+money(day.profit),
-                  x+18,top+229,b-36,16,Ink,true);
-            label("还剩 "+to_string(u().stock)+" 件商品，价值 "+money(inventory)+"。这部分资金还压在货架上。",
-                  x+18,top+278,b-36,16,Teal,true);
-            label("明天可以先卖剩余库存，再决定补多少货。",x,top+347,b,15,Muted);
+            const auto margin=day.sales-materials,payroll=book.get(world::Payroll),rent=book.get(world::Rent);
+            const auto other=margin-payroll-rent-day.profit;
+            const bool normal=day.sales>0 && materials>=0 && payroll>=0 && rent>=0 && other>=0 && day.profit>=0;
+            const float bx=x+17,bw=b-34;
+            r().round(x,top+107,b,181,6,Linen);
+            label("营业收入怎么分？",bx,top+134,bw*.48f,18,Pine,true);
+            label("毛利  "+money(margin)+"    /    净利润  "+money(day.profit),bx+bw*.48f,top+134,bw*.52f,
+                  16,day.profit<0?Warn:Teal,true,Align::Right);
+            if(normal) {
+                struct Part {const char* name; Amount amount; Color color;};
+                const Part parts[]={{"已售成本",materials,Navy},{"工资",payroll,Brass},{"租金",rent,Blue},
+                                    {"其他费用",other,Muted},{"利润",day.profit,Teal}};
+                const int count=other?5:4;
+                const float revealed=bx+bw*a.animate(breakdown,1,470);
+                r().rectangle(bx,top+161,bw,21,Line);
+                float at=bx;
+                int i=0;
+                for(int j=0;j<5;++j) {
+                    if(j==3 && !other) continue;
+                    const auto& part=parts[j];
+                    const float len=bw*float(double(part.amount)/double(day.sales));
+                    if(len>0 && at<revealed) {
+                        r().rectangle(at,top+161,std::min(len,revealed-at),21,part.color);
+                        if(i && len>=2) r().rectangle(at,top+161,1.5f,21,Linen);
+                    }
+                    const float col=bx+bw*i/count;
+                    r().dot(col+5,top+211,5,part.color);
+                    label(part.name,col+19,top+211,bw/count-25,15,Ink,true);
+                    label(money(part.amount),col+19,top+245,bw/count-25,19,part.color,true);
+                    at+=len;++i;
+                }
+            } else {
+                label("销售 "+money(day.sales)+"    −    已售成本 "+money(materials)+"    =    毛利 "+money(margin),
+                      bx,top+187,bw,16,Ink,true);
+                label("工资 "+money(payroll)+"    /    租金 "+money(rent)+"    /    其他净费用 "+money(other),
+                      bx,top+236,bw,16,Ink,true);
+            }
+            // A world can also have loans, a second shop or late payments.
+            // Only attribute the entire difference to stock when it reconciles.
+            const bool stockOnly=data.sites.size()==1 && inventory>0 && day.profit-inventory==day.change;
+            r().round(x,top+302,b,85,6,Foam);
+            r().icon(Icon::Box,x+30,top+331,21,Teal);
+            label(stockOnly?"利润 "+money(day.profit)+"    −    未售库存 "+money(inventory)+
+                          "    =    现金变化 "+money(day.change):
+                  "库存价值 "+money(inventory)+"    /    现金变化 "+money(day.change)+"    /    在「借贷流水」查看每一笔收付",
+                  x+52,top+330,b-70,17,Pine,true);
+            label(u().stock?"货架上还剩 "+to_string(u().stock)+" 件商品。明天可以先卖这批货，再决定补多少。":
+                  "本店没有剩余库存。明天进货前，先核对顾客需要的数量。",x+52,top+362,b-70,15,Teal);
         } else {
             const float base=top+126;
             const float c=b/7;

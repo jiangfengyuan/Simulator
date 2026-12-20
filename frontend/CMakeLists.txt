@@ -37,6 +37,7 @@ add_executable(simulator_gui
     business/operations.cpp
     business/books.cpp
     business/scene.cpp
+    business/cityscape.cpp
     business/check.cpp
     main.cpp
     options.cpp
@@ -95,7 +96,7 @@ if(BUILD_TESTING)
         add_test(NAME gui_font_assets COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/font_assets.py")
     endif()
-    if(WIN32)
+    if(WIN32 OR APPLE)
         add_test(NAME world_desktop_headless COMMAND "${CMAKE_COMMAND}"
             "-DPROGRAM=$<TARGET_FILE:simulator_gui>" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/world-ui-tests"
             -P "${PROJECT_SOURCE_DIR}/tests/world_desktop.cmake")
@@ -109,7 +110,11 @@ if(BUILD_TESTING)
 endif()
 
 if(APPLE)
-    target_sources(simulator_gui PRIVATE benchmark.cpp)
+    enable_language(OBJCXX)
+    target_sources(simulator_gui PRIVATE benchmark.cpp macos/desktop.mm macos/check.mm)
+    set_source_files_properties(macos/desktop.mm macos/check.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    set_target_properties(simulator_gui PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED YES)
+    target_link_libraries(simulator_gui PRIVATE "-framework AppKit")
     include("${PROJECT_SOURCE_DIR}/cmake/MacBundle.cmake")
     return()
 endif()

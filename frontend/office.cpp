@@ -44,7 +44,7 @@ void App::office() {
         auto uv=iso::deskCamera.p(p.u,p.v,p.z);
         return SDL_FPoint{uv.x/1280,uv.y/620};
     };
-    if(game_->motion) {
+    if(motionEnabled()) {
         // A few wisps of steam rise above the cup, independently of simulation time.
         const float coffeeX=x0+artW*(surface_->native()?project(4).x:hq?.828f:.846f);
         const float coffeeY=y0+artH*(surface_->native()?project(4).y:hq?.55f:.504f);
@@ -136,12 +136,12 @@ void App::office() {
         const float hitLeft=std::max(x+w+4,cx-hitWidth/2);
         const Rect hit{hitLeft,py,std::max(left+pw,cx+hitWidth/2)-hitLeft,std::min(bottom()-py,cy+areaH*artH/2-py)};
         const bool over=hot(name,hit,std::move(action));
-        const float baseY=py-(over && game_->motion?4.f:0.f);
+        const float baseY=py-(over && motionEnabled()?4.f:0.f);
         const Color fg=over||priority?Night:White,bg=over||priority?Gold:alpha(Navy,239);
         const float foot=std::max(left+18,std::min(left+pw-18,cx));
         r.line(foot,baseY+ph,cx,cy,alpha(Night,170),4);
         r.line(foot,baseY+ph,cx,cy,Paper,1.7f);
-        float pulse=game_->motion?1.5f*std::sin(clock()*2+ax*5):0;
+        float pulse=motionEnabled()?1.5f*std::sin(clock()*2+ax*5):0;
         r.dot(cx,cy,(over?14.f:10.f)+pulse,alpha(Night,106));
         r.dot(cx,cy,9+pulse,alpha(Paper,210),1.5f);
         r.dot(cx,cy,4.6f,priority||over?Gold:White);

@@ -6,6 +6,11 @@
 #include <vector>
 
 namespace gui { namespace gfx {
+#ifdef __APPLE__
+// An interactive window may also be hidden at startup. Only a deliberate
+// test probe may opt out of creating the CAMetalLayer for its lifetime.
+constexpr char BackgroundProbe[]="MimiEnterprise.backgroundProbe";
+#endif
 
 // The UI and the diorama share a window, present and colour pipeline. Text is
 // sampled at output resolution only, after any scene reconstruction.
@@ -74,7 +79,7 @@ public:
     SDL_Renderer* sdl() const {return fallback_;}
     bool native() const {return bool(device_);}
     void beforeInput() {if(device_) device_->beforeInput();}
-    void resize(int width,int height);
+    void resize(int width,int height,int outputWidth,int outputHeight);
     bool outputSize(int*,int*) const;
     bool fromWindow(float x,float y,float* u,float* v) const;
     bool toWindow(float u,float v,float* x,float* y) const;

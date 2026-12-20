@@ -10,6 +10,13 @@ using std::to_string;
 void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
     MapView map;
     map.where=place;map.building=facility;map.room=target;
+    const auto date=playing()?world::date(w().now):world::date(world::at(opening().year));
+    const auto& city=world::city(playing()?u().city:opening().city);
+    map.localHour=playing()?date.hour+date.minute/60.f:opening().hour;
+    map.era=date.year<1950?MapView::Prewar:date.year<1970?MapView::Postwar:
+            date.year<2000?MapView::Industrial:MapView::Modern;
+    // The palette and block layout never consume the simulation's random state.
+    map.region=(city.id+city.continent*3)%8;
     if(playing()) {
         const auto& data=w();
         const auto& company=u();
@@ -31,9 +38,30 @@ void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
     }
     const bool interactive=screen==Studio;
     const float mid=area.x+area.w/2,center=area.y+area.h/2;
-    const float width=interactive?std::min(area.w,area.h*2.18f):std::max(area.w,area.h*1.78f);
-    const float height=interactive?std::min(area.h,area.w*.605f):std::max(area.h,area.w*.51f);
-    const Rect view{mid-width*.5f,center-height*.5f,width,height};
+    if(interactive && (studioCamera.subject!=int(place) || !SDL_RectsEqualFloat(&studioCamera.bounds,&area))) {
+        studioCamera={};studioCamera.bounds=area;studioCamera.subject=int(place);
+    }
+    // Frame the shop, workshops, waterfront and old roofs in turn.
+    static const struct {float scale,x,y;} frames[OpeningCount]={
+        {1.f,0,-.04f},{1.24f,.16f,.04f},{1.32f,.18f,-.33f},{1.19f,-.08f,.09f}
+    };
+    const auto framing=frames[featured];
+    if(!interactive && displayedStory!=featured) {
+        if(displayedStory!=-1) {
+            storyReveal.reset();
+            a.animate(storyReveal,0);
+        }
+        displayedStory=featured;
+    }
+    // Settle into the new composition without sliding text or hit targets.
+    // A new selection interrupts the shot immediately.
+    const float focus=interactive?1.f:1.f+.035f*(1.f-a.animate(storyReveal,1,480));
+    const float width=interactive?std::min(area.w,area.h*2.18f)*studioCamera.scale:
+        std::max(area.w,area.h*1.78f)*framing.scale*focus;
+    const float height=interactive?std::min(area.h,area.w*.605f)*studioCamera.scale:
+        std::max(area.h,area.w*.51f)*framing.scale*focus;
+    const Rect view{mid-width*.5f+(interactive?studioCamera.dx:framing.x*width),
+                    center-height*.5f+(interactive?studioCamera.dy:framing.y*height),width,height};
     r().clip(area);
     r().gradient(area.x,area.y,area.w,area.h,rgb(49,89,85),Navy);
     const int pinCount=interactive?placeCount(place):0;
@@ -45,6 +73,7 @@ void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
         const auto p=location(map,i);
         const float px=view.x+p.x*width/1280,py=view.y+p.y*height/620;
         positions[i]={px,py};
+        if(studioCamera.scale>1 && !SDL_PointInRectFloat(&positions[i],&area)) continue;
         float dx=px<mid?-pw*.67f:pw*.67f;
         float dy=py<center?-60.f:49.f;
         if(place==Place::Building) {dx=0;dy=i?56.f:-65.f;}
@@ -64,14 +93,16 @@ void WorldDesk::scene(Rect area,Place place,Facility facility,Room target) {
         auto& pin=pins[i];
         pin.x=std::max(area.x+8,std::min(area.x+area.w-pw-8,px+dx-pw/2));
         pin.y=std::max(area.y+12,std::min(area.y+area.h-ph-10,py+dy-ph/2));
-        for(int n=0;n<i;++n) if(std::abs(pins[n].x-pin.x)<pw+6 && std::abs(pins[n].y-pin.y)<ph+6)
+        for(int n=0;n<i;++n) if(!labels[n].empty() && std::abs(pins[n].x-pin.x)<pw+6 && std::abs(pins[n].y-pin.y)<ph+6)
             pin.y=pins[n].y>center?pins[n].y-ph-8:pins[n].y+ph+8;
+        pin.y=std::max(area.y+12,std::min(pin.y,area.y+area.h-ph-10));
         const SDL_FPoint mouse{a.mouseX_,a.mouseY_};
         const Rect rect{pin.x,pin.y,pw,ph};
         if(SDL_PointInRectFloat(&mouse,&rect)) map.highlight=i;
     }
     r().landscape(view,area,map,a.clock());
     for(int i=0;i<pinCount;++i) {
+        if(labels[i].empty()) continue;
         const auto& p=pins[i];
         r().line(positions[i].x,positions[i].y,p.x+pw/2,p.y+ph/2,Honey,2);
         r().dot(positions[i].x,positions[i].y,5,Gold);r().dot(positions[i].x,positions[i].y,2,Teal);
@@ -111,6 +142,10 @@ void WorldDesk::studio() {
     button("园区",x+119,y,109,43,[this]{where=Place::Campus;},where==Place::Campus?Style::Selected:Style::Plain,Icon::Home);
     if(where==Place::Building || where==Place::Department) button(buildingName(building),x+238,y,139,43,[this]{where=Place::Building;},
        where==Place::Building?Style::Selected:Style::Plain);
+#ifdef __APPLE__
+    label("捏合缩放，双指平移，0 复位，Esc 返回上层。",x+397,y+22,b-412,14,Muted,false,Align::Right);
+#else
     label("选择建筑、房间和工位进入对应业务。Esc 返回上层。",x+397,y+22,b-412,14,Muted,false,Align::Right);
+#endif
 }
 } // namespace gui

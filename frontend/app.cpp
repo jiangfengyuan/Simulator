@@ -83,6 +83,9 @@ std::string modeName(sim::Mode mode) {
 App::App() = default;
 
 App::~App() {
+#ifdef __APPLE__
+    desktop_.reset();
+#endif
     if (input_ != Input::None && window_) SDL_StopTextInput(window_);
     if(pointer_ || beam_) SDL_SetCursor(SDL_GetDefaultCursor());
     if(pointer_) SDL_DestroyCursor(pointer_);
@@ -98,6 +101,17 @@ bool App::initialize(const Options& options, std::string& error) {
     height_ = options.height;
 #ifdef __APPLE__
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI,"composition"); // Cocoa owns the candidate list.
+    // A sequence of save probes must never cycle through foreground windows.
+    // The opt-in desktop check still uses Cocoa for the real menu and IME.
+    const bool offscreen=world_ && world_->offscreen;
+    const bool probe=options.quitAfterFrames && (!world_ || !world_->checking || offscreen);
+    if(probe) {
+        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP,"1");
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN,"0");
+    }
+    if(offscreen && !SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER,"dummy",SDL_HINT_OVERRIDE)) {
+        error="无法启用无窗口验收";return false;
+    }
 #endif
     SDL_SetAppMetadata("MimiEnterprise", SIMULATOR_VERSION, SIMULATOR_IDENTIFIER);
     if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_Init(SDL_INIT_VIDEO)) {
@@ -106,15 +120,25 @@ bool App::initialize(const Options& options, std::string& error) {
     }
     if(!resolvePaths(options_,error)) return false;
     if(world_ && !world_->prepare(error)) return false;
-    window_ = SDL_CreateWindow("MimiEnterprise   ·   企业经营模拟", width_, height_, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
+    const bool headless=(options.quitAfterFrames || (world_ && world_->checking)) &&
+        SDL_GetCurrentVideoDriver() && SDL_strcmp(SDL_GetCurrentVideoDriver(),"dummy")==0;
+    SDL_WindowFlags flags=SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #ifdef __APPLE__
-        | SDL_WINDOW_METAL
+    if(offscreen && !headless) {error="离屏验收需要 SDL dummy 驱动";return false;}
+    if(probe) flags|=SDL_WINDOW_HIDDEN;
+    else if(!headless) flags|=SDL_WINDOW_METAL;
 #endif
-    );
+    window_ = SDL_CreateWindow("MimiEnterprise   ·   企业经营模拟", width_, height_, flags);
     if (!window_) {
         error = std::string("创建原生窗口失败：") + SDL_GetError();
         return false;
     }
+#ifdef __APPLE__
+    if(probe && (!(SDL_GetWindowFlags(window_)&SDL_WINDOW_HIDDEN) ||
+                 !SDL_SetBooleanProperty(SDL_GetWindowProperties(window_),gfx::BackgroundProbe,true))) {
+        error="后台验收无法保证窗口隐藏";return false;
+    }
+#endif
     SDL_SetWindowMinimumSize(window_, 720, 480);
     pointer_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
     beam_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
@@ -125,10 +149,15 @@ bool App::initialize(const Options& options, std::string& error) {
 #else
     const char* backend = nullptr;
 #endif
-    if(world_ && (world_->checking || options.quitAfterFrames) && options.compatibility && SDL_GetCurrentVideoDriver() &&
-       SDL_strcmp(SDL_GetCurrentVideoDriver(),"dummy")==0) backend="software";
+    if(headless && options.compatibility) backend="software";
     surface_.reset(new gfx::Canvas());
     if(!surface_->open(window_,backend,options.compatibility,perf_,error)) return false;
+#ifdef __APPLE__
+    if(offscreen && !options.compatibility && !surface_->native()) {
+        error="离屏验收未能使用 Metal";return false;
+    }
+    if(probe) std::cout<<"Background probe: "<<SDL_GetCurrentVideoDriver()<<", hidden, no presentation\n";
+#endif
     backend_=surface_->name();
     const char* base = SDL_GetBasePath();
     if(!base || !*base) {
@@ -226,10 +255,26 @@ void App::updateLayout(int width,int height) {
     const float shrink=std::min(1.f,std::max(1640.f/width,930.f/height));
     const float factor=std::max(shrink,std::max(1056.f/width,646.f/height));
     width_=int(std::round(width*factor)); height_=int(std::round(height*factor));
-    surface_->resize(width_,height_);
     int w=width,h=height;
-    if(surface_->outputSize(&w,&h) && w>0 && h>0)
-        renderer_->setDensity(std::min(w/W(),h/H()));
+    surface_->outputSize(&w,&h);
+#ifdef __APPLE__
+    // Cocoa constrains oversized windows to the desktop. For fixed graphics
+    // studies render the complete requested drawable and let the compositor
+    // fit its preview. Interactive windows always use their real backing.
+    if(options_.graphicsCheck && surface_->native() &&
+       (options_.graphicsSmoke || options_.studyFrames || options_.qualityMatrix)) {
+        const float density=SDL_GetWindowPixelDensity(window_);
+        const int tw=int(std::round(width*density)),th=int(std::round(height*density));
+        if(tw>16384 || th>16384)
+            throw std::runtime_error("Retina 缩放后的测试画幅超过 Metal 纹理尺寸上限 16384。");
+        if(tw>w || th>h) {
+            std::cout<<"Metal test drawable "<<tw<<"x"<<th<<", window backing "<<w<<"x"<<h<<std::endl;
+            w=tw;h=th;
+        }
+    }
+#endif
+    surface_->resize(width_,height_,w,h);
+    if(w>0 && h>0) renderer_->setDensity(std::min(w/W(),h/H()));
     perf_.outputW=w; perf_.outputH=h;
     inputCaret_={}; inputBox_={};
     // The first resize is issued before the save session and HUD exist.
@@ -257,17 +302,18 @@ void App::waitForInput() const {
     if(editor_.expires) {SDL_WaitEventTimeout(nullptr,100);return;}
     // A null event leaves the queue intact for events(). Keep advancing
     // animations and incremental archive searches even without user input.
-    const bool animated=world_?world_->animated():game_->motion && !lastLayer_ &&
+    const bool animated=world_?world_->animated():motionEnabled() && !lastLayer_ &&
         (home_ || game_->page==Page::Industries ||
          (game_->page==Page::Dashboard && game_->view==View::Office));
     int timeout=(refreshSoon_ || selection_) ? 12 : 1000;
-    if((animated || perf_.warming) && timeout>12) timeout=(SDL_GetWindowFlags(window_)&SDL_WINDOW_INPUT_FOCUS) ? 12 : 100;
+    const bool focused=SDL_GetWindowFlags(window_)&SDL_WINDOW_INPUT_FOCUS;
+    if((animated || perf_.warming) && timeout>12) timeout=focused ? 12 : 250;
     if(noticeTime_) {
         const Uint64 elapsed=SDL_GetTicks()-noticeTime_;
         const Uint64 duration=game_->messageIsError()?6000:2400;
         if(elapsed<=duration) timeout=std::min(timeout,int(duration-elapsed+1));
     }
-    if((animated || perf_.warming) && timeout==12 && frameStart_) {
+    if(focused && (animated || perf_.warming) && timeout==12 && frameStart_) {
         if(!game_->graphics.target()) return;
         const auto dt=double(SDL_GetTicksNS()-frameStart_)/1e6;
         timeout=std::max(0,int(1000.0/game_->graphics.target()-dt+.45));
@@ -310,18 +356,21 @@ bool App::drawFrame() {
     perf_.submitTime=float(submitted-built)/1e6f;
     trackFrame((built-frameStart_)/1e6);
 #ifdef __APPLE__
-    if(options_.benchmarkSeconds) {
-        renderTimeNS_=SDL_GetTicksNS()-start;
-        if(game_->motion && (home_ || (game_->page==Page::Dashboard && game_->view==View::Office)))
-            SDL_Delay(12);
-        else SDL_WaitEventTimeout(nullptr,150);
-        return true;
-    }
+    if(options_.benchmarkSeconds) renderTimeNS_=SDL_GetTicksNS()-start;
 #endif
     return true;
 }
 
 int App::run() {
+#ifdef __APPLE__
+    // Secondary windows in the stale-save test do not own the menu bar.
+    if(!options_.graphicsCheck && !options_.benchmarkSeconds &&
+       !SDL_GetBooleanProperty(SDL_GetWindowProperties(window_),gfx::BackgroundProbe,false) &&
+       SDL_GetCurrentVideoDriver() &&
+       SDL_strcmp(SDL_GetCurrentVideoDriver(),"cocoa")==0)
+        desktop_.reset(new MacDesktop(*this));
+    if(acceptance_ && desktop_) desktop_->check();
+#endif
     if(world_ && world_->checking) return world_->check();
     if(options_.graphicsCheck) return graphicsCheck();
 #ifdef __APPLE__
@@ -523,6 +572,9 @@ void App::events(bool& quit) {
     };
     SDL_Event e;
     while(SDL_PollEvent(&e)) {
+#ifdef __APPLE__
+        if(desktop_ && desktop_->dispatch(e)) continue;
+#endif
         // Acceptance may have a second window on the same save.
         auto* target=SDL_GetWindowFromEvent(&e);
         if(target && target!=window_) continue;
@@ -541,6 +593,12 @@ void App::events(bool& quit) {
         } else if(options_.benchmarkSeconds) {
             if(e.type==SDL_EVENT_KEY_DOWN && e.key.scancode==SDL_SCANCODE_ESCAPE) quit=true;
         } else if(e.type==SDL_EVENT_KEY_DOWN && (!e.key.repeat || input_!=Input::None)) {
+#ifdef __APPLE__
+            // Cocoa sends SDL the raw key before dispatching its menu equivalent.
+            // Keep command-arrows in the text editor and allow synthetic test keys.
+            if(desktop_ && (e.key.mod&SDL_KMOD_GUI) && !(acceptance_ && !e.key.which) &&
+               e.key.scancode!=SDL_SCANCODE_LEFT && e.key.scancode!=SDL_SCANCODE_RIGHT) continue;
+#endif
             const auto oldPage=game_->page;
             const auto oldView=game_->view;
             const auto oldPlace=map_.where;
@@ -563,6 +621,7 @@ void App::events(bool& quit) {
             editing_=e.edit.text?e.edit.text:"";
             compositionStart_=e.edit.start;
         } else if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST || e.type==SDL_EVENT_WINDOW_MINIMIZED ||
+                  e.type==SDL_EVENT_WINDOW_HIDDEN || e.type==SDL_EVENT_WINDOW_OCCLUDED ||
                   e.type==SDL_EVENT_WILL_ENTER_BACKGROUND) {
             editor_.drag=false;
             if(world_) world_->pause();
@@ -789,6 +848,9 @@ void App::key(const SDL_KeyboardEvent& e) {
 }
 
 void App::activateInput(Input target,const std::string& value) {
+#ifdef __APPLE__
+    undo_.clear();redo_.clear();
+#endif
     input_=target; inputValue_=value; cursor_=value.size();
     inputError_.clear(); editing_.clear(); selectAll_=!value.empty(); focus_=-1;
     inputCaret_={}; inputBox_={}; inputScroll_=0;
@@ -812,6 +874,9 @@ void App::positionIME(float x,float top,float bottom) {
 }
 
 void App::cancelInput() {
+#ifdef __APPLE__
+    undo_.clear();redo_.clear();
+#endif
     if(input_!=Input::None && window_) SDL_StopTextInput(window_);
     input_=Input::None; inputValue_.clear(); inputError_.clear(); editing_.clear();
     cursor_=0; selectAll_=false; focus_=-1; inputBox_={};
@@ -848,6 +913,9 @@ void App::type(const std::string& str) {
         inputError_="请使用较短的单行文本";
         return;
     }
+#ifdef __APPLE__
+    rememberEdit();
+#endif
     if(selectAll_) { cursor_=0; inputValue_.clear(); selectAll_=false; }
     inputValue_.insert(cursor_,str);
     cursor_+=str.size();
@@ -873,7 +941,12 @@ void App::editKey(const SDL_KeyboardEvent& e) {
         if(k==SDL_SCANCODE_A) { selectAll_=true; cursor_=inputValue_.size(); }
         if((k==SDL_SCANCODE_C || k==SDL_SCANCODE_X) && selectAll_) {
             if(!writeClipboard_(inputValue_.c_str())) inputError_=SDL_GetError();
-            else if(k==SDL_SCANCODE_X) { inputValue_.clear(); cursor_=0; selectAll_=false; }
+            else if(k==SDL_SCANCODE_X) {
+#ifdef __APPLE__
+                rememberEdit();
+#endif
+                inputValue_.clear(); cursor_=0; selectAll_=false;
+            }
         }
         if(k==SDL_SCANCODE_LEFT || k==SDL_SCANCODE_RIGHT) {
             cursor_=k==SDL_SCANCODE_LEFT?0:inputValue_.size();selectAll_=false;
@@ -896,6 +969,9 @@ void App::editKey(const SDL_KeyboardEvent& e) {
     else if(k==SDL_SCANCODE_HOME) cursor_=0;
     else if(k==SDL_SCANCODE_END) cursor_=inputValue_.size();
     else if(k==SDL_SCANCODE_BACKSPACE || k==SDL_SCANCODE_DELETE) {
+#ifdef __APPLE__
+        if(selectAll_ || (k==SDL_SCANCODE_BACKSPACE?left<cursor_:right>cursor_)) rememberEdit();
+#endif
         if(selectAll_) {inputValue_.clear();cursor_=0;}
         else if(k==SDL_SCANCODE_BACKSPACE) {inputValue_.erase(left,cursor_-left);cursor_=left;}
         else inputValue_.erase(cursor_,right-cursor_);

@@ -126,13 +126,23 @@ void App::finderDialog() {
         const auto tint=active?Honey:Teal;
         r.icon(item.icon,x+25,cy,21,tint);
         r.label(item.name,x+52,cy,w-202,16,active?White:Ink,Align::Left,active);
-        if(*item.key) r.label(item.key,x+w-127,cy,71,14,active?Dim:Muted,Align::Right,true);
+        if(*item.key) {
+            std::string key=item.key;
+#ifdef __APPLE__
+            if(key.size()==2 && key[0]=='F' && key[1]>='1' && key[1]<='8') key="Cmd + "+key.substr(1);
+            if(key=="F12") key="Cmd + ?";
+#endif
+            r.label(key,x+w-135,cy,79,14,active?Dim:Muted,Align::Right,true);
+        }
         r.icon(Icon::Right,x+w-22,cy,16,tint);
     }
     if(!count) {
         r.icon(Icon::Search,x+w*.5f,a.y+263,38,Muted);
         r.heading("找不到相关页面",x,a.y+324,w,21,Pine,Align::Center);
         button("清空搜索",x+(w-184)/2,a.y+369,184,48,[this]{
+#ifdef __APPLE__
+            rememberEdit();
+#endif
             inputValue_.clear();cursor_=0;selectAll_=false;inputError_.clear();
         },Style::Plain,Icon::Refresh,!editing_.empty());
     }
