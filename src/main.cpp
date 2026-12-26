@@ -1,16 +1,12 @@
 #include "save.hpp"
+#include "build_info.hpp"
+#include "file_guard.hpp"
 #include "sim.hpp"
 
 #include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
-#include <sys/stat.h>
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 namespace {
 using std::string;
@@ -45,12 +41,7 @@ bool slotOK(const string& s) {
 }
 string pathFor(const string& slot) { return "simulator-" + slot + ".sav"; }
 bool exists(const string& path) {
-#ifdef _WIN32
-    return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-#else
-    struct stat info;
-    return stat(path.c_str(), &info) == 0;
-#endif
+    return fileguard::inspect(path)!=fileguard::Status::Missing;
 }
 void listSectors() {
     int i=0;
@@ -190,8 +181,9 @@ int run(string slot) {
 }
 }
 int main(int argc, char** argv) {
+    if (argc==2 && string(argv[1])=="--build-info") { say(simulatorBuildInfo()); return 0; }
     if (argc==1) return run("main");
     if (argc==3 && string(argv[1])=="--slot" && slotOK(argv[2])) return run(argv[2]);
-    say("用法：simulator [--slot NAME]\n存档放在当前工作目录。NAME 可用字母、数字、连字符和下划线。\n");
+    say("用法：simulator [--slot NAME | --build-info]\n存档放在当前工作目录。NAME 可用字母、数字、连字符和下划线。\n");
     return argc==2 && string(argv[1])=="--help" ? 0 : 2;
 }

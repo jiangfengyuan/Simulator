@@ -46,12 +46,31 @@ def main():
         edited = copy.deepcopy(report)
         edited["tables"]["ledger"]["rows"].pop(1)
         expect_failure(lambda: exchange.compare(report, edited), '"field": "row"')
-        edited = copy.deepcopy(report)
-        edited["build"]["version"] += "-different"
-        expect_failure(lambda: exchange.compare(report, edited), "version")
+        for key in exchange.IDENTITY:
+            edited = copy.deepcopy(report)
+            edited["build"][key] += "-different"
+            expect_failure(lambda: exchange.compare(report, edited), key)
+        manifest = seed / "seed.json"
+        baseline = manifest.read_bytes()
+        different = exchange.read_json(manifest)
+        different["generator"].pop("desktop")
+        manifest.write_text(json.dumps(different), encoding="utf-8")
+        expect_failure(lambda: exchange.resume(exe, seed, root / "bad"), "Different desktop")
+        exchange.check(not (root / "bad").exists(), "Mismatched build created a workspace")
+        manifest.write_bytes(baseline)
         (seed / (exchange.SAVE + "-wal")).touch()
         expect_failure(lambda: exchange.resume(exe, seed, root / "bad"), "whole database")
         (seed / (exchange.SAVE + "-wal")).unlink()
+        world = seed / exchange.WORLD
+        journal = world.with_name(world.name + "-journal")
+        journal.touch()
+        expect_failure(lambda: exchange.resume(exe, seed, root / "bad"), "whole database")
+        journal.unlink()
+        original_world = world.read_bytes()
+        world.write_bytes(original_world[:-1])
+        expect_failure(lambda: exchange.resume(exe, seed, root / "bad"), "World seed changed")
+        exchange.check(not (root / "bad").exists(), "An invalid world started the weekly campaign")
+        world.write_bytes(original_world)
         with (seed / exchange.SAVE).open("ab") as handle:
             handle.write(b"corrupt")
         expect_failure(lambda: exchange.resume(exe, seed, root / "changed"), "Seed changed")

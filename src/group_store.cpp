@@ -1,7 +1,6 @@
 #include "group_store.hpp"
 #include "save.hpp"
-#include <sqlite3.h>
-#include "dbpath.hpp"
+#include "sqlite_store.hpp"
 #include <climits>
 #include <cstring>
 #include <limits>
@@ -15,37 +14,21 @@ constexpr int appId = 0x47525032;
 constexpr int maxRows = 1000000;
 void require(bool ok, const char* message) { if (!ok) throw Error(message); }
 void check(int code, sqlite3* db) {
-    if (code != SQLITE_OK) throw Error(db ? sqlite3_errmsg(db) : sqlite3_errstr(code));
+    if (code != SQLITE_OK) throw Error(db ? dbpath::message(db) : sqlite3_errstr(code));
 }
 using dbpath::pathOK;
 using dbpath::Temp;
 using dbpath::requireNoSidecars;
 
-struct DB {
-    sqlite3* h = nullptr;
-    DB(const string& p, bool writable) {
-        pathOK(p);
-        int rc = sqlite3_open_v2(p.c_str(), &h, SQLITE_OPEN_PRIVATECACHE |
-                                 (writable ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY), nullptr);
-        if (rc != SQLITE_OK) {
-            string msg = h ? sqlite3_errmsg(h) : sqlite3_errstr(rc);
-            sqlite3_close(h); throw Error(msg);
-        }
-        sqlite3_busy_timeout(h, 1800);
-        sqlite3_limit(h, SQLITE_LIMIT_LENGTH, 1024 * 1024);
-        sqlite3_db_config(h, SQLITE_DBCONFIG_DEFENSIVE, 1, nullptr);
-        sqlite3_db_config(h, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr);
-    }
-    DB(const DB&) = delete;
-    ~DB() { sqlite3_close(h); }
-    void sql(const char* query) { check(sqlite3_exec(h, query, nullptr, nullptr, nullptr), h); }
+struct DB : dbpath::Connection {
+    DB(const string& path,bool writable) : Connection(path,writable,1800,1024*1024) {}
 };
 struct Stmt {
     sqlite3_stmt* s = nullptr;
     int columns = 0;
     DB& db;
     Stmt(DB& d, const string& sql) : db(d) {
-        check(sqlite3_prepare_v2(d.h, sql.c_str(), -1, &s, nullptr), d.h);
+        check(sqlite3_prepare_v2(d.handle, sql.c_str(), -1, &s, nullptr), d.handle);
         columns = sqlite3_column_count(s);
     }
     Stmt(const Stmt&) = delete;
@@ -54,14 +37,14 @@ struct Stmt {
         int rc = sqlite3_step(s);
         if (rc == SQLITE_ROW) return true;
         if (rc == SQLITE_DONE) return false;
-        check(rc, db.h); return false;
+        check(rc, db.handle); return false;
     }
     void done() { require(!next(), "数据库写入未完成。"); }
-    void reset() { check(sqlite3_reset(s), db.h); }
-    void bind(int i, long long n) { check(sqlite3_bind_int64(s, i, n), db.h); }
+    void reset() { check(sqlite3_reset(s), db.handle); }
+    void bind(int i, long long n) { check(sqlite3_bind_int64(s, i, n), db.handle); }
     void bind(int i, const string& t) {
         require(t.size() <= 16384 && t.find('\0') == string::npos, "存档字段过长或含空字符。");
-        check(sqlite3_bind_text(s, i, t.c_str(), static_cast<int>(t.size()), SQLITE_TRANSIENT), db.h);
+        check(sqlite3_bind_text(s, i, t.c_str(), static_cast<int>(t.size()), SQLITE_TRANSIENT), db.handle);
     }
     int type(int i) {
         require(i >= 0 && i < columns, "存档缺少必要字段。");
@@ -81,7 +64,7 @@ struct Tx {
     bool committed = false;
     Tx(DB& d, bool write) : db(d) { db.sql(write ? "BEGIN IMMEDIATE" : "BEGIN"); }
     void commit() { db.sql("COMMIT"); committed = true; }
-    ~Tx() { if (!committed) sqlite3_exec(db.h,"ROLLBACK",nullptr,nullptr,nullptr); }
+    ~Tx() { if (!committed) sqlite3_exec(db.handle,"ROLLBACK",nullptr,nullptr,nullptr); }
 };
 struct Out {
     Stmt& q;
@@ -227,7 +210,7 @@ void identify(DB& d) {
             "这个开发期数据库没有保存签约法人，无法可靠还原，请保留原文件。");
 }
 string sourceBasename(DB& src) {
-    const char* resolved=sqlite3_db_filename(src.h,"main");
+    const char* resolved=sqlite3_db_filename(src.handle,"main");
     require(resolved && *resolved,"无法识别分支的源存档名。");
     string path=resolved;
     auto split=path.find_last_of("/\\");
@@ -469,8 +452,8 @@ static bool copySnapshot(const string& source,const string& dest,string& err,lon
             require(expected<0 || snap.revision==expected,"源存档版本已变化，请重新加载。");
             if(original) verifyOriginal(src,*original);
             const auto parent=branch ? BranchOrigin{true,sourceBasename(src),snap.week,snap.revision} : readOrigin(src);
-            sqlite3_backup* bk=sqlite3_backup_init(dst.h,"main",src.h,"main");
-            if(!bk) throw Error(sqlite3_errmsg(dst.h));
+            sqlite3_backup* bk=sqlite3_backup_init(dst.handle,"main",src.handle,"main");
+            if(!bk) throw Error(sqlite3_errmsg(dst.handle));
             int step=sqlite3_backup_step(bk,-1); int done=sqlite3_backup_finish(bk);
             require(step==SQLITE_DONE && done==SQLITE_OK,"无法复制完整 SQLite 快照。");
             tx.commit();

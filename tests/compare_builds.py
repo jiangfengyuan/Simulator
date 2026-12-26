@@ -7,6 +7,7 @@ import platform
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ WORLD_SEED = "buy 100\nyes\naccept 60\nyes\nstart 1\nyes\nhours 2\nquit\n"
 WORLD_ACTIONS = ("decision\ndeliver 1\nyes\nnext\nhire\nyes\nbudget 9000\nyes\n"
                  "delegate 15\nyes\ndays 182\ndigest\nquit\n")
 SCENARIO = hashlib.sha256("\0".join((SEED, ACTIONS, WORLD_SEED, WORLD_ACTIONS)).encode()).hexdigest()
+IDENTITY = ("version", "commit", "source", "desktop")
 TABLES = ("audit", "companies", "contract_archive", "contracts", "holdings", "last_closed",
           "ledger", "meta", "payable_archive", "payables", "reports", "rules")
 
@@ -58,7 +60,10 @@ def run(exe, directory, commands, *args):
 
 
 def closed(file):
-    check(file.is_file() and not file.is_symlink(), f"Expected a regular closed test database: {file}")
+    info = file.lstat()
+    check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+          not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+          f"Expected a regular closed test database: {file}")
     for suffix in ("-shm", "-wal", "-journal"):
         companion = file.with_name(file.name + suffix)
         check(not (companion.exists() or companion.is_symlink()), f"Keep the whole database together: {companion}")
@@ -127,16 +132,22 @@ def resume(exe, seed, out):
     build = info(exe)
     manifest = read_json(seed / "seed.json")
     check(manifest["scenario"] == SCENARIO, "Different campaign commands")
-    for key in ("version", "commit", "source"):
-        check(manifest["generator"][key] == build[key], f"Different {key}: {manifest['generator'][key]} vs {build[key]}")
+    for key in IDENTITY:
+        original_value = manifest["generator"].get(key)
+        check(original_value and original_value == build.get(key),
+              f"Different {key}: {original_value} vs {build.get(key)}")
     original = seed / SAVE
     closed(original)
     check(digest(original) == manifest["seed_sha256"], "Seed changed after generation")
+    closed(seed / WORLD)
+    check(digest(seed / WORLD) == manifest["world_seed_sha256"], "World seed changed in transit")
     out.mkdir(parents=True, exist_ok=False)
     file = out / SAVE
-    with original.open("rb") as src, file.open("xb") as dst:
-        shutil.copyfileobj(src, dst)
-    check(digest(file) == manifest["seed_sha256"], "Seed copy changed in transit")
+    (out / WORLD).parent.mkdir()
+    for name, key in ((SAVE, "seed_sha256"), (WORLD, "world_seed_sha256")):
+        with (seed / name).open("rb") as src, (out / name).open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+        check(digest(out / name) == manifest[key], f"Seed copy changed in transit: {name}")
     lock_check(exe, out)
     run(exe, out, ACTIONS)
     tables = records(file)
@@ -145,11 +156,6 @@ def resume(exe, seed, out):
     check([row(tables, "reports", i)["receipts"] for i in range(3)] == [0, 0, 25608],
           "Manufacturing receipt missing, early or duplicated")
     check(digest(original) == manifest["seed_sha256"], "Source changed while resuming the copy")
-    closed(seed / WORLD)
-    check(digest(seed / WORLD) == manifest["world_seed_sha256"], "World seed changed in transit")
-    (out / WORLD).parent.mkdir()
-    with (seed / WORLD).open("rb") as src, (out / WORLD).open("xb") as dst:
-        shutil.copyfileobj(src, dst)
     log = run(exe, out, WORLD_ACTIONS, "--world")
     check("未执行" not in log and "26 周挑战达成" in log, f"World replay failed: {log[-900:]}")
     result = log.strip().splitlines()[-1]
@@ -183,8 +189,9 @@ def compare(left, right, cross=False):
     check(left["world"] == right["world"] and left["outcome"] == right["outcome"],
           f"Different world outcomes: {left['world']} vs {right['world']}")
     a, b = left["build"], right["build"]
-    for key in ("version", "commit", "source"):
-        check(a[key] == b[key] == left["generator"][key], f"Mismatched {key} in exported builds")
+    for key in IDENTITY:
+        check(a.get(key) and a[key] == b.get(key) == left["generator"].get(key),
+              f"Mismatched {key} in exported builds")
     if cross:
         check({a["platform"], b["platform"]} == {"Darwin", "Windows"} and
               left["generator"]["platform"] == a["platform"] and

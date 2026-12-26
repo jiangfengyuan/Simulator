@@ -126,6 +126,12 @@ if(BUILD_TESTING)
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/isolated_test.cmake")
   find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
+    set(build_info_clients "$<TARGET_FILE:simulator>" "$<TARGET_FILE:simulator_group>")
+    if(TARGET simulator_gui)
+      list(APPEND build_info_clients "$<TARGET_FILE:simulator_gui>")
+    endif()
+    add_test(NAME native_build_info COMMAND "${Python3_EXECUTABLE}" -B -X utf8
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_build_info.py" "${PROJECT_VERSION}" "${_revision}" ${build_info_clients})
     add_test(NAME chronicle_archive COMMAND "${Python3_EXECUTABLE}" -B -X utf8
       "${CMAKE_CURRENT_SOURCE_DIR}/scripts/chronicle.py" --check)
     set_tests_properties(chronicle_archive PROPERTIES TIMEOUT 180)

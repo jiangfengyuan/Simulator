@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include "app.hpp"
 #include "business/desk.hpp"
+#include "build_info.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -10,6 +11,10 @@
 #include <string>
 
 static int runGame(int argc, char** argv) {
+    if (argc==2 && std::string(argv[1])=="--build-info") {
+        std::cout << simulatorBuildInfo();
+        return 0;
+    }
     SDL_SetMainReady();
     struct Shutdown { ~Shutdown() { SDL_Quit(); } } shutdown;
     gui::App app;
@@ -20,7 +25,8 @@ static int runGame(int argc, char** argv) {
             std::cerr << error << "\n";
             return 2;
         }
-        std::cout << "MimiEnterprise [--world] [--slot main] [--start retail --start-year 2010 --city Guangzhou]\n"
+        std::cout << "MimiEnterprise --build-info\n"
+                     "MimiEnterprise [--world] [--slot main] [--start retail --start-year 2010 --city Guangzhou]\n"
                      "              [--mode local|mainland|cross-border --partner-city Hong-Kong] [--seed n] [--challenge]\n"
                      "              [--world-check --output-dir new-directory] [--text-scale 100|125|150|175|200]\n"
                      "MimiEnterprise --legacy [--slot main] [--start retail] [--save path]\n"

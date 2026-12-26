@@ -1,16 +1,12 @@
 // Scriptable reference client for the native front end. All economic decisions go through Session.
 #include "group_session.hpp"
+#include "build_info.hpp"
+#include "file_guard.hpp"
 #include "world/client.hpp"
 #include <algorithm>
-#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 namespace {
 using std::string;
@@ -158,18 +154,7 @@ int run(int argc,char** argv) {
     string slot="main", start, legacy, err;
     if(argc==2 && string(argv[1])=="--fixtures")return fixtures();
     if(argc==2 && string(argv[1])=="--build-info") {
-#if defined(__aarch64__) || defined(_M_ARM64)
-        const string arch="arm64";
-#elif defined(__x86_64__) || defined(_M_X64)
-        const string arch="x64";
-#elif defined(__i386__) || defined(_M_IX86)
-        const string arch="x86";
-#else
-        const string arch="unknown";
-#endif
-        say("{\"version\":\"" SIMULATOR_VERSION "\",\"commit\":\"" SIMULATOR_COMMIT
-            "\",\"source\":\"" SIMULATOR_CORE_HASH "\",\"platform\":\"" SIMULATOR_PLATFORM
-            "\",\"arch\":\""+arch+"\"}\n");
+        say(simulatorBuildInfo());
         return 0;
     }
     for(int i=1;i<argc;++i) {
@@ -186,7 +171,7 @@ int run(int argc,char** argv) {
         if(!session.importLegacy(legacy,file(slot),err)){say(err+"\n");return 1;}
     } else if(!start.empty()) {
         if(!session.create(file(slot),start,err)){say(err+"\n");return 1;}
-    } else if(std::ifstream(file(slot),std::ios::binary).good()) {
+    } else if(fileguard::inspect(file(slot))!=fileguard::Status::Missing) {
         if(!session.open(file(slot),err)){say(err+"\n");return 1;}
     } else {
         sectors(); say("输入开局行业代号（或 quit）：");

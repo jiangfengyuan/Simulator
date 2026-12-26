@@ -1,5 +1,6 @@
 #include "save.hpp"
 #include "display_config.hpp"
+#include "file_guard.hpp"
 
 #include <atomic>
 #include <cerrno>
@@ -11,15 +12,8 @@
 #include <sstream>
 #include <utility>
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#else
-#include <fcntl.h>
+#ifndef _WIN32
 #include <sys/file.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #endif
 
 namespace {
@@ -104,23 +98,60 @@ bool decode(sim::State& dest, const std::string& data, std::string& error) {
     return true;
 }
 
-bool usablePath(const std::string& path) {
-    return !path.empty() && path.find('\0') == std::string::npos && path.size() < INT_MAX;
+using fileguard::Identity;
+using fileguard::Status;
+using fileguard::usable;
+#ifdef _WIN32
+using fileguard::wide;
+#endif
+
+// The file we read must be the ordinary file we inspected. Do not wait on
+// named pipes, follow a link or allocate memory based on an external size.
+Status readSmallFile(const std::string& path,std::string& data,Identity& id) {
+    const auto status=fileguard::inspect(path,&id);
+    if(status!=Status::Regular) return status;
+    data.resize(fileLimit+1);
+    Identity opened;
+    std::size_t size=0;
+#ifdef _WIN32
+    HANDLE file=CreateFileW(wide(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+                            FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if(file==INVALID_HANDLE_VALUE) return Status::Unsafe;
+    bool ok=fileguard::inspect(file,&opened)==Status::Regular && opened==id;
+    while(ok && size<data.size()) {
+        DWORD n=0;
+        ok=ReadFile(file,&data[size],static_cast<DWORD>(data.size()-size),&n,nullptr)!=0;
+        if(!ok || !n) break;
+        size+=n;
+    }
+    CloseHandle(file);
+#else
+    const int fd=open(path.c_str(),O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
+    if(fd<0) return Status::Unsafe;
+    struct stat info{};
+    bool ok=!fstat(fd,&info) && fileguard::inspect(info,&opened)==Status::Regular && opened==id;
+    while(ok && size<data.size()) {
+        const auto n=read(fd,&data[size],data.size()-size);
+        if(n<0 && errno==EINTR) continue;
+        if(n<0) ok=false;
+        if(n<=0) break;
+        size+=static_cast<std::size_t>(n);
+    }
+    close(fd);
+#endif
+    if(!ok || size>fileLimit) return Status::Unsafe;
+    data.resize(size);
+    return Status::Regular;
+}
+
+bool stillCurrent(const std::string& path,const Identity& expected) {
+    Identity current;
+    return fileguard::inspect(path,&current)==Status::Regular && current==expected;
 }
 
 std::atomic<unsigned> serial{0};
 #ifdef _WIN32
-std::wstring wide(const std::string& path) {
-    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.c_str(), -1, nullptr, 0);
-    if (!n) return {};
-    std::wstring out(static_cast<std::size_t>(n), L'\0');
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.c_str(), -1, &out[0], n))
-        return {};
-    out.pop_back();
-    return out;
-}
-
-bool publishFile(const std::string& path, const std::string& data, bool replace, std::string& error) {
+bool publishFile(const std::string& path, const std::string& data, const Identity* replace, std::string& error) {
     const auto dst = wide(path);
     if (dst.empty()) return fail(error, "路径不是有效的 UTF-8。");
     // CREATE_NEW prevents two processes or a stale temp file sharing a handle.
@@ -138,7 +169,7 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
                   && written == data.size() && FlushFileBuffers(f);
         if (!CloseHandle(f)) ok = false;
         const DWORD flags = MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0);
-        if (ok && MoveFileExW(tmp.c_str(), dst.c_str(), flags)) return true;
+        if (ok && (!replace || stillCurrent(path,*replace)) && MoveFileExW(tmp.c_str(), dst.c_str(), flags)) return true;
         DeleteFileW(tmp.c_str());
         if (!replace) return fail(error, "目标存档已存在或无法写入。");
         return fail(error, "写入或替换存档失败，请检查磁盘空间、权限和文件占用。");
@@ -146,7 +177,7 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
     return fail(error, "无法创建独立的临时存档。");
 }
 #else
-bool publishFile(const std::string& path, const std::string& data, bool replace, std::string& error) {
+bool publishFile(const std::string& path, const std::string& data, const Identity* replace, std::string& error) {
     for (int attempt = 0; attempt < 32; ++attempt) {
         const auto tmp = path + ".tmp." + std::to_string(getpid()) + "." +
                          std::to_string(serial.fetch_add(1));
@@ -164,7 +195,7 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
         }
         bool ok = written == data.size() && fsync(fd) == 0;
         if (close(fd) != 0) ok = false;
-        if (ok && replace && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
+        if (ok && replace && stillCurrent(path,*replace) && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
         // link publishes the complete file only when the new slot is still unused.
         const bool created = ok && !replace && link(tmp.c_str(), path.c_str()) == 0;
         unlink(tmp.c_str());
@@ -179,11 +210,13 @@ bool publishFile(const std::string& path, const std::string& data, bool replace,
 // A shared prefix such as "view=" is not enough to identify a file we may replace.
 bool validPreferences(const std::string& data) {
     if (data.size()>fileLimit || data.find('\0')!=std::string::npos) return false;
+    bool seen=false;
     std::istringstream lines(data);
     std::string line;
     while (std::getline(lines,line)) {
         if (!line.empty() && line.back()=='\r') line.pop_back();
         if (line.empty()) continue;
+        seen=true;
         const auto split=line.find('=');
         if (split==std::string::npos) return false;
         const auto key=line.substr(0,split), value=line.substr(split+1);
@@ -210,56 +243,47 @@ bool validPreferences(const std::string& data) {
             if (!id || value.size()>384) return false;
         } else return false;
     }
-    return true;
+    return seen;
 }
 }
 
 namespace storage {
 bool writeNewFile(const std::string& path, const std::string& data, std::string& error) {
     error.clear();
-    if (!usablePath(path) || data.size() > UINT_MAX) return fail(error, "文件路径或大小无效。");
-    return publishFile(path, data, false, error);
+    if (!usable(path) || data.size() > UINT_MAX) return fail(error, "文件路径或大小无效。");
+    return publishFile(path, data, nullptr, error);
 }
 
-bool readPreferences(const std::string& path,std::string& settings,std::string& error) {
+static bool readSettings(const std::string& path,std::string& settings,Identity& id,std::string& error) {
     error.clear();
-    if(!usablePath(path) || path.size()<5 || path.compare(path.size()-4,4,".cfg"))
+    if(!usable(path) || path.size()<5 || path.compare(path.size()-4,4,".cfg"))
         return fail(error,"界面偏好需要单独的 .cfg 文件。");
-    std::FILE* input=nullptr;
-#ifdef _WIN32
-    const auto src=wide(path);
-    if(src.empty()) return fail(error,"偏好路径无效。");
-    const auto code=_wfopen_s(&input,src.c_str(),L"rb");
-#else
-    input=std::fopen(path.c_str(),"rb");
-    const auto code=errno;
-#endif
-    if(!input) {
-        if(code==ENOENT) { settings.clear(); return false; }
-        return fail(error,"无法读取原偏好文件。");
-    }
-    std::string data(fileLimit+1, '\0');
-    const auto n=std::fread(&data[0],1,data.size(),input);
-    const bool readable=!std::ferror(input);
-    std::fclose(input);
-    data.resize(n);
-    if(!readable || !validPreferences(data))
+    std::string data;
+    const auto status=readSmallFile(path,data,id);
+    if(status==Status::Missing) { settings.clear(); return false; }
+    if(status!=Status::Regular || !validPreferences(data))
         return fail(error,"已有文件不是界面偏好，已保留原文件。");
     settings=std::move(data);
     return true;
+}
+
+bool readPreferences(const std::string& path,std::string& settings,std::string& error) {
+    Identity id;
+    return readSettings(path,settings,id,error);
 }
 
 bool writePreferences(const std::string& path,const std::string& settings,std::string& error) {
     if(settings.compare(0,5,"view=") || !validPreferences(settings))
         return fail(error,"界面偏好格式无效。");
     std::string previous;
-    const bool exists=readPreferences(path,previous,error);
-    return error.empty() && publishFile(path,settings,exists,error);
+    Identity id;
+    const bool exists=readSettings(path,previous,id,error);
+    return error.empty() && publishFile(path,settings,exists ? &id : nullptr,error);
 }
 
-static bool writeSave(const sim::State& state, const std::string& path, bool replace, std::string& error) {
+static bool writeSave(const sim::State& state, const std::string& path, const Identity* replace, std::string& error) {
     error.clear();
-    if (!usablePath(path)) return fail(error, "存档路径无效。");
+    if (!usable(path)) return fail(error, "存档路径无效。");
     if (state.receipts.size() > receiptLimit || state.businesses.size() > sim::sectors().size() ||
         !sim::valid(state))
         return fail(error, "当前经营状态无效，未写入存档。");
@@ -270,17 +294,24 @@ static bool writeSave(const sim::State& state, const std::string& path, bool rep
 }
 
 bool create(const sim::State& state, const std::string& path, std::string& error) {
-    return writeSave(state,path,false,error);
+    return writeSave(state,path,nullptr,error);
 }
 
 bool save(const sim::State& state, const std::string& path, std::string& error) {
-    return writeSave(state,path,true,error);
+    std::string data;
+    Identity id;
+    sim::State previous;
+    const auto status=readSmallFile(path,data,id);
+    if(status==Status::Missing) return create(state,path,error);
+    if(status!=Status::Regular || !decode(previous,data,error))
+        return fail(error,"目标不是可替换的单店存档，已保留原文件。");
+    return writeSave(state,path,&id,error);
 }
 
 bool saveIfCurrent(const sim::State& next, const sim::State& expected,
                    const std::string& path, std::string& error) {
     error.clear();
-    if (!usablePath(path)) return fail(error,"存档路径无效。");
+    if (!usable(path)) return fail(error,"存档路径无效。");
     const char* conflict = "存档已变化或正被占用，请重新加载。";
     sim::State actual;
 #ifdef _WIN32
@@ -296,50 +327,36 @@ bool saveIfCurrent(const sim::State& next, const sim::State& expected,
     } held{CreateFileW((name+L".saving").c_str(),DELETE,0,nullptr,CREATE_NEW,
                        FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,nullptr)};
     if(held.value==INVALID_HANDLE_VALUE) return fail(error,conflict);
-    const DWORD attributes=GetFileAttributesW(name.c_str());
-    if(attributes==INVALID_FILE_ATTRIBUTES ||
-       (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
-        return fail(error,conflict);
+    Identity lockedId;
+    if(fileguard::inspect(path,&lockedId)!=Status::Regular) return fail(error,conflict);
 #else
     // Hold the old file through the atomic rename. A contender either sees
     // the new file or fails the lock/identity check on the retired inode.
     struct Handle {
         int value;
         ~Handle() { if (value >= 0) close(value); }
-    } held{open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK)};
-    struct stat locked{}, current{};
+    } held{open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)};
+    struct stat locked{};
+    Identity lockedId;
     if (held.value < 0 || flock(held.value, LOCK_EX | LOCK_NB) ||
-        fstat(held.value, &locked) || !S_ISREG(locked.st_mode) || lstat(path.c_str(), &current) ||
-        locked.st_ino != current.st_ino || locked.st_dev != current.st_dev)
+        fstat(held.value, &locked) || fileguard::inspect(locked,&lockedId)!=Status::Regular)
         return fail(error,conflict);
 #endif
-    if (!load(actual,path,error)) return false;
+    Identity id;
+    std::string data;
+    if(readSmallFile(path,data,id)!=Status::Regular || !(id==lockedId)) return fail(error,conflict);
+    if(!decode(actual,data,error)) return false;
     if (encode(actual) != encode(expected)) return fail(error,conflict);
-    return writeSave(next,path,true,error);
+    return writeSave(next,path,&id,error);
 }
 
 bool load(sim::State& state, const std::string& path, std::string& error) {
     error.clear();
-    if (!usablePath(path)) return fail(error, "存档路径无效。");
-    std::FILE* f = nullptr;
-#ifdef _WIN32
-    const auto src = wide(path);
-    if (src.empty()) return fail(error, "路径不是有效的 UTF-8。");
-    if (_wfopen_s(&f, src.c_str(), L"rb") != 0) f = nullptr;
-#else
-    f = std::fopen(path.c_str(), "rb");
-#endif
-    if (!f) return fail(error, "无法打开存档，请检查路径和读取权限。");
+    if (!usable(path)) return fail(error, "存档路径无效。");
+    Identity id;
     std::string data;
-    char chunk[4096];
-    std::size_t n;
-    while ((n = std::fread(chunk, 1, sizeof(chunk), f)) != 0) {
-        data.append(chunk, n);
-        if (data.size() > fileLimit) break;
-    }
-    const bool ok = !std::ferror(f);
-    std::fclose(f);
-    if (!ok || data.size() > fileLimit) return fail(error, "存档读取失败或文件超出大小限制。");
+    if(readSmallFile(path,data,id)!=Status::Regular)
+        return fail(error,"无法读取存档，请检查文件类型、大小与读取权限。");
     return decode(state, data, error);
 }
 }

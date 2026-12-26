@@ -161,7 +161,7 @@ int main() {
     assert(storage::readPreferences(config, loaded, err) && loaded == settings);
     assert(!storage::writePreferences(config, settings + "unknown=1\n", err));
     const auto unrelated = dir + "/unrelated.cfg";
-    for (const auto& contents : {std::string("view=office\nproject=unrelated\n"),
+    for (const auto& contents : {std::string(),std::string("\r\n\n"),std::string("view=office\nproject=unrelated\n"),
                                  std::string("view=other\n"), std::string("lastSlot=../escape\n"),
                                  std::string("view=terminal\ntextScale=150oops\n"),
                                  std::string("alias.2147483648=企业\n"), std::string("alias.0=企业\n"),

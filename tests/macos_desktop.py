@@ -171,7 +171,7 @@ def main():
         # No desktop check, NSApplication, clipboard or visible frame study.
         launch("world", "--world-check", "--offscreen", "--output-dir", world, "--width", "1280", "--height", "720")
         for capture in ("01-home", "01-opening-3", "05-shop", "06-stocked", "09-first-day", "10-evening",
-                        "15-cities", "31-restart", "history-trade"):
+                        "15-cities", "31-restart", "history-trade", "36-conflict", "37-readonly"):
             with (world / (capture + ".bmp")).open("rb") as f:
                 header = f.read(26)
             check(header[:2] == b"BM" and struct.unpack_from("<ii", header, 18) == (1280, 720),

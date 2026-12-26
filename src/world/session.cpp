@@ -1,8 +1,6 @@
 #include "engine.hpp"
 #include "codec.hpp"
-#include "dbpath.hpp"
-
-#include <sqlite3.h>
+#include "sqlite_store.hpp"
 #include <atomic>
 
 namespace world {
@@ -15,13 +13,13 @@ struct Statement {
     sqlite3* db;
     sqlite3_stmt* stmt=nullptr;
     Statement(sqlite3* handle,const char* sql):db(handle) {
-        if(sqlite3_prepare_v2(db,sql,-1,&stmt,nullptr)!=SQLITE_OK) throw std::runtime_error(sqlite3_errmsg(db));
+        if(sqlite3_prepare_v2(db,sql,-1,&stmt,nullptr)!=SQLITE_OK) throw std::runtime_error(dbpath::message(db));
     }
     ~Statement() {sqlite3_finalize(stmt);}
     Statement(const Statement&)=delete;
     bool row() {
         const int rc=sqlite3_step(stmt);
-        require(rc==SQLITE_ROW || rc==SQLITE_DONE,sqlite3_errmsg(db));
+        if(rc!=SQLITE_ROW && rc!=SQLITE_DONE) throw std::runtime_error(dbpath::message(db));
         return rc==SQLITE_ROW;
     }
     void value(int column,Amount n) {
@@ -56,56 +54,58 @@ template<class F> bool safely(std::string& error,F f) {
     try {f();return true;} catch(const std::exception& problem) {error=problem.what();return false;}
 }
 }
-struct Session::Store {
-    sqlite3* db=nullptr;
+struct Session::Store : dbpath::Connection {
     std::string uuid;
     Amount fingerprint=0;
-    explicit Store(const std::string& path,bool readOnly=false) {
-        dbpath::pathOK(path);
-        require(path!=":memory:" && path.compare(0,5,"file:")!=0,"需要独立的本地存档路径");
-        int flags=(readOnly?SQLITE_OPEN_READONLY:SQLITE_OPEN_READWRITE)|SQLITE_OPEN_NOFOLLOW|SQLITE_OPEN_PRIVATECACHE;
-        if(sqlite3_open_v2(path.c_str(),&db,flags,nullptr)!=SQLITE_OK) {
-            std::string error=db?sqlite3_errmsg(db):"无法访问世界存档";
-            sqlite3_close(db);db=nullptr;
-            throw std::runtime_error(error);
-        }
-        sqlite3_busy_timeout(db,1500);
-        sqlite3_limit(db,SQLITE_LIMIT_LENGTH,MaxBlob);
-        sqlite3_db_config(db,SQLITE_DBCONFIG_DEFENSIVE,1,nullptr);
-        sqlite3_db_config(db,SQLITE_DBCONFIG_TRUSTED_SCHEMA,0,nullptr);
-        sqlite3_db_config(db,SQLITE_DBCONFIG_ENABLE_TRIGGER,0,nullptr);
-    }
-    Store(const Store&)=delete;
-    ~Store(){sqlite3_close(db);}
-    void sql(const char* q) {
-        if(sqlite3_exec(db,q,nullptr,nullptr,nullptr)!=SQLITE_OK) throw std::runtime_error(sqlite3_errmsg(db));
-    }
+    Amount dataVersion=0;
+    bool stale=false;
+    explicit Store(const std::string& path,bool readOnly=false)
+        : Connection(path,!readOnly,1500,MaxBlob) {}
     Amount scalar(const char* sql) {
-        Statement s(db,sql);require(s.row(),"存档元数据缺失");return s.integer(0);
+        Statement s(handle,sql);require(s.row(),"存档元数据缺失");return s.integer(0);
     }
-    template<class F> void transaction(F work) {
-        sql("BEGIN IMMEDIATE");
+    void requireCurrent(bool current=true) {
+        if(!current) stale=true;
+        require(!stale,"存档已更新、移动或被替换，请重新打开");
+    }
+    template<class F> void transaction(bool write,F work) {
+        requireCurrent(!stale && matchesFile());
+        sql(write ? "BEGIN IMMEDIATE" : "BEGIN");
         try {work();sql("COMMIT");}
-        catch(...) {sqlite3_exec(db,"ROLLBACK",nullptr,nullptr,nullptr);throw;}
+        catch(...) {sqlite3_exec(handle,"ROLLBACK",nullptr,nullptr,nullptr);throw;}
     }
     static Amount tag(const std::string& bytes) {
         return Amount(engine::checksum(bytes)&0x7fffffffffffffffULL);
     }
     World read(bool recheck=false) {
+        World result;
+        transaction(false,[&]{result=readSnapshot(recheck);});
+        return result;
+    }
+    void checkVersion() {
+        // Only commits on other connections change this value. Check inside
+        // the transaction, including clock-only saves and branch creation.
+        requireCurrent(scalar("PRAGMA data_version")==dataVersion);
+    }
+    World readSnapshot(bool recheck) {
         const auto schema=scalar("PRAGMA user_version");
+        if(recheck) checkVersion();
+        else dataVersion=scalar("PRAGMA data_version");
         require(scalar("PRAGMA application_id")==AppId && schema>=1 && schema<=DataVersion,
                 "仅支持新版世界存档。旧存档请在旧版客户端打开。");
-        require(scalar("SELECT count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'")==2 &&
+        require(scalar("SELECT count(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'")==2 &&
                 scalar("SELECT count(*) FROM pragma_table_list WHERE schema='main' AND type='table' AND strict=1 "
                        "AND ((name='clock' AND ncol=4) OR (name='snapshot' AND ncol=3))")==2,
                 "存档结构无效");
-        Statement s(db,"SELECT uuid,revision,tick,payload,fingerprint FROM clock JOIN snapshot USING(id) WHERE id=1");
+        require(!scalar("SELECT EXISTS(SELECT 1 FROM clock LIMIT 1 OFFSET 1) OR "
+                        "EXISTS(SELECT 1 FROM snapshot LIMIT 1 OFFSET 1)"),"世界存档含有重复记录");
+        Statement s(handle,"SELECT uuid,revision,tick,payload,fingerprint FROM clock JOIN snapshot USING(id) WHERE id=1");
         require(s.row(),"世界快照为空");
         const auto id=s.blob(0);
         const Amount revision=s.integer(1),now=s.integer(2),hash=s.integer(4);
         const auto bytes=s.blob(3);
         require(id.size()==16 && hash==tag(bytes) && !s.row(),"世界快照校验失败");
-        if(recheck) require(id==uuid && hash==fingerprint,"存档已由其他窗口改动，请重新打开");
+        if(recheck) requireCurrent(id==uuid && hash==fingerprint);
         World w=engine::unpack(bytes);
         require(schema==w.spec.version,"世界数据与存档版本不一致");
         verify(w);
@@ -126,15 +126,15 @@ struct Session::Store {
         dbpath::requireNoSidecars(file.name);
         {
             Store s(file.name);
-            s.transaction([&]{
+            s.transaction(true,[&]{
                 s.sql("PRAGMA application_id=0x574f5231; PRAGMA user_version=3;"
                       "CREATE TABLE clock(id INTEGER PRIMARY KEY CHECK(id=1),uuid BLOB NOT NULL,"
                       "revision INTEGER NOT NULL,tick INTEGER NOT NULL) STRICT;"
                       "CREATE TABLE snapshot(id INTEGER PRIMARY KEY CHECK(id=1),payload BLOB NOT NULL,"
                       "fingerprint INTEGER NOT NULL) STRICT;");
-                Statement metadata(s.db,"INSERT INTO clock VALUES(1,randomblob(16),?,?)");
+                Statement metadata(s.handle,"INSERT INTO clock VALUES(1,randomblob(16),?,?)");
                 metadata.value(1,w.revision);metadata.value(2,w.now);metadata.row();
-                Statement snapshot(s.db,"INSERT INTO snapshot VALUES(1,?,?)");
+                Statement snapshot(s.handle,"INSERT INTO snapshot VALUES(1,?,?)");
                 const auto payload=dump(w);
                 snapshot.bytes(1,payload);snapshot.value(2,tag(payload));snapshot.row();
             });
@@ -146,15 +146,16 @@ struct Session::Store {
         std::string payload;
         if(updated) payload=dump(*updated);
         const auto hash=updated?tag(payload):fingerprint;
-        transaction([&]{
-            Statement t(db,"UPDATE clock SET tick=?,revision=revision+1 WHERE id=1 AND uuid=? AND revision=? AND tick=?"
+        transaction(true,[&]{
+            checkVersion();
+            Statement t(handle,"UPDATE clock SET tick=?,revision=revision+1 WHERE id=1 AND uuid=? AND revision=? AND tick=?"
                            " AND (SELECT fingerprint FROM snapshot WHERE id=1)=?");
             t.value(1,next);t.bytes(2,uuid);t.value(3,old.revision);t.value(4,old.now);t.value(5,fingerprint);
-            require(!t.row() && sqlite3_changes(db)==1,"进度已由另一个窗口更新，请重新打开");
+            requireCurrent(!t.row() && sqlite3_changes(handle)==1);
             if(updated) {
-                Statement s(db,"UPDATE snapshot SET payload=?,fingerprint=? WHERE id=1");
+                Statement s(handle,"UPDATE snapshot SET payload=?,fingerprint=? WHERE id=1");
                 s.bytes(1,payload);s.value(2,hash);
-                require(!s.row() && sqlite3_changes(db)==1,"保存快照失败");
+                require(!s.row() && sqlite3_changes(handle)==1,"保存快照失败");
             }
         });
         fingerprint=hash;
@@ -231,6 +232,7 @@ void upgrade(World& w) {
 }
 Session::Session()=default;
 Session::~Session()=default;
+bool Session::needsReload() const {return store_ && store_->stale;}
 bool Session::open(const std::string& path,std::string& error) {
     return safely(error,[&]{
         auto active=path;
@@ -261,7 +263,7 @@ bool Session::forkTo(const std::string& path,std::string& error) const {
     return safely(error,[&]{
         require(loaded(),"尚未打开世界");
         const auto current=store_->read(true);
-        require(digest(current)==digest(state_),"进度已变动，请重新打开世界");
+        store_->requireCurrent(digest(current)==digest(state_));
         Store::publish(path,state_);
     });
 }
@@ -272,6 +274,7 @@ Preview Session::preview(const Command& cmd) const {
     p.before=state_.book.cash();p.after=p.before;
     p.allowed=safely(p.reason,[&]{
         require(loaded(),"尚未打开世界");
+        store_->requireCurrent();
         auto copy=state_;
         p.effect=engine::executeDraft(copy,cmd);
         verify(copy);
@@ -294,6 +297,7 @@ bool Session::commit(const Preview& p,std::string& error) {
     if(!safely(error,[&]{
         require(loaded() && p.allowed && p.session==session_ && p.revision==state_.revision &&
                 same(p.command,p.validated),"预览已失效，请重新查看");
+        store_->requireCurrent();
         copy=state_;
         engine::executeDraft(copy,p.validated);
     })) return false;
@@ -301,6 +305,7 @@ bool Session::commit(const Preview& p,std::string& error) {
 }
 bool Session::advanceTo(Tick target,std::int64_t expected,std::string& error) {
     if(!loaded() || expected!=state_.revision) {error="世界时钟已变化，请刷新";return false;}
+    if(needsReload()) {error="存档已有变化，请重新打开";return false;}
     if(!state_.bankrupt && !pendingDecision(state_) && !closingOnly(state_) &&
        state_.attention.empty() && target>state_.now && target<nextEvent(state_) &&
        target<at(2401) && expected<99999999999LL) {

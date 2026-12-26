@@ -162,10 +162,14 @@ void WorldDesk::nav() {
     a.iconButton(Icon::Search,search,sx-56,y,42,[this]{a.openFinder();},Style::Quiet);
     r().rectangle(sx-8,16,1,32,alpha(Mint,65));
     label(world::stamp(w().now),sx,17,174,16,White,true);
-    label(speed?to_string(speed)+" 倍速  ·  空格暂停":"已暂停  ·  空格继续",sx,40,174,13,Honey);
+    const bool stale=session->needsReload();
+    label(stale?"只读  ·  进度已变化":speed?to_string(speed)+" 倍速  ·  空格暂停":"已暂停  ·  空格继续",sx,40,174,13,Honey);
     dayClock(sx+2);
     const bool stop=stopped();
-    if(world::pendingDecision(w())) {
+    if(stale) {
+        button("重新读取存档",sx+181,y+2,170,38,[this]{load(slot);},Style::Gold,Icon::Refresh);
+        button("查看存档列表",sx+357,y+2,170,38,[this]{scan();open(Archives);},Style::Glass,Icon::Folder);
+    } else if(world::pendingDecision(w())) {
         button("处理历史限制",sx+181,y+2,168,38,[this]{review();},Style::Gold,Icon::Alert);
         button("查阅历史档案",sx+356,y+2,171,38,[this]{showHistory(u().city,u().kind);},Style::Glass,Icon::Book);
     } else {
@@ -178,8 +182,8 @@ void WorldDesk::nav() {
     button("下一事件",sx+412,y+2,115,38,[this]{simulate(world::nextEvent(w()));},
            guideRetail && w().days.empty()?Style::Glass:Style::Gold,Icon::Fast,stop);
     }
-    a.iconButton(Icon::Calendar,"推进到日期",sx+534,y,42,[this]{advanceDate();},Style::Quiet,stop);
-    a.iconButton(Icon::Save,"另存世界",sx+582,y,42,[this]{branchCopy();},Style::Quiet);
+    a.iconButton(Icon::Calendar,"推进到日期",sx+534,y,42,[this]{advanceDate();},Style::Quiet,stop || stale);
+    a.iconButton(Icon::Save,"另存世界",sx+582,y,42,[this]{branchCopy();},Style::Quiet,stale);
     a.iconButton(Icon::Book,"经营指南",sx+630,y,42,[this]{popup(Help);},Style::Quiet);
     a.iconButton(Icon::Gear,"显示设置",sx+678,y,42,[this]{pause();a.showDialog(App::Dialog::Settings);},Style::Quiet);
     static const char* names[]={"今日经营","客户报价","业务交付","员工授权","财务报表","企业集团","城市市场","三维沙盘"};
@@ -200,7 +204,7 @@ void WorldDesk::modal() {
     if(pop==Statement) {statement();return;}
     if(pop==Period) {period();return;}
     if(pop==Forecast) {cashForecast();return;}
-    const bool confirm=pop==Confirm,yes=confirm && proposed.allowed,bad=pop==Error || (confirm && !yes);
+    const bool confirm=pop==Confirm,yes=confirm && proposed.allowed,bad=pop==Error || pop==Conflict || (confirm && !yes);
     const bool liquidate=yes && proposed.command.op==Op::Liquidate;
     auto box=a.modal(730,yes?448.f:324.f,pop==Quit?"退出经营世界":heading,
         bad || liquidate?Icon::Alert:confirm?Icon::Briefcase:Icon::Info,false);
@@ -243,6 +247,12 @@ void WorldDesk::modal() {
             const auto q=world::quote(w(),c.site,int(c.value));
             label("交付期限 "+world::stamp(q.deadline)+"    预计回款 "+world::stamp(q.receipt),x,y+343,b,14,Muted);
         } else label("决定时间  "+world::stamp(w().now)+"     /     "+locationName(c.site),x,y+343,b,14,Muted);
+    } else if(pop==Conflict) {
+        label("正在查阅    /    "+slot,x,y+96,b,15,Muted,true);
+        r().round(x,y+117,b,76,6,Linen);
+        metric("当前画面的时间",world::stamp(w().now),x+15,y+127,b*.5f-24);
+        metric("账面现金",money(w().book.cash()),x+b*.5f+8,y+127,b*.5f-24);
+        label(description,x,y+220,b,16,Ink);
     } else {
         label(bad?"未改变现金或业务状态":"",x,y+106,b,15,Muted);
         const auto size=r().measure(description,16,int(b));
@@ -250,7 +260,10 @@ void WorldDesk::modal() {
         else label(description,x,y+162,b,16,bad?Warn:Ink);
     }
     const float bottom=box.y+box.h-72;
-    if(pop==SkipDay) {
+    if(pop==Conflict) {
+        button("继续查阅",x,bottom,160,46,[this]{popup(None);},Style::Plain,Icon::Book);
+        button("重新读取",x+b-185,bottom,185,46,[this]{load(slot);},Style::Primary,Icon::Refresh);
+    } else if(pop==SkipDay) {
         button("跳过引导并推进",x,bottom,211,46,[this]{
             popup(None);guideRetail=false;simulate(skipTarget);
         },Style::Plain,Icon::Fast);

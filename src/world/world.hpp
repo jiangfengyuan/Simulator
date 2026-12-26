@@ -346,6 +346,7 @@ public:
     bool forkTo(const std::string& path,std::string& error) const;
     const std::string& activePath() const {return path_;}
     bool loaded() const {return bool(store_);}
+    bool needsReload() const;
     const World& query() const {return state_;}
     Preview preview(const Command& command) const;
     bool commit(const Preview& p,std::string& error);

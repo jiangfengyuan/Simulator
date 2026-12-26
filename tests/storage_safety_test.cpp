@@ -8,7 +8,11 @@
 #include <iostream>
 #include <iterator>
 #include <string>
-#ifndef _WIN32
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -66,19 +70,52 @@ int main() {
     CHECK(!std::ifstream("orphan.db") && bytes("orphan.db-wal")=="retained");
     CHECK(!groupstore::importSnapshot("old game.sav","wrong.db",error));
     CHECK(!std::ifstream("wrong.db") && bytes("old game.sav")==original);
-#ifndef _WIN32
-    struct stat a{},b{};
+    CHECK(!groupstore::create(":memory:",restored,error));
+    CHECK(!groupstore::create("file:virtual",restored,error));
+    CHECK(!groupstore::load("file:virtual",restored,error));
+    CHECK(!storage::save(initial,"orphan.db-wal",error) && bytes("orphan.db-wal")=="retained");
+
+    auto unchanged=initial;
+    CHECK(groupstore::create("single.db",group::start("retail"),error));
+    const auto dbCopy=bytes("single.db");
+#ifdef _WIN32
+    CHECK(!storage::save(initial,"old game.sav:extra",error));
+    CHECK(!groupstore::create("single.db:extra",restored,error));
+    CHECK(CreateHardLinkW(L"hardlink.sav",L"old game.sav",nullptr));
+    CHECK(CreateHardLinkW(L"hardlink.db",L"single.db",nullptr));
+#else
     CHECK(link("old game.sav","hardlink.sav")==0);
-    CHECK(stat("old game.sav",&a)==0 && stat("hardlink.sav",&b)==0 && a.st_ino==b.st_ino && a.st_nlink==2);
+    CHECK(link("single.db","hardlink.db")==0);
+#endif
+    CHECK(!storage::load(unchanged,"hardlink.sav",error) && unchanged.cash==initial.cash);
+    CHECK(!storage::saveIfCurrent(initial,signedOrder,"old game.sav",error));
     CHECK(!storage::create(initial,"hardlink.sav",error) && bytes("hardlink.sav")==original);
-    CHECK(link(unicode.c_str(),"hardlink.db")==0);
-    const auto dbCopy=bytes("hardlink.db");
+    CHECK(!groupstore::load("hardlink.db",restored,error) && restored.companies[0].cash==112400);
+    CHECK(!groupstore::importSnapshot("single.db","alias-copy.db",error) && !std::ifstream("alias-copy.db"));
     CHECK(!groupstore::create("hardlink.db",group::start("retail"),error));
-    CHECK(bytes("hardlink.db")==dbCopy && bytes(unicode)==dbCopy && unlink("hardlink.db")==0);
+    CHECK(bytes("hardlink.db")==dbCopy && bytes("single.db")==dbCopy);
+    CHECK(std::remove("hardlink.db")==0 && std::remove("hardlink.sav")==0);
+    CHECK(groupstore::load("single.db",restored,error) && storage::load(unchanged,"old game.sav",error));
+    CHECK(storage::writeNewFile("single.db-journal","",error));
+    CHECK(groupstore::load("single.db",restored,error));
+    CHECK(std::remove("single.db-journal")==0);
+#ifndef _WIN32
+    CHECK(symlink("single.db","alias.db")==0 && !groupstore::load("alias.db",restored,error));
+    CHECK(symlink("old game.sav","single.db-journal")==0);
+    CHECK(!groupstore::load("single.db",restored,error) && bytes("old game.sav")==original);
+    CHECK(unlink("single.db-journal")==0 && bytes("single.db")==dbCopy);
     CHECK(symlink("old game.sav","existing")==0);
     CHECK(!storage::create(initial,"existing",error));
+    CHECK(!storage::load(unchanged,"existing",error) && !storage::save(initial,"existing",error));
     CHECK(!groupstore::create("existing",group::start("retail"),error));
     CHECK(bytes("existing")==original && bytes("old game.sav")==original);
+    CHECK(symlink(prefs.c_str(),"linked.cfg")==0);
+    CHECK(!storage::readPreferences("linked.cfg",settings,error) && settings=="view=terminal\n");
+    CHECK(!storage::writePreferences("linked.cfg","view=office\n",error) && bytes(prefs)==settings);
+    CHECK(mkfifo("pipe.cfg",0600)==0);
+    CHECK(!storage::readPreferences("pipe.cfg",settings,error) && !error.empty());
+    CHECK(!storage::load(unchanged,"pipe.cfg",error) && !groupstore::load("pipe.cfg",restored,error));
+    CHECK(unlink("pipe.cfg")==0);
     CHECK(mkdir("read only",0700)==0);
     CHECK(storage::create(initial,"read only/game.sav",error));
     CHECK(groupstore::create("read only/game.db",group::start("retail"),error));

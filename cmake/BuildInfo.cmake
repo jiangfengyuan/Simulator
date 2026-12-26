@@ -34,19 +34,42 @@ endif()
 file(GLOB _core CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}" "src/*.cpp" "src/*.hpp"
      "src/world/*.cpp" "src/world/*.hpp" "src/world/*.inc"
      "src/chronicle/*.cpp" "src/chronicle/*.hpp" "src/chronicle/*.inc")
-set(_input "")
-foreach(_name IN LISTS _core)
-  file(READ "${PROJECT_SOURCE_DIR}/${_name}" _text)
-  string(REPLACE "\r\n" "\n" _text "${_text}")
-  string(SHA256 _sha "${_text}")
-  string(APPEND _input "${_name}:${_sha}\n")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${_name}")
-endforeach()
-foreach(_name third_party/sqlite/sqlite3.c third_party/sqlite/sqlite3.h)
-  file(SHA256 "${PROJECT_SOURCE_DIR}/${_name}" _sha)
-  string(APPEND _input "${_name}:${_sha}\n")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${_name}")
-endforeach()
-string(SHA256 _hash "${_input}")
-target_compile_definitions(simulator_group PRIVATE SIMULATOR_VERSION="${PROJECT_VERSION}"
-  SIMULATOR_COMMIT="${_revision}" SIMULATOR_CORE_HASH="${_hash}" SIMULATOR_PLATFORM="${CMAKE_SYSTEM_NAME}")
+# Hash the same desktop sources on both hosts, including both renderers. Only
+# source inputs belong here, never a local SDK, installed fonts or build output.
+file(GLOB _desktop CONFIGURE_DEPENDS RELATIVE "${PROJECT_SOURCE_DIR}"
+     "CMakeLists.txt" "CMakePresets.json" "cmake/*.cmake" "frontend/CMakeLists.txt"
+     "frontend/*.cpp" "frontend/*.hpp" "frontend/fonts.json" "frontend/*.rc.in"
+     "frontend/business/*.cpp" "frontend/business/*.hpp" "frontend/business/*.inc"
+     "frontend/graphics/*.cpp" "frontend/graphics/*.hpp" "frontend/graphics/*.mm"
+     "frontend/graphics/*.metal" "frontend/graphics/*.hlsl" "frontend/graphics/*.h"
+     "frontend/graphics/*.cmake" "frontend/graphics/*.h.in" "frontend/tools/icon.ps1"
+     "frontend/macos/*.swift" "frontend/macos/*.svg" "frontend/macos/*.plist.in"
+     "frontend/macos/*.mm" "frontend/macos/*.hpp")
+function(simulator_fingerprint out)
+  set(_input "")
+  foreach(_name IN LISTS ARGN)
+    set(_file "${PROJECT_SOURCE_DIR}/${_name}")
+    if(_name MATCHES "^third_party/")
+      file(SHA256 "${_file}" _sha)
+    else()
+      file(READ "${_file}" _text)
+      string(REPLACE "\r\n" "\n" _text "${_text}")
+      string(SHA256 _sha "${_text}")
+    endif()
+    string(APPEND _input "${_name}:${_sha}\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_file}")
+  endforeach()
+  string(SHA256 _hash "${_input}")
+  set("${out}" "${_hash}" PARENT_SCOPE)
+endfunction()
+simulator_fingerprint(_core_hash ${_core} third_party/sqlite/sqlite3.c third_party/sqlite/sqlite3.h)
+simulator_fingerprint(_desktop_hash ${_desktop})
+
+# Rebuilding the small identity object avoids recompiling the whole GUI on a commit.
+add_library(sim_build_info STATIC src/build_info.cpp)
+target_include_directories(sim_build_info PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_definitions(sim_build_info PRIVATE SIMULATOR_VERSION="${PROJECT_VERSION}"
+  SIMULATOR_COMMIT="${_revision}" SIMULATOR_CORE_HASH="${_core_hash}"
+  SIMULATOR_DESKTOP_HASH="${_desktop_hash}" SIMULATOR_PLATFORM="${CMAKE_SYSTEM_NAME}")
+target_link_libraries(simulator_group PRIVATE sim_build_info)
+target_link_libraries(simulator PRIVATE sim_build_info)

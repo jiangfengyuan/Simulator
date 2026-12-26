@@ -30,6 +30,29 @@ void WorldDesk::today() {
     const auto& unit=u();
     const auto& route=world::route(unit.kind);
     const float x=a.margin(),b=a.W()-2*x,y=137,wide=b*.625f-8,left=x+wide+16,narrow=b-wide-16;
+    if(session->needsReload()) {
+        a.scrollArea(119,a.H(),a.scroll_);
+        a.panel(x,y,b,222,Pine);
+        const auto date=world::date(data.now);
+        const float picture=std::min(470.f,b*.43f);
+        cityscape({x+b-picture-1,y+1,picture,220},unit.city,date.year,unit.kind,
+                  date.hour+date.minute/60.f,unit.stock,false,Pine);
+        const float width=b-picture-42;
+        label("只读账簿    /    "+slot,x+24,y+31,width,15,Mint,true);
+        label("账目截至 "+world::stamp(data.now),x+24,y+79,width,28,White,true);
+        label("存档已有变化。重新读取后才能继续经营。",x+24,y+120,width,16,Honey);
+        button("查看财务明细",x+24,y+153,192,46,[this]{open(Finance);},Style::Gold,Icon::Report);
+        button("查看在办业务",x+228,y+153,188,46,[this]{open(Jobs);},Style::Glass,Icon::List);
+        const auto day=world::today(data);
+        const float col=(b-40)/4;
+        a.panel(x,y+237,b,90);
+        metric("账面现金",money(data.book.cash()),x+20,y+254,col-12);
+        metric("本日收入",money(day.sales),x+20+col,y+254,col-12);
+        metric("本日利润",money(day.profit),x+20+2*col,y+254,col-12);
+        metric("现金净变化",money(day.change),x+20+3*col,y+254,col-12);
+        recentActivity(x,y+342,b);
+        return;
+    }
     if(!data.bankrupt && (world::pendingDecision(data) || !world::trading(unit))) {
         const bool pending=world::pendingDecision(data);
         a.scrollArea(119,a.H(),a.scroll_);
@@ -271,6 +294,10 @@ void WorldDesk::today() {
         button("团队与资格",x+b-211,bottom+40,189,48,[this]{open(People);},Style::Selected,Icon::People);
         bottom+=144;
     }
+    recentActivity(x,bottom,b);
+}
+void WorldDesk::recentActivity(float x,float bottom,float b) {
+    const auto& data=w();
     a.panel(x,bottom,b,156);
     a.title("最近动态",x+20,bottom+27,b-232,Icon::Clock);
     button("查看日报",x+b-174,bottom+10,155,37,[this]{statementTab=0;popup(Statement);},Style::Ghost,Icon::Report,data.days.empty());

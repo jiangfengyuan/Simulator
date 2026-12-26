@@ -407,8 +407,37 @@ int WorldDesk::check() {
         press("继续经营  ·  "+name);draw();
         require(playing() && slot==name && world::digest(w())==digest,"继续经营丢失开局状态");
     }
+    // Use a second connection without opening another window. An outdated
+    // purchase must never be replayed on reload.
+    {
+        start(true);draw();
+        const auto original=world::digest(w());
+        world::Session writer;
+        string error;
+        require(writer.open(session->activePath(),error),"打开第二个会话");
+        auto advanceWriter=[&] {
+            require(writer.advanceTo(writer.query().now+1,writer.query().revision,error),"推进第二个会话");
+        };
+        press("采购 100 件");draw();
+        require(pop==Confirm && proposed.allowed,"缺少采购预览");
+        advanceWriter();
+        press("确认执行");draw("36-conflict");
+        require(pop==Conflict && !speed && world::digest(w())==original,"过期订单改变了经营进度");
+        press("继续查阅");draw("37-readonly");
+        require(pop==None && offered("重新读取存档") && !offered("下一事件") && !offered("采购 100 件"),
+                "过期账簿仍可推进或下单");
+        press("查看财务明细");draw();
+        require(screen==Finance && world::digest(w())==original,"查账改变了旧进度");
+        press("重新读取存档");draw();
+        require(pop==None && !speed && world::digest(w())==world::digest(writer.query()),"重新读取时重放了采购");
+        advanceWriter();
+        simulate(w().now+1);draw();
+        require(pop==Conflict && !speed,"过期时钟没有暂停");
+        press("重新读取");draw();
+        require(pop==None && !speed && world::digest(w())==world::digest(writer.query()),"冲突后时钟恢复错误");
+    }
     std::cout<<"World GUI passed: 426-city catalogue, era, 24 routes, owner-only limits, purchase, delivery, accounts, "
-               "pricing, promotion, delegation, diorama, copy, resume, branch, bank partnership, delay, collection and restart.\n";
+               "pricing, promotion, delegation, diorama, copy, resume, branch, bank partnership, delay, collection, restart and conflict recovery.\n";
     return 0;
 }
 } // namespace gui

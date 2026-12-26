@@ -1,6 +1,7 @@
 #include "world/world.hpp"
 #include "world/codec.hpp"
 #include <sqlite3.h>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -127,6 +128,61 @@ void allRoutes() {
     }
     expect(products.size()==24,"unique starters");
 }
+void externalChanges() {
+    std::string error;
+    Session active;
+    expect(!active.create({},":memory:",error) && !active.create({},"file:virtual",error),"local files only");
+    expect(active.create({},"active.sqlite3",error),"active fixture");
+    const auto order=active.preview(op(Op::Buy,3));
+    const auto before=digest(active.query());
+    const auto tick=active.query().now+1, revision=active.query().revision;
+    expect(order.allowed && tick<nextEvent(active.query()),"clock-only fixture");
+    auto refused=[&] {
+        expect(!active.advanceTo(tick,revision,error),"clock must not advance a changed file");
+        expect(!active.commit(order,error),"order must not overwrite a changed file");
+        expect(!active.preview(op(Op::Buy,2)).allowed,"stale sessions must not issue new previews");
+        expect(!active.forkTo("stale.sqlite3",error) && !std::ifstream("stale.sqlite3"),"stale branch");
+        expect(active.needsReload() && digest(active.query())==before,"rejected writes changed memory");
+    };
+    // A second SQLite connection changes the data without touching the game
+    // revision or stored fingerprint. The active session must keep its state.
+    sqlite3* db=nullptr;
+    expect(sqlite3_open("active.sqlite3",&db)==SQLITE_OK,"open second connection");
+    expect(sqlite3_exec(db,"UPDATE snapshot SET payload=zeroblob(8)",nullptr,nullptr,nullptr)==SQLITE_OK,
+           "external update");
+    sqlite3_close(db);
+    refused();
+    Session reload;
+    expect(!reload.open("active.sqlite3",error),"external change was overwritten");
+    expect(active.create({},"busy.sqlite3",error),"busy fixture");
+    const auto retry=active.preview(op(Op::Buy,3));
+    expect(retry.allowed && sqlite3_open("busy.sqlite3",&db)==SQLITE_OK,"open lock holder");
+    expect(sqlite3_exec(db,"BEGIN IMMEDIATE; UPDATE clock SET tick=tick+1",nullptr,nullptr,nullptr)==SQLITE_OK,
+           "hold temporary lock");
+    expect(!active.commit(retry,error) && !active.needsReload() && digest(active.query())==before,
+           "a temporary lock must not invalidate the preview");
+    expect(sqlite3_exec(db,"ROLLBACK",nullptr,nullptr,nullptr)==SQLITE_OK,"release temporary lock");
+    sqlite3_close(db);
+    expect(active.commit(retry,error) && !active.commit(retry,error),"retry once after rollback");
+    expect(reload.open("busy.sqlite3",error) && digest(reload.query())==digest(active.query()),"retry persisted");
+#ifndef _WIN32
+    // Unix permits moving an open file. Even a byte-identical replacement
+    // needs a fresh handle, otherwise the next save updates the retired file.
+    expect(active.create({},"current.sqlite3",error),"replacement fixture");
+    const auto next=active.preview(op(Op::Buy,3));
+    expect(next.allowed && std::rename("current.sqlite3","retired.sqlite3")==0,"retired fixture");
+    {std::ifstream src("retired.sqlite3",std::ios::binary);
+     std::ofstream dst("current.sqlite3",std::ios::binary);dst<<src.rdbuf();}
+    expect(!active.commit(next,error) && !active.forkTo("stale.sqlite3",error),"replacement not detected");
+    expect(reload.open("current.sqlite3",error) && digest(reload.query())==before &&
+           reload.open("retired.sqlite3",error) && digest(reload.query())==before,"replacement changed a file");
+    expect(active.open("current.sqlite3",error) && active.advanceTo(tick,revision,error),"recover on reopen");
+    expect(std::rename("current.sqlite3","moved.sqlite3")==0,"move active file");
+    expect(!active.advanceTo(tick+1,revision+1,error) && active.needsReload() &&
+           !std::ifstream("current.sqlite3") && !std::ifstream("current.sqlite3-journal"),
+           "missing file must not be recreated on save");
+#endif
+}
 void persistence() {
     Session s,other;
     std::string error;
@@ -140,12 +196,12 @@ void persistence() {
     p.command.value=1;
     expect(!s.commit(p,error),"edited preview");
     commit(s,op(Op::Buy,100));
-    expect(!other.commit(stale,error) && digest(other.query())==before,"stale writer");
+    expect(!other.commit(stale,error) && other.needsReload() && digest(other.query())==before,"stale writer");
     auto order=s.preview(op(Op::Accept,60));
     expect(s.commit(order,error) && !s.commit(order,error),"once only");
     commit(s,op(Op::Start,0,1));
     expect(s.advanceTo(s.query().now+1,s.query().revision,error),"clock only");
-    expect(other.open(name,error) && digest(s.query())==digest(other.query()),"resume quarter-hour");
+    expect(other.open(name,error) && !other.needsReload() && digest(s.query())==digest(other.query()),"resume quarter-hour");
     expect(s.advanceTo(nextEvent(s.query()),s.query().revision,error),"work");
     commit(s,op(Op::Deliver,0,1));
     expect(s.forkTo("copy.sqlite3",error) && other.open("copy.sqlite3",error),"branch");
@@ -175,7 +231,7 @@ void persistence() {
 }
 int main() {
     try {
-        locations(); firstDay(); allRoutes(); persistence();
+        locations(); firstDay(); allRoutes(); persistence(); externalChanges();
         std::cout<<"World checks passed\n";
     } catch(const std::exception& e) {
         std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;

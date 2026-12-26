@@ -2,19 +2,22 @@ cmake_minimum_required(VERSION 3.20)
 include("${CMAKE_CURRENT_LIST_DIR}/campaign_directory.cmake")
 new_campaign_directory(dir)
 set(data "${dir}")
-set(environment "SDL_VIDEODRIVER=dummy" "SDL_RENDER_DRIVER=software")
+set(environment "SDL_VIDEO_DRIVER=dummy" "SDL_VIDEODRIVER=dummy" "SDL_RENDER_DRIVER=software")
 if(APPLE)
+    set(offscreen --offscreen)
     set(data "${dir}/Library/Application Support/Jiangfengyuan/Simulator")
     list(APPEND environment "HOME=${dir}" "CFFIXED_USER_HOME=${dir}")
 endif()
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${environment}
-    "${PROGRAM}" --compat --world-check --output-dir "经营验收" --width 720 --height 480 --text-scale 200
+    "${PROGRAM}" --compat --world-check ${offscreen} --output-dir "经营验收" --width 720 --height 480 --text-scale 200
     WORKING_DIRECTORY "${dir}" RESULT_VARIABLE rc TIMEOUT 120)
 if(NOT "${rc}" STREQUAL "0" OR NOT EXISTS "${dir}/经营验收/09-first-day.bmp"
    OR NOT EXISTS "${dir}/经营验收/01-archive-preview.bmp"
    OR NOT EXISTS "${dir}/经营验收/01-opening-3.bmp"
    OR NOT EXISTS "${dir}/经营验收/01-empty.bmp"
    OR NOT EXISTS "${dir}/经营验收/34-opening-3.bmp"
+   OR NOT EXISTS "${dir}/经营验收/36-conflict.bmp"
+   OR NOT EXISTS "${dir}/经营验收/37-readonly.bmp"
    OR NOT EXISTS "${dir}/经营验收/06-stocked.bmp"
    OR NOT EXISTS "${dir}/经营验收/10-evening.bmp"
    OR NOT EXISTS "${dir}/经营验收/05-find.bmp"

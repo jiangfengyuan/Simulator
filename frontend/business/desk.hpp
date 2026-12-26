@@ -38,7 +38,7 @@ private:
     using Text=std::string;
     using InputHandler=std::function<Text(const Text&)>;
     enum Screen { Home, Setup, Archives, Today, Offers, Jobs, People, Finance, Group, Cities, Studio };
-    enum Overlay { None, Confirm, Routes, Help, Statement, Error, Notice, Quit, Sources, SkipDay, Almanac, Disposition, Period, Forecast };
+    enum Overlay { None, Confirm, Routes, Help, Statement, Error, Notice, Quit, Sources, SkipDay, Almanac, Disposition, Period, Forecast, Conflict };
     enum Purpose { Headquarters, Partner, Expansion };
     App& a;
     Renderer& r() const {return *a.renderer_;}
@@ -76,6 +76,7 @@ private:
     bool enter(const Text& slot,bool create,Text& error);
     void start(bool guided);
     void load(const Text& name);
+    bool showConflict();
     void select(int id);
     void branchCopy();
     void landing();
@@ -102,6 +103,7 @@ private:
     void nav();
     void dayClock(float x);
     void today();
+    void recentActivity(float x,float y,float width);
     float priorities(float x,float y,float width);
     float alternatives(float x,float y,float width);
     void offers();

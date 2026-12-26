@@ -137,16 +137,25 @@ void WorldDesk::load(const Text& name) {
     string error;
     if(!enter(name,false,error)) info("无法打开世界",error,true);
 }
+bool WorldDesk::showConflict() {
+    if(!playing() || !session->needsReload()) return false;
+    heading="存档已有变化";
+    explanation="本次操作未写入。重新读取后时间仍会暂停，需要你再次确认经营决定。";
+    popup(Conflict);
+    return true;
+}
 void WorldDesk::select(int id) {
     if(!world::site(w(),id)) return;
     selected=id;count=jobPage=0;stock=100;kind=u().kind;
     open(Today);
 }
 void WorldDesk::branchCopy() {
+    if(showConflict()) return;
     edit("另存世界","新存档从此刻开始独立演进。当前世界仍会自动保存。",unused("branch"),[this](const Text& name) {
         if(!world::validName(name)) return Text("使用 1 至 48 位英文字母、数字、- 或 _");
         string err;
         if(session->forkTo(world::storagePath(directory,name),err)) info("已建立独立存档","副本 "+name+" 可在主菜单读取。当前仍在经营 "+slot+"。");
+        else if(showConflict()) return Text{};
         return err;
     });
 }
@@ -168,6 +177,7 @@ int WorldDesk::nextUpdateMs() const {
 }
 void WorldDesk::pause() {speed=0;lastTime=SDL_GetTicks();}
 void WorldDesk::play(int scale) {
+    if(scale && showConflict()) return;
     if(!scale || !playing() || stopped()) {pause();return;}
     resumeSpeed=speed=scale;lastTime=SDL_GetTicks();
 }
@@ -184,6 +194,7 @@ void WorldDesk::update() {
     if(ticks) simulate(w().now+ticks,true);
 }
 void WorldDesk::simulate(Tick target,bool continuous) {
+    if(showConflict()) return;
     if(world::pendingDecision(w())) {review();return;}
     if(!continuous) {pause();fraction=0;}
     string error;
@@ -201,7 +212,10 @@ void WorldDesk::simulate(Tick target,bool continuous) {
         }
     }
     const auto before=w().days.empty()?0:w().days.back().time;
-    if(!session->advanceTo(target,w().revision,error)) {info("时间已暂停",error,true);return;}
+    if(!session->advanceTo(target,w().revision,error)) {
+        if(!showConflict()) info("时间已暂停",error,true);
+        return;
+    }
     if(world::pendingDecision(w())) {open(Today);review();return;}
     if(!w().attention.empty()) {
         pause();
@@ -346,6 +360,7 @@ void WorldDesk::amount(Text name,Op op,Amount initial,int target,int option) {
          });
 }
 void WorldDesk::preview(world::Command cmd,Text name) {
+    if(showConflict()) return;
     proposed=session->preview(cmd);
     heading=name.empty()?"确认经营决定":std::move(name);
     popup(Confirm);
@@ -358,7 +373,10 @@ void WorldDesk::propose(Op op,Amount value,int target,int option,Text name) {
 void WorldDesk::commit() {
     const auto op=proposed.command.op;
     string error;
-    if(!session->commit(proposed,error)) {info("未执行",error,true);return;}
+    if(!session->commit(proposed,error)) {
+        if(!showConflict()) info("未执行",error,true);
+        return;
+    }
     popup(None);feedback=proposed.effect;feedbackAt=w().now;
     if(op==Op::Accept || op==Op::Start || op==Op::Deliver || op==Op::Cancel ||
        op==Op::Mandate || op==Op::Licence || op==Op::Fix || op==Op::Collect ||
@@ -420,7 +438,8 @@ void WorldDesk::button(const Text& s,float x,float y,float b,float h,Action on,S
     a.button(s,x,y,b,h,std::move(on),style,icon,disabled,h<38?14:15);
 }
 void WorldDesk::act(const Text& s,float x,float y,float b,float h,Op op,Amount value,int target,int option,Style style,bool disabled) {
-    button(s,x,y,b,h,[this,s,op,value,target,option]{propose(op,value,target,option,s);},style,Icon::None,disabled);
+    button(s,x,y,b,h,[this,s,op,value,target,option]{propose(op,value,target,option,s);},
+           style,Icon::None,disabled || (playing() && session->needsReload()));
 }
 void WorldDesk::choice(const std::vector<Text>& labels,int current,float x,float y,float b,
                        const std::function<void(int)>& action,float h) {

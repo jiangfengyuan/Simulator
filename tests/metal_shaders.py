@@ -42,7 +42,9 @@ def main():
         for name, standard, flags in [
                 ("raster", "2.3", []), ("trace", "2.4", ["-DMIMI_METAL_RAYS=1"])]:
             target = src.with_name(name + ".air")
-            subprocess.run(compiler + ["-std=macos-metal" + standard, *flags, "-c", src, "-o", target], check=True)
+            # Keep the test independent of caches in the player's home directory.
+            subprocess.run(compiler + [f"-fmodules-cache-path={tmp}/modules", "-std=macos-metal" + standard,
+                                       *flags, "-c", src, "-o", target], check=True)
             if not target.stat().st_size:
                 raise RuntimeError(name + " produced no shader code")
             print("Compiled", name, standard)
